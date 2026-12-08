@@ -1,0 +1,4 @@
+# Vela Linux: Diese Pakete werden nie installiert (Snap, Telemetrie, Fremd-Branding)
+Package: snapd ubuntu-session ubuntu-settings ubuntu-report apport whoopsie popularity-contest plymouth-theme-ubuntu-text plymouth-theme-ubuntu-logo ubuntu-docs update-manager-core update-manager ubuntu-release-upgrader-core ubuntu-release-upgrader-gtk update-notifier motd-news-config gnome-initial-setup
+Pin: release *
+Pin-Priority: -10

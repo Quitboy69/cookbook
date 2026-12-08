@@ -1,0 +1,8 @@
+# Profil „Werkzeuge“ (Netzwerk- und Sicherheitsanalyse)
+nmap ncat ndiff wireshark tshark tcpdump netcat-openbsd socat
+aircrack-ng reaver macchanger
+john hashcat hydra medusa ncrack crunch
+sqlmap nikto gobuster ffuf dirb wfuzz whatweb
+masscan arp-scan nbtscan smbclient ldap-utils dnsutils whois traceroute mtr-tiny
+binwalk radare2 gdb strace ltrace hexedit
+proxychains4 tor

@@ -1,0 +1,4 @@
+# Vela Linux: komprimierter Auslagerungsspeicher im RAM (gut für Spiele)
+ALGO=zstd
+PERCENT=50
+PRIORITY=100

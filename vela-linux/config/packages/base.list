@@ -1,0 +1,29 @@
+# Vela Linux – Basissystem und Desktop (immer enthalten)
+# System
+adduser apt apt-utils console-setup debconf-i18n dhcpcd-base e2fsprogs eject init iproute2 iputils-ping kbd kmod less
+lsb-release netbase netplan.io passwd procps sensible-utils tzdata ubuntu-keyring udev whiptail rsyslog
+bind9-dnsutils cpio cron dmidecode dosfstools file hdparm logrotate lshw lsof man-db manpages parted pciutils psmisc
+strace usbutils xz-utils apparmor bash-completion ethtool ntfs-3g openssh-client ufw uuid-runtime
+casper discover laptop-detect os-prober
+linux-generic-hwe-24.04 linux-firmware intel-microcode amd64-microcode
+grub-common grub2-common grub-gfxpayload-lists grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr mtools ucf
+systemd-resolved systemd-timesyncd systemd-oomd dbus-user-session libpam-systemd libnss-systemd polkitd pkexec spice-vdagent
+network-manager network-manager-gnome wpasupplicant modemmanager bluez
+locales language-pack-de language-pack-gnome-de hunspell-de-de wngerman
+plymouth plymouth-theme-spinner plymouth-label
+zram-tools power-profiles-daemon irqbalance fwupd
+sudo curl wget ca-certificates gnupg apt-transport-https software-properties-common
+nano vim-tiny htop btop neofetch tree bc unzip p7zip-full git rsync
+# Desktop
+gdm3 gnome-shell gnome-session gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng gnome-shell-extension-appindicator
+gnome-control-center gnome-terminal nautilus nautilus-extension-gnome-terminal gnome-text-editor gnome-system-monitor
+gnome-calculator gnome-disk-utility gnome-software gnome-software-plugin-flatpak flatpak gnome-tweaks gnome-shell-extension-prefs
+gnome-keyring seahorse eog evince file-roller gnome-characters gnome-font-viewer gnome-logs gnome-clocks gnome-weather
+xdg-desktop-portal-gnome xdg-user-dirs-gtk pipewire-audio wireplumber gstreamer1.0-plugins-good gstreamer1.0-libav
+fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji fonts-liberation
+epiphany-browser
+# Virtualisierung (Boxen) und Windows-Programme
+gnome-boxes wine wine64 wine32:i386 winetricks
+# Grafik (X11-Sitzung für ältere/NVIDIA-Treiber) und Installer
+xserver-xorg xserver-xorg-video-all xserver-xorg-input-all x11-xserver-utils xdg-utils gvfs-backends gvfs-fuse librsvg2-common fonts-dejavu-core
+calamares zenity qml-module-qtquick2 qml-module-qtquick-window2

@@ -1,0 +1,117 @@
+#!/bin/bash
+# vela-profile – Softwareprofile von Vela Linux anzeigen, hinzufügen und entfernen
+#
+#   vela-profile                    Übersicht aller Profile
+#   vela-profile zeige PROFIL       Pakete eines Profils mit Status
+#   vela-profile hinzufuegen PROFIL Profil installieren
+#   vela-profile entfernen PROFIL   Profil entfernen
+#
+# Profile: spiele (gaming), buero (office), werkzeuge (security)
+set -euo pipefail
+
+DIR=/usr/share/vela/profile
+ALLE=(gaming office security)
+
+declare -A TITEL=([gaming]="Spiele" [office]="Büro" [security]="Werkzeuge")
+declare -A INHALT=(
+	[gaming]="Steam, Lutris, GameMode, MangoHud, Vulkan (32/64 Bit), OBS Studio, Grafiktreiber-Hilfe"
+	[office]="LibreOffice, Evolution, Kalender, GIMP, Inkscape, Scannen und Drucken"
+	[security]="Netzwerk- und Sicherheitsanalyse: Wireshark, Nmap, Hashcat, John, Radare2 u. a."
+)
+
+fett=$'\033[1m'; gruen=$'\033[32m'; grau=$'\033[90m'; aus=$'\033[0m'
+[ -t 1 ] || { fett=; gruen=; grau=; aus=; }
+
+name() {
+	case ${1,,} in
+		gaming|spiele|games) echo gaming ;;
+		office|buero|büro) echo office ;;
+		security|werkzeuge|tools) echo security ;;
+		*) echo "Unbekanntes Profil: $1 (spiele, buero, werkzeuge)" >&2; exit 2 ;;
+	esac
+}
+
+pakete() { sed -e 's/#.*//' "$DIR/$1.list" | tr -s ' \t' '\n\n' | sed '/^$/d'; }
+basis()  { [ -f "$DIR/base.list" ] && sed -e 's/#.*//' "$DIR/base.list" | tr -s ' \t' '\n\n' | sed '/^$/d' || true; }
+installiert() { dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii'; }
+
+root() {
+	if [ "$(id -u)" -ne 0 ]; then
+		exec sudo "$0" "$@"
+	fi
+}
+
+liste() {
+	echo "${fett}Softwareprofile von Vela Linux${aus}"
+	echo
+	local p n i
+	for p in "${ALLE[@]}"; do
+		n=0; i=0
+		while read -r pk; do
+			n=$((n + 1)); installiert "$pk" && i=$((i + 1))
+		done < <(pakete "$p")
+		if [ "$i" -eq "$n" ]; then st="${gruen}installiert${aus}"
+		elif [ "$i" -eq 0 ]; then st="${grau}nicht installiert${aus}"
+		else st="teilweise ($i von $n Paketen)"; fi
+		printf '  %s%-10s%s %s\n             %s\n' "$fett" "${TITEL[$p]}" "$aus" "$st" "${INHALT[$p]}"
+	done
+	echo
+	echo "Hinzufügen:  vela-profile hinzufuegen spiele|buero|werkzeuge"
+	echo "Entfernen:   vela-profile entfernen   spiele|buero|werkzeuge"
+}
+
+zeige() {
+	local p; p=$(name "$1")
+	echo "${fett}Profil ${TITEL[$p]}${aus} – ${INHALT[$p]}"
+	while read -r pk; do
+		if installiert "$pk"; then printf '  %s✓%s %s\n' "$gruen" "$aus" "$pk"
+		else printf '  %s·%s %s\n' "$grau" "$aus" "$pk"; fi
+	done < <(pakete "$p")
+}
+
+hinzufuegen() {
+	root hinzufuegen "$@"
+	local p pk liste=()
+	for p in "$@"; do
+		p=$(name "$p")
+		while read -r pk; do liste+=("$pk"); done < <(pakete "$p")
+	done
+	if grep -q ':i386' <<<"${liste[*]}"; then
+		dpkg --print-foreign-architectures | grep -qx i386 || dpkg --add-architecture i386
+	fi
+	apt-get update
+	# Pakete, die es nicht (mehr) gibt, überspringen statt abzubrechen
+	local da=()
+	for pk in "${liste[@]}"; do
+		if apt-cache show "$pk" >/dev/null 2>&1; then da+=("$pk"); else echo "Übersprungen (nicht verfügbar): $pk"; fi
+	done
+	echo "steam steam/question select I AGREE" | debconf-set-selections 2>/dev/null || true
+	apt-get install -y "${da[@]}"
+	echo "${gruen}Fertig.${aus}"
+}
+
+entfernen() {
+	root entfernen "$@"
+	local p pk weg=() behalten
+	behalten=$(basis)
+	for p in "$@"; do
+		p=$(name "$p")
+		while read -r pk; do
+			grep -qx -- "$pk" <<<"$behalten" && continue
+			installiert "$pk" && weg+=("$pk")
+		done < <(pakete "$p")
+	done
+	if [ ${#weg[@]} -eq 0 ]; then echo "Nichts zu entfernen."; return; fi
+	apt-get remove -y "${weg[@]}"
+	apt-get autoremove -y
+	echo "${gruen}Fertig.${aus}"
+}
+
+case ${1:-liste} in
+	liste|list|ls) liste ;;
+	zeige|show|info) [ $# -ge 2 ] || { echo "Welches Profil?" >&2; exit 2; }; zeige "$2" ;;
+	hinzufuegen|hinzufügen|add|install) shift; [ $# -ge 1 ] || { echo "Welches Profil?" >&2; exit 2; }; hinzufuegen "$@" ;;
+	entfernen|remove|rm) shift; [ $# -ge 1 ] || { echo "Welches Profil?" >&2; exit 2; }; entfernen "$@" ;;
+	-h|--help|hilfe) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//' ;;
+	*) echo "Unbekannter Befehl: $1  (vela-profile hilfe)" >&2; exit 2 ;;
+esac

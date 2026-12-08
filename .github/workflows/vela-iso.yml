@@ -1,0 +1,61 @@
+name: Vela Linux ISO
+
+on:
+  workflow_dispatch:
+    inputs:
+      profiles:
+        description: "Profile (durch Leerzeichen getrennt: gaming office security)"
+        default: "gaming office security"
+        required: false
+      fast:
+        description: "Schnelle Kompression (größeres ISO, kürzerer Bau)"
+        type: boolean
+        default: false
+  push:
+    paths:
+      - "vela-linux/**"
+      - ".github/workflows/vela-iso.yml"
+
+concurrency:
+  group: vela-iso-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Speicherplatz freigeben
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h / /mnt
+
+      - name: Bauwerkzeuge installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap squashfs-tools xorriso dosfstools mtools
+
+      - name: ISO bauen
+        env:
+          PROFILES: ${{ inputs.profiles || 'gaming office security' }}
+          FAST: ${{ inputs.fast && '--fast' || '' }}
+        run: |
+          sudo mkdir -p /mnt/vela
+          sudo WORK=/mnt/vela/work OUT="$PWD/vela-linux/out" PROFILES="$PROFILES" ./vela-linux/build.sh $FAST
+          ls -lh vela-linux/out
+
+      - name: ISO hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: vela-linux-24.04-amd64
+          path: |
+            vela-linux/out/*.iso
+            vela-linux/out/*.sha256
+          compression-level: 0
+          retention-days: 14

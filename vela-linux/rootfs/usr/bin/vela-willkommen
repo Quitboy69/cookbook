@@ -1,0 +1,52 @@
+#!/bin/bash
+# vela-willkommen – Begrüßung nach der Installation: Softwareprofile behalten oder entfernen
+#   vela-willkommen          nur beim ersten Anmelden
+#   vela-willkommen --immer  jederzeit erneut öffnen
+grep -qw 'boot=casper' /proc/cmdline && exit 0
+marke="${XDG_CONFIG_HOME:-$HOME/.config}/vela/willkommen-erledigt"
+[ "${1:-}" = "--immer" ] || [ ! -e "$marke" ] || exit 0
+command -v zenity >/dev/null || exit 0
+erledigt() { mkdir -p "$(dirname "$marke")"; touch "$marke"; }
+# Nur Administratoren können Software entfernen
+id -nG | tr ' ' '\n' | grep -qx sudo || { erledigt; exit 0; }
+
+declare -A NAME=([gaming]="Spiele" [office]="Büro" [security]="Werkzeuge")
+declare -A INHALT=(
+	[gaming]="Steam, Lutris, GameMode, MangoHud, OBS"
+	[office]="LibreOffice, Evolution, GIMP, Inkscape, Drucken"
+	[security]="Wireshark, Nmap und weitere Analysewerkzeuge"
+)
+declare -A KENNPAKET=([gaming]=lutris [office]=libreoffice-writer [security]=nmap)
+
+da=(); zeilen=()
+for p in gaming office security; do
+	dpkg-query -W -f='${db:Status-Abbrev}' "${KENNPAKET[$p]}" 2>/dev/null | grep -q '^ii' || continue
+	da+=("$p"); zeilen+=(TRUE "$p" "${NAME[$p]}" "${INHALT[$p]}")
+done
+if [ ${#da[@]} -eq 0 ]; then erledigt; exit 0; fi
+
+auswahl=$(zenity --list --checklist --width=640 --height=380 \
+	--title="Willkommen bei Vela Linux" \
+	--text="Schön, dass du da bist! Welche Softwareprofile möchtest du behalten?\nNicht angehakte Profile werden entfernt und lassen sich später mit »vela-profile« wieder hinzufügen." \
+	--column="Behalten" --column="Kennung" --column="Profil" --column="Enthält" \
+	--hide-column=2 --print-column=2 --separator=" " \
+	--ok-label="Übernehmen" --cancel-label="Später" \
+	"${zeilen[@]}") || exit 0
+
+weg=(); namen=()
+for p in "${da[@]}"; do
+	[[ " $auswahl " == *" $p "* ]] && continue
+	weg+=("$p"); namen+=("${NAME[$p]}")
+done
+
+if [ ${#weg[@]} -gt 0 ]; then
+	zenity --question --title="Profile entfernen" --width=420 \
+		--text="Diese Profile werden entfernt:\n\n<b>${namen[*]}</b>\n\nFortfahren?" \
+		--ok-label="Entfernen" --cancel-label="Abbrechen" || exit 0
+	if pkexec /usr/bin/vela-profile entfernen "${weg[@]}" 2>&1 \
+		| zenity --progress --pulsate --auto-close --no-cancel --width=420 \
+			--title="Vela Linux" --text="Profile werden entfernt …"; then
+		zenity --info --width=420 --title="Vela Linux" --text="Fertig. Profile kannst du jederzeit mit »vela-profile« verwalten."
+	fi
+fi
+erledigt

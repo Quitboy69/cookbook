@@ -1,0 +1,36 @@
+---
+componentName: vela
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,640px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "Vela Linux"
+    shortProductName:    "Vela"
+    version:             "24.04 LTS"
+    shortVersion:        "24.04"
+    versionedName:       "Vela Linux 24.04 LTS"
+    shortVersionedName:  "Vela 24.04"
+    bootloaderEntryName: "Vela"
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+slideshowAPI:            2
+
+style:
+    SidebarBackground:        "#16171d"
+    SidebarText:              "#e6e7ef"
+    SidebarTextCurrent:       "#16171d"
+    SidebarBackgroundCurrent: "#9aa7ff"

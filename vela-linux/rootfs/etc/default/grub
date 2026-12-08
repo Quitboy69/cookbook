@@ -1,0 +1,10 @@
+# Vela Linux – Bootmenü. Nach Änderungen: sudo update-grub
+GRUB_DEFAULT=0
+GRUB_TIMEOUT_STYLE=menu
+GRUB_TIMEOUT=5
+GRUB_DISTRIBUTOR="Vela"
+GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"
+GRUB_CMDLINE_LINUX=""
+# Windows und andere Systeme im Bootmenü anzeigen (Dual-Boot)
+GRUB_DISABLE_OS_PROBER=false
+GRUB_GFXMODE=auto

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Übersicht der installierten Kommandozeilen-Werkzeuge (Profil »Werkzeuge«)
+fett=$'\033[1m'; grau=$'\033[90m'; aus=$'\033[0m'
+gruppe() {
+	local titel=$1; shift
+	local da=()
+	for w in "$@"; do command -v "$w" >/dev/null && da+=("$w"); done
+	[ ${#da[@]} -gt 0 ] && printf '  %s%-22s%s %s\n' "$fett" "$titel" "$aus" "${da[*]}"
+}
+echo
+echo "${fett}Werkzeuge – Netzwerk- und Sicherheitsanalyse${aus}"
+echo
+gruppe "Netzwerk"           nmap ncat masscan arp-scan nbtscan tcpdump tshark socat nc mtr traceroute whois dig
+gruppe "Web"                nikto sqlmap gobuster ffuf dirb wfuzz whatweb curl
+gruppe "Passwörter/Hashes"  john hashcat hydra medusa ncrack crunch
+gruppe "Funk (WLAN)"        aircrack-ng airodump-ng reaver macchanger
+gruppe "Analyse"            radare2 r2 gdb strace ltrace binwalk hexedit
+gruppe "Verzeichnisdienste" smbclient ldapsearch
+gruppe "Anonymisierung"     proxychains4 tor
+echo
+echo "${grau}Hilfe zu einem Werkzeug:  man <name>   oder   <name> --help"
+echo "Nur auf eigenen Systemen oder mit ausdrücklicher Erlaubnis verwenden.${aus}"
+echo
+exec bash

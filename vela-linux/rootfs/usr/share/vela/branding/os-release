@@ -1,0 +1,9 @@
+PRETTY_NAME="Vela Linux 24.04 LTS"
+NAME="Vela Linux"
+VERSION_ID="24.04"
+VERSION="24.04 LTS (Nordwind)"
+VERSION_CODENAME=noble
+ID=vela
+ID_LIKE="ubuntu debian"
+UBUNTU_CODENAME=noble
+LOGO=vela-logo

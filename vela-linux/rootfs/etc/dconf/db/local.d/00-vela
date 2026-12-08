@@ -1,0 +1,113 @@
+# Vela Linux – Desktop-Vorgaben (wie der Web-Desktop). Eigene Änderungen der Nutzer haben Vorrang.
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/vela/daemmerung.svg'
+picture-uri-dark='file:///usr/share/backgrounds/vela/daemmerung.svg'
+picture-options='zoom'
+primary-color='#120d33'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/vela/daemmerung.svg'
+picture-options='zoom'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='Adwaita-dark'
+icon-theme='Adwaita'
+cursor-theme='Adwaita'
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 11'
+clock-show-weekday=true
+show-battery-percentage=true
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+titlebar-font='Inter Bold 11'
+
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'de')]
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+
+[org/gnome/mutter]
+center-new-windows=true
+dynamic-workspaces=true
+
+[org/gnome/shell]
+enabled-extensions=['ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'ubuntu-appindicators@ubuntu.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
+welcome-dialog-last-shown-version='999'
+
+[org/gnome/shell/extensions/dash-to-dock]
+disable-overview-on-startup=true
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=true
+intellihide=false
+autohide=false
+dash-max-icon-size=48
+height-fraction=0.9
+transparency-mode='FIXED'
+background-opacity=0.72
+custom-background-color=true
+background-color='#1c1d23'
+running-indicator-style='DOTS'
+show-apps-at-top=false
+show-trash=false
+show-mounts=false
+custom-theme-shrink=true
+apply-custom-theme=false
+click-action='minimize-or-previews'
+
+[org/gnome/shell/extensions/ding]
+show-home=true
+show-trash=false
+show-volumes=false
+start-corner='top-left'
+
+[org/gnome/desktop/app-folders]
+folder-children=['Spiele', 'Buero', 'Werkzeuge', 'System', 'Zubehoer']
+
+[org/gnome/desktop/app-folders/folders/Spiele]
+name='Spiele'
+categories=['Game']
+
+[org/gnome/desktop/app-folders/folders/Buero]
+name='Büro'
+categories=['Office']
+
+[org/gnome/desktop/app-folders/folders/Werkzeuge]
+name='Werkzeuge'
+categories=['Security']
+apps=['org.wireshark.Wireshark.desktop', 'vela-werkzeuge.desktop']
+
+[org/gnome/desktop/app-folders/folders/System]
+name='System'
+categories=['System', 'Settings', 'Monitor']
+excluded-apps=['org.gnome.Settings.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Software.desktop', 'vela-install.desktop']
+
+[org/gnome/desktop/app-folders/folders/Zubehoer]
+name='Zubehör'
+categories=['Utility', 'Accessories']
+excluded-apps=['org.gnome.TextEditor.desktop', 'org.gnome.Nautilus.desktop']
+
+[org/gnome/nautilus/preferences]
+default-folder-viewer='icon-view'
+
+[org/gnome/terminal/legacy]
+theme-variant='dark'
+
+[org/gnome/terminal/legacy/profiles:]
+default='b1dcc9dd-5262-4d8d-a863-c897e6d979b9'
+list=['b1dcc9dd-5262-4d8d-a863-c897e6d979b9']
+
+[org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
+visible-name='Vela'
+use-theme-colors=false
+background-color='#1d1f25'
+foreground-color='#e4e6ea'
+bold-is-bright=true
+use-system-font=true
+cursor-shape='ibeam'
+palette=['#3b3f47', '#ff6b6b', '#6bdc7a', '#f5d06a', '#6aa8ff', '#d68cff', '#5fd7e0', '#e4e6ea', '#8a909b', '#ff8a8a', '#8bf09a', '#ffe08a', '#8cc0ff', '#e6a8ff', '#8ff0f5', '#ffffff']

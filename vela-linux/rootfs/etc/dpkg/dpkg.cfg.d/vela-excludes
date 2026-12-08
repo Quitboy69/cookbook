@@ -1,0 +1,8 @@
+# Vela Linux: Hintergrundbilder der Basisdistribution nicht installieren
+# (die Pakete bleiben wegen Abhängigkeiten installiert, nur die Bilder fehlen)
+path-exclude=/usr/share/backgrounds/*.png
+path-exclude=/usr/share/backgrounds/*.jpg
+path-exclude=/usr/share/backgrounds/*.webp
+path-exclude=/usr/share/backgrounds/contest/*
+path-exclude=/usr/share/gnome-background-properties/noble-wallpapers.xml
+path-exclude=/usr/share/gnome-background-properties/ubuntu-wallpapers.xml

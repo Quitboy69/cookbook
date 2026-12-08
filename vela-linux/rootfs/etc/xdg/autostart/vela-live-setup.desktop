@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Vela Live-Einrichtung
+Exec=/usr/lib/vela/live-setup
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-Phase=Applications
+X-GNOME-Autostart-enabled=true

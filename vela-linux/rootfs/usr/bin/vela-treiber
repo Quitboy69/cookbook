@@ -1,0 +1,17 @@
+#!/bin/bash
+# vela-treiber – zusätzliche Treiber (z. B. NVIDIA) anzeigen und installieren
+#
+#   vela-treiber                 passende Treiber für diesen Rechner anzeigen
+#   vela-treiber installieren    empfohlene Treiber installieren
+set -euo pipefail
+if ! command -v ubuntu-drivers >/dev/null; then
+	echo "Die Treiberverwaltung gehört zum Profil »Spiele«:  vela-profile hinzufuegen spiele" >&2
+	exit 1
+fi
+case ${1:-liste} in
+	liste|list) echo "Passende Treiber für diesen Rechner:"; ubuntu-drivers list 2>/dev/null | sed 's/^/  /' || true
+	            echo; echo "Empfohlene installieren:  vela-treiber installieren" ;;
+	installieren|install) [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+	            apt-get update; ubuntu-drivers install; echo "Fertig – bitte neu starten." ;;
+	*) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

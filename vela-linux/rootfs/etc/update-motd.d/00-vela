@@ -1,0 +1,6 @@
+#!/bin/sh
+. /etc/os-release
+printf '\nWillkommen bei %s (%s %s %s)\n\n' "$PRETTY_NAME" "$(uname -o)" "$(uname -r)" "$(uname -m)"
+printf ' * Profile verwalten:  vela-profile liste\n'
+printf ' * Kernel wählen:      vela-kernel info\n'
+printf ' * Hilfe:              man <befehl>\n\n'

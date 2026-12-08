@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Vela Dämmerung</name>
+    <filename>/usr/share/backgrounds/vela/daemmerung.svg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/daemmerung.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#120d33</pcolor>
+    <scolor>#3b1d6e</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Nordlicht</name>
+    <filename>/usr/share/backgrounds/vela/nordlicht.svg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/nordlicht.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#020814</pcolor>
+    <scolor>#05203a</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Ozean</name>
+    <filename>/usr/share/backgrounds/vela/ozean.svg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/ozean.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#0a2a5e</pcolor>
+    <scolor>#1b5da6</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Graphit</name>
+    <filename>/usr/share/backgrounds/vela/graphit.svg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/graphit.svg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#121317</pcolor>
+    <scolor>#1a1c22</scolor>
+  </wallpaper>
+</wallpapers>
