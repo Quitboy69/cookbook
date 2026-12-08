@@ -15,3 +15,6 @@ case $fav in
 	*vela-install.desktop*) ;;
 	"["*) gsettings set org.gnome.shell favorite-apps "['vela-install.desktop', ${fav#[}" ;;
 esac
+# Während der Live-Sitzung (z. B. bei einer langen Installation) nicht sperren oder abschalten
+gsettings set org.gnome.desktop.session idle-delay 0 2>/dev/null || true
+gsettings set org.gnome.desktop.screensaver lock-enabled false 2>/dev/null || true

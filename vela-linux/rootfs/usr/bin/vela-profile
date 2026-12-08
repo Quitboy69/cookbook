@@ -44,16 +44,19 @@ root() {
 liste() {
 	echo "${fett}Softwareprofile von Vela Linux${aus}"
 	echo
-	local p n i
+	local p n i pk t b
+	b=" $(basis | tr '\n' ' ') "
 	for p in "${ALLE[@]}"; do
 		n=0; i=0
 		while read -r pk; do
+			[[ $b == *" $pk "* ]] && continue   # gehört auch zur Basis und bleibt immer
 			n=$((n + 1)); installiert "$pk" && i=$((i + 1))
 		done < <(pakete "$p")
 		if [ "$i" -eq "$n" ]; then st="${gruen}installiert${aus}"
 		elif [ "$i" -eq 0 ]; then st="${grau}nicht installiert${aus}"
 		else st="teilweise ($i von $n Paketen)"; fi
-		printf '  %s%-10s%s %s\n             %s\n' "$fett" "${TITEL[$p]}" "$aus" "$st" "${INHALT[$p]}"
+		t=${TITEL[$p]}   # Auffüllen nach Zeichen statt Bytes (Umlaute)
+		printf '  %s%s%*s%s %s\n             %s\n' "$fett" "$t" $((10 - ${#t})) "" "$aus" "$st" "${INHALT[$p]}"
 	done
 	echo
 	echo "Hinzufügen:  vela-profile hinzufuegen spiele|buero|werkzeuge"

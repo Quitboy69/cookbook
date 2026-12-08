@@ -2,6 +2,7 @@
 # vela-willkommen – Begrüßung nach der Installation: Softwareprofile behalten oder entfernen
 #   vela-willkommen          nur beim ersten Anmelden
 #   vela-willkommen --immer  jederzeit erneut öffnen
+set -o pipefail   # Fehler von pkexec/vela-profile nicht hinter zenity verschlucken
 grep -qw 'boot=casper' /proc/cmdline && exit 0
 marke="${XDG_CONFIG_HOME:-$HOME/.config}/vela/willkommen-erledigt"
 [ "${1:-}" = "--immer" ] || [ ! -e "$marke" ] || exit 0
@@ -43,10 +44,15 @@ if [ ${#weg[@]} -gt 0 ]; then
 	zenity --question --title="Profile entfernen" --width=420 \
 		--text="Diese Profile werden entfernt:\n\n<b>${namen[*]}</b>\n\nFortfahren?" \
 		--ok-label="Entfernen" --cancel-label="Abbrechen" || exit 0
-	if pkexec /usr/bin/vela-profile entfernen "${weg[@]}" 2>&1 \
-		| zenity --progress --pulsate --auto-close --no-cancel --width=420 \
+	# Jede Ausgabezeile als Statustext (»# …«), damit zenity Zahlen nicht als Prozentwert liest
+	if pkexec /usr/bin/vela-profile entfernen "${weg[@]}" 2>&1 | sed -u 's/^/# /' \
+		| zenity --progress --pulsate --auto-close --no-cancel --width=520 \
 			--title="Vela Linux" --text="Profile werden entfernt …"; then
 		zenity --info --width=420 --title="Vela Linux" --text="Fertig. Profile kannst du jederzeit mit »vela-profile« verwalten."
+	else
+		zenity --error --width=420 --title="Vela Linux" \
+			--text="Die Profile wurden nicht entfernt. Du kannst es später mit »vela-willkommen --immer« erneut versuchen."
+		exit 1
 	fi
 fi
 erledigt

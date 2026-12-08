@@ -99,6 +99,9 @@ Er partitioniert, auf Wunsch mit LUKS-Verschlüsselung, legt Benutzer, Sprache u
 - **BIOS**: GRUB im MBR
 - **Neben Windows**: os-prober ist aktiv, Windows erscheint im GRUB-Menü
 
+Die Installation braucht kein Internet. Das passende GRUB-Paket (`grub-efi-amd64` bzw. `grub-pc`)
+liegt auf dem ISO unter `vela/pool/` und wird vom Installer direkt von dort eingespielt.
+
 Beim ersten Anmelden fragt der Willkommensdialog, welche Profile bleiben sollen. Abgewählte Profile
 werden entfernt und lassen sich mit `vela-profile` jederzeit wieder hinzufügen.
 

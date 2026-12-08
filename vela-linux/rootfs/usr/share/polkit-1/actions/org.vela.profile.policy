@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Vela Linux</vendor>
+  <action id="org.vela.profile">
+    <description>Change software profiles</description>
+    <description xml:lang="de">Softwareprofile ändern</description>
+    <message>Authentication is required to change the software profiles</message>
+    <message xml:lang="de">Zum Ändern der Softwareprofile ist eine Legitimierung erforderlich</message>
+    <icon_name>vela-logo</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/vela-profile</annotate>
+  </action>
+</policyconfig>
