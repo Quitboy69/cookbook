@@ -97,7 +97,7 @@ hinzufuegen() {
 	# Pakete, die es nicht (mehr) gibt, überspringen statt abzubrechen
 	local da=()
 	for pk in "${liste[@]}"; do
-		if apt-cache show "$pk" >/dev/null 2>&1; then da+=("$pk"); else echo "Übersprungen (nicht verfügbar): $pk"; fi
+		if apt-cache policy "$pk" 2>/dev/null | grep -q "Candidate: [^(]"; then da+=("$pk"); else echo "Übersprungen (nicht verfügbar): $pk"; fi
 	done
 	echo "steam steam/question select I AGREE" | debconf-set-selections 2>/dev/null || true
 	apt-get install -y "${da[@]}"

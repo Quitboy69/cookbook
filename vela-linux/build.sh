@@ -98,7 +98,7 @@ read_list() { sed -e 's/#.*//' "$@" | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u
 # Nur Pakete behalten, die es im Archiv wirklich gibt
 available() {
 	in_chroot bash -c 'for p in "$@"; do
-		if apt-cache show "$p" >/dev/null 2>&1; then echo "$p"; else echo "   nicht im Archiv, übersprungen: $p" >&2; fi
+		if apt-cache policy "$p" 2>/dev/null | grep -q "Candidate: [^(]"; then echo "$p"; else echo "   nicht im Archiv, übersprungen: $p" >&2; fi
 	done' _ "$@"
 }
 

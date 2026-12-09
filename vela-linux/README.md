@@ -77,7 +77,7 @@ Vela mischt je ein Kernmerkmal bekannter Distributionen, ohne alles vorzuinstall
 | NixOS | Das System als eine Datei, anwenden und zurückrollen; Nix selbst bei Bedarf | `vela-system`, `vela-profile hinzufuegen nix` |
 | Parrot | Zufalls-MAC pro WLAN, IPv6-Privatadressen, Firewall ab Werk | – |
 | Kali | Werkzeuge als eigenes Profil in einem Ordner, abwählbar | `vela-profile` |
-| Bazzite | Steam, Gamescope, GameMode fertig eingerichtet; automatische Updates; Distrobox bei Bedarf | `vela-update`, `vela-profile hinzufuegen container` |
+| Bazzite | Steam, GameMode, MangoHud fertig eingerichtet; automatische Updates; Distrobox bei Bedarf | `vela-update`, `vela-profile hinzufuegen container` |
 
 Schnappschüsse brauchen Btrfs (Standard im Installer). Mit ext4 läuft alles andere unverändert.
 
