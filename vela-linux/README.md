@@ -41,8 +41,8 @@ vela-kernel schutz voll|schnell|aus  Schutz vor CPU-Lücken gegen Leistung abwä
 vela-energie                       Stromquelle, Energieprofil, CPU-Leistungsgrenzen, Temperatur
 vela-energie automatik an|aus      Netzteil → Leistung, Akku → Ausgewogen (Standard: an)
 
-vela-treiber                       passende Treiber (z. B. NVIDIA) anzeigen
-vela-treiber installieren          empfohlene Treiber installieren
+vela-treiber                       Treiber-Check: jedes Gerät mit Treiber, fehlende Firmware, Fremdtreiber
+vela-treiber installieren          empfohlene Fremdtreiber (z. B. NVIDIA) installieren
 
 vela-willkommen --immer            Willkommensdialog erneut öffnen
 vela-update [--aufraeumen]         Schnappschuss, Systempakete und Flatpaks aktualisieren

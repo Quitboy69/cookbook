@@ -16,9 +16,11 @@ ziel="gnulinux-advanced-$id>gnulinux-$gen-advanced-$id"
 
 flags=" $(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null | cut -d: -f2) "
 v3=ja
-for f in avx2 bmi1 bmi2 fma movbe abm; do
-	case $flags in *" $f "*) ;; *) v3=nein ;; esac
-done
+if [ "$flags" != "  " ]; then          # ohne /proc (z. B. beim Bau im chroot) nicht entscheiden
+	for f in avx2 bmi1 bmi2 fma movbe abm; do
+		case $flags in *" $f "*) ;; *) v3=nein ;; esac
+	done
+fi
 if [ $v3 = nein ]; then
 	echo "Vela-Kernel: CPU unterstützt x86-64-v3 nicht – Ubuntu-Kernel $gen startet." >&2
 	echo "set default=\"$ziel\""

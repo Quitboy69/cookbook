@@ -1,17 +1,64 @@
 #!/bin/bash
-# vela-treiber – zusätzliche Treiber (z. B. NVIDIA) anzeigen und installieren
+# vela-treiber – Treiber-Check: jedes Gerät mit seinem Treiber, fehlende Firmware, Fremdtreiber
 #
-#   vela-treiber                 passende Treiber für diesen Rechner anzeigen
-#   vela-treiber installieren    empfohlene Treiber installieren
-set -euo pipefail
-if ! command -v ubuntu-drivers >/dev/null; then
-	echo "Die Treiberverwaltung gehört zum Profil »Spiele«:  vela-profile hinzufuegen spiele" >&2
-	exit 1
-fi
-case ${1:-liste} in
-	liste|list) echo "Passende Treiber für diesen Rechner:"; ubuntu-drivers list 2>/dev/null | sed 's/^/  /' || true
-	            echo; echo "Empfohlene installieren:  vela-treiber installieren" ;;
-	installieren|install) [ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
-	            apt-get update; ubuntu-drivers install; echo "Fertig – bitte neu starten." ;;
+#   vela-treiber                 alle Geräte prüfen und passende Fremdtreiber (z. B. NVIDIA) anzeigen
+#   vela-treiber installieren    empfohlene Fremdtreiber installieren
+set -uo pipefail
+SYS=${VELA_SYS:-/sys}
+fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; grau=$'\e[90m'; aus=$'\e[0m'; [ -t 1 ] || { fett=; gruen=; gelb=; grau=; aus=; }
+
+geraete() {
+	local d slot klasse name drv fehlt=0
+	echo "${fett}Geräte (PCI) und ihre Treiber${aus}"
+	for d in "$SYS"/bus/pci/devices/*; do
+		[ -e "$d/class" ] || continue
+		slot=${d##*/}; klasse=$(cut -c3-6 "$d/class")
+		case $klasse in 06*) continue ;; esac                       # Brücken und Chipsatz-Verbindungen
+		name=$(lspci -s "$slot" 2>/dev/null | cut -d' ' -f2- | sed 's/^[^:]*: //')
+		[ -n "$name" ] || name="Gerät $(sed 's/0x//' "$d/vendor"):$(sed 's/0x//' "$d/device") (Klasse $klasse)"
+		drv=$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null)
+		if [ -n "$drv" ] && [ "$drv" != . ]; then
+			printf '  %s✓%s %-58.58s %s%s%s\n' "$gruen" "$aus" "$name" "$grau" "$drv" "$aus"
+		else
+			case $klasse in 01*|02*|03*|04*|0c03|0d*)                  # Speicher, Netz, Grafik, Ton, USB, Funk
+				printf '  %s!%s %-58.58s %skein Treiber%s\n' "$gelb" "$aus" "$name" "$gelb" "$aus"; fehlt=1 ;;
+			*)  printf '  %s·%s %-58.58s %sohne Treiber (unkritisch)%s\n' "$grau" "$aus" "$name" "$grau" "$aus" ;;
+			esac
+		fi
+	done
+	return $fehlt
+}
+
+firmware() {
+	command -v journalctl >/dev/null || return 0
+	local f
+	f=$(journalctl -k -b -q --no-pager 2>/dev/null | grep -Ei 'firmware: failed to load|Direct firmware load for .* failed' \
+		| grep -oE '(load|for) [^ ]+' | awk '{print $2}' | sort -u)
+	echo; echo "${fett}Firmware${aus}"
+	if [ -n "$f" ]; then
+		echo "  ${gelb}Beim Start nicht gefunden:${aus}"; echo "$f" | sed 's/^/    /'
+		echo "  Meist reicht:  sudo apt install --reinstall linux-firmware  (manche Geräte fragen nur optionale Dateien ab)"
+	else
+		echo "  ${gruen}✓${aus} alle angeforderten Firmware-Dateien geladen"
+	fi
+}
+
+fremd() {
+	echo; echo "${fett}Fremdtreiber (nicht quelloffen)${aus}"
+	if ! command -v ubuntu-drivers >/dev/null; then echo "  ubuntu-drivers fehlt (Paket ubuntu-drivers-common)"; return; fi
+	local l; l=$(ubuntu-drivers list 2>/dev/null)
+	if [ -n "$l" ]; then
+		echo "$l" | sed 's/^/  /'; echo; echo "  Empfohlene installieren:  vela-treiber installieren"
+	else
+		echo "  ${gruen}✓${aus} keine nötig – alle Geräte laufen mit den freien Treibern im Kernel"
+	fi
+}
+
+case ${1:-check} in
+	check|liste|list) geraete; firmware; fremd ;;
+	installieren|install)
+		[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+		command -v ubuntu-drivers >/dev/null || apt-get install -y ubuntu-drivers-common
+		apt-get update; ubuntu-drivers install; echo "Fertig – bitte neu starten." ;;
 	*) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac
