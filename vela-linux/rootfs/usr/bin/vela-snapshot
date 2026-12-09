@@ -12,22 +12,31 @@ moeglich() {
 	[ "$(findmnt -no FSTYPE /)" = btrfs ] || { echo "Schnappschüsse brauchen Btrfs als Dateisystem (Standard bei der Installation)."; return 1; }
 	findmnt -no OPTIONS / | grep -q 'subvol=/@\(,\|$\)' || { echo "Die Systempartition nutzt nicht die Aufteilung @/@home."; return 1; }
 }
-geraet() { findmnt -no SOURCE / | sed 's/\[.*//'; }
-ts() { timeshift --btrfs --snapshot-device "$(geraet)" --scripted "$@"; }
-erstellen() { ts --create --tags O --comments "${1:-manuell}" | grep -Ei 'snapshot|error|fehler' || true; }
+einrichten() {   # Timeshift beim ersten Mal auf die Systempartition im Btrfs-Modus festlegen
+	local c=/etc/timeshift/timeshift.json
+	[ -s "$c" ] && grep -q '"btrfs_mode" *: *"true"' "$c" && return 0
+	mkdir -p /etc/timeshift
+	printf '{\n  "backup_device_uuid" : "%s",\n  "do_first_run" : "false",\n  "btrfs_mode" : "true",\n  "include_btrfs_home_for_backup" : "false",\n  "stop_cron_emails" : "true",\n  "schedule_monthly" : "false",\n  "schedule_weekly" : "false",\n  "schedule_daily" : "false",\n  "schedule_hourly" : "false",\n  "schedule_boot" : "false",\n  "exclude" : [],\n  "exclude-apps" : []\n}\n' \
+		"$(findmnt -no UUID /)" > "$c"
+}
+ts() { einrichten; timeshift --scripted "$@" </dev/null 2>&1; }
+erstellen() { ts --create --comments "${1:-manuell}" | grep -Ei 'saved successfully|^E:|error|fehler' || echo "Schnappschuss konnte nicht angelegt werden."; }
 aufraeumen() {   # automatische Schnappschüsse bis auf die 5 neuesten löschen
 	ts --list | awk '$3 ~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}_/ && /vela-auto/ {print $3}' | sort -r | tail -n +6 |
 		while read -r n; do ts --delete --snapshot "$n" >/dev/null 2>&1; done
 }
 case ${1:-liste} in
-	liste) moeglich || exit 1; ts --list | sed -n '/^Num/,$p' ;;
+	liste) moeglich || exit 1; ts --list | sed -n '/snapshots, /,$p' ;;
 	erstellen) moeglich || exit 1; shift; erstellen "$*" ;;
-	zurueck) moeglich || exit 1; timeshift --btrfs --snapshot-device "$(geraet)" --restore ;;
+	zurueck) moeglich || exit 1; einrichten; timeshift --restore ;;
 	auto)
 		moeglich >/dev/null 2>&1 || exit 0
 		grep -qw boot=casper /proc/cmdline && exit 0
 		[ -e "$MARKE" ] && [ -n "$(find "$MARKE" -mmin -60 2>/dev/null)" ] && exit 0
-		mkdir -p "$(dirname "$MARKE")"; touch "$MARKE"
-		shift; erstellen "vela-auto: ${*:-vor Paketänderung}" >/dev/null 2>&1; aufraeumen ;;
+		shift
+		# Zeitstempel nur setzen, wenn der Schnappschuss wirklich angelegt wurde
+		if erstellen "vela-auto: ${*:-vor Paketänderung}" | grep -q 'saved successfully'; then
+			mkdir -p "$(dirname "$MARKE")"; touch "$MARKE"; aufraeumen
+		fi ;;
 	*) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
