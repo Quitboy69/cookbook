@@ -16,13 +16,13 @@ JOBS=${JOBS:-$(nproc)}
 say() { printf '\033[1;36m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 mkdir -p "$OUT" "$W"; OUT=$(cd "$OUT" && pwd); W=$(cd "$W" && pwd)
 
-need=(); for t in gcc make bc bison flex sbsign openssl dpkg-source rsync cpio zstd; do command -v $t >/dev/null || need+=($t); done
+need=(); for t in gcc make gawk bc bison flex sbsign openssl dpkg-source rsync cpio zstd; do command -v $t >/dev/null || need+=($t); done
 [ -e /usr/include/libelf.h ] || need+=(libelf-dev); [ -e /usr/include/openssl/ssl.h ] || need+=(libssl-dev)
 command -v dh >/dev/null || need+=(debhelper)
 if [ ${#need[@]} -gt 0 ]; then
 	say "Bauwerkzeuge installieren"
 	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libelf-dev libssl-dev \
-		debhelper kmod cpio rsync zstd sbsigntool openssl dpkg-dev python3 >/dev/null
+		debhelper gawk kmod cpio rsync zstd sbsigntool openssl dpkg-dev python3 >/dev/null
 fi
 
 if [ ! -d "$W/linux" ]; then
