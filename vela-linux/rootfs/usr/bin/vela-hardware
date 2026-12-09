@@ -1,0 +1,123 @@
+#!/bin/bash
+# vela-hardware – erkennt das Gerät und richtet Vela Linux passend dazu ein
+#   vela-hardware              Übersicht über Gerät, Treiber und Akku
+#   vela-hardware anwenden     Profil für dieses Gerät anwenden (root)
+#   vela-hardware entfernen    Anpassungen zurücknehmen (root)
+#   vela-hardware liste        vorhandene Profile
+set -u
+DIR=/usr/share/vela/hardware
+DMI=${VELA_DMI:-/sys/class/dmi/id}
+ZIEL=${VELA_ZIEL:-}                       # Präfix für Tests
+STAND=$ZIEL/var/lib/vela/hardware-profil
+DATEIEN=("$ZIEL/etc/modprobe.d/vela-hardware.conf" "$ZIEL/etc/sysctl.d/90-vela-hardware.conf" "$ZIEL/etc/environment.d/90-vela-hardware.conf")
+if [ -t 1 ]; then fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; grau=$'\e[90m'; aus=$'\e[0m'; else fett=; gruen=; gelb=; grau=; aus=; fi
+
+produkt() { cat "$DMI/product_name" 2>/dev/null || echo unbekannt; }
+finde_profil() {   # gibt die Profildatei für dieses Gerät aus
+	local f p; p=$(produkt)
+	for f in "$DIR"/*.profil; do
+		[ -f "$f" ] || continue
+		( TREFFER=; . "$f"; [ -n "$TREFFER" ] && [[ $p =~ $TREFFER ]] ) && { echo "$f"; return 0; }
+	done
+	return 1
+}
+root() { [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"; }
+zeile() { printf '  %s%-16s%s %s\n' "$fett" "$1" "$aus" "$2"; }
+
+cpu_stufe() {
+	local f; f=" $(grep -m1 '^flags' /proc/cpuinfo | cut -d: -f2) "
+	local s=1
+	[[ $f == *" sse4_2 "* && $f == *" popcnt "* && $f == *" ssse3 "* ]] && s=2
+	[ $s = 2 ] && [[ $f == *" avx2 "* && $f == *" bmi2 "* && $f == *" fma "* && $f == *" movbe "* ]] && s=3
+	[ $s = 3 ] && [[ $f == *" avx512f "* && $f == *" avx512bw "* && $f == *" avx512vl "* ]] && s=4
+	echo "x86-64-v$s"
+}
+
+info() {
+	local pf name="" b
+	echo "${fett}Vela Linux auf diesem Gerät${aus}"; echo
+	zeile "Gerät" "$(cat "$DMI/sys_vendor" 2>/dev/null) $(produkt)"
+	zeile "BIOS" "$(cat "$DMI/bios_version" 2>/dev/null) ($(cat "$DMI/bios_date" 2>/dev/null))"
+	zeile "Prozessor" "$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //') · $(cpu_stufe)"
+	zeile "Arbeitsspeicher" "$(awk '/MemTotal/{printf "%.1f GB", $2/1048576}' /proc/meminfo)"
+	if command -v lspci >/dev/null; then
+		while read -r l; do zeile "Grafik" "$l"; done < <(lspci | grep -Ei 'vga|3d|display' | cut -d: -f3- | sed 's/^ //')
+		while read -r l; do zeile "Netzwerk" "$l"; done < <(lspci | grep -Ei 'network|ethernet' | cut -d: -f3- | sed 's/^ //')
+	fi
+	if command -v vainfo >/dev/null && [ -e /dev/dri/renderD128 ]; then
+		if vainfo --display drm --device /dev/dri/renderD128 2>/dev/null | grep -q VAEntrypointVLD; then
+			zeile "Video (VA-API)" "${gruen}Hardware-Dekodierung aktiv${aus}"
+		else zeile "Video (VA-API)" "${gelb}nicht verfügbar${aus}"; fi
+	fi
+	for b in /sys/class/power_supply/BAT*; do
+		[ -r "$b/energy_full" ] && [ -r "$b/energy_full_design" ] || continue
+		zeile "Akku" "$(awk -v a="$(cat "$b/energy_full")" -v d="$(cat "$b/energy_full_design")" -v c="$(cat "$b/capacity" 2>/dev/null)" \
+			'BEGIN{printf "%s %% geladen · Gesundheit %.0f %% (%.1f von %.1f Wh)", c, a*100/d, a/1e6, d/1e6}')"
+	done
+	command -v powerprofilesctl >/dev/null && zeile "Energieprofil" "$(powerprofilesctl get 2>/dev/null)"
+	if command -v lsusb >/dev/null; then
+		local fp; fp=$(lsusb | grep -Ei 'fingerprint|validity|synaptics|goodix|elan.*finger' | head -1)
+		if [ -n "$fp" ]; then
+			local id; id=$(echo "$fp" | awk '{print $6}')
+			if grep -rqi "ATTRS{idVendor}==\"${id%%:*}\", ATTRS{idProduct}==\"${id##*:}\"" /usr/lib/udev/rules.d/*libfprint* 2>/dev/null; then
+				zeile "Fingerabdruck" "$id ${gruen}unterstützt${aus} → Einstellungen → Benutzer"
+			else zeile "Fingerabdruck" "$id ${gelb}kein freier Treiber vorhanden${aus}"; fi
+		fi
+	fi
+	echo
+	if pf=$(finde_profil); then
+		name=$( . "$pf"; echo "$NAME" )
+		if [ "$(cat "$STAND" 2>/dev/null)" = "$(basename "$pf")" ]; then
+			zeile "Profil" "$name ${gruen}angewendet${aus}"
+		else zeile "Profil" "$name ${gelb}noch nicht angewendet${aus} → sudo vela-hardware anwenden"; fi
+		echo; ( . "$pf"; echo "$KERNEL_EMPFEHLUNG"; echo; echo "$HINWEISE" )
+	else
+		zeile "Profil" "${grau}kein eigenes Profil – allgemeine Einstellungen${aus}"
+	fi
+}
+
+anwenden() {   # anwenden [--still] [--ohne-initramfs]
+	local still=0 initramfs=1 a pf
+	for a; do case $a in --still) still=1 ;; --ohne-initramfs) initramfs=0 ;; esac; done
+	if ! pf=$(finde_profil); then
+		[ -e "$STAND" ] && entfernen_intern "$initramfs"
+		[ $still = 1 ] || echo "Für »$(produkt)« gibt es kein eigenes Profil."
+		return 0
+	fi
+	if [ "$(cat "$STAND" 2>/dev/null)" = "$(basename "$pf")" ] && [ "$pf" -ot "$STAND" ]; then
+		[ $still = 1 ] || echo "Profil ist bereits angewendet."
+		return 0
+	fi
+	( MODPROBE=; SYSCTL=; UMGEBUNG=; DIENSTE=; . "$pf"
+	  kopf="# Von vela-hardware erzeugt (Profil: $NAME). Änderungen werden überschrieben."
+	  mkdir -p "$ZIEL/etc/modprobe.d" "$ZIEL/etc/sysctl.d" "$ZIEL/etc/environment.d" "$(dirname "$STAND")"
+	  [ -n "$MODPROBE" ] && printf '%s\n%s\n' "$kopf" "$MODPROBE" > "${DATEIEN[0]}"
+	  [ -n "$SYSCTL" ]   && printf '%s\n%s\n' "$kopf" "$SYSCTL"   > "${DATEIEN[1]}"
+	  [ -n "$UMGEBUNG" ] && printf '%s\n%s\n' "$kopf" "$UMGEBUNG" > "${DATEIEN[2]}"
+	  if [ -z "$ZIEL" ]; then
+		for d in $DIENSTE; do systemctl enable "$d" >/dev/null 2>&1 || true; done
+		if [ -d /run/systemd/system ]; then
+			for d in $DIENSTE; do systemctl start --no-block "$d" 2>/dev/null || true; done
+			[ -n "$SYSCTL" ] && sysctl -q -p "${DATEIEN[1]}" 2>/dev/null || true
+		fi
+	  fi
+	  basename "$pf" > "$STAND"
+	  [ $still = 1 ] || echo "Profil »$NAME« angewendet. Die Moduloptionen gelten nach dem nächsten Neustart." )
+	# Moduloptionen müssen auch ins Initramfs (nicht im Live-System)
+	if [ $initramfs = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=casper /proc/cmdline; then
+		update-initramfs -u >/dev/null 2>&1 || true
+	fi
+}
+entfernen_intern() {
+	rm -f "${DATEIEN[@]}" "$STAND"
+	[ "${1:-1}" = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=casper /proc/cmdline && update-initramfs -u >/dev/null 2>&1
+	return 0
+}
+
+case ${1:-info} in
+	info|"") info ;;
+	liste) for f in "$DIR"/*.profil; do [ -f "$f" ] && ( . "$f"; printf '%-34s %s\n' "$(basename "$f" .profil)" "$NAME" ); done ;;
+	anwenden) [ -n "$ZIEL" ] || root "$@"; shift; anwenden "$@" ;;
+	entfernen) [ -n "$ZIEL" ] || root "$@"; entfernen_intern 1; echo "Anpassungen entfernt." ;;
+	*) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

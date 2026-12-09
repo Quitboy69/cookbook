@@ -45,12 +45,25 @@ vela-treiber                       passende Treiber (z. B. NVIDIA) anzeigen
 vela-treiber installieren          empfohlene Treiber installieren
 
 vela-willkommen --immer            Willkommensdialog erneut öffnen
+vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
 ```
 
 `vela-kernel` liest die CPU-Flags aus `/proc/cpuinfo` und wählt daraus das passende XanMod-Paket.
 CPUs mit AVX2 (x86-64-v3) und AVX-512 bekommen `linux-xanmod-x64v3`, ältere CPUs mit SSE4.2 `x64v2`.
 XanMod und Liquorix sind **nicht** für Secure Boot signiert. Das Werkzeug warnt davor, und der
 Ubuntu-Kernel bleibt im GRUB-Menü als Rückfall erhalten.
+
+## Hardwareprofile
+
+Vela erkennt das Gerät über die DMI-Kennung und stellt sich darauf ein. Mitgeliefert ist ein Profil für das
+**HP EliteBook 850 G5** (Core i5/i7 der 8. Generation, UHD 620): HuC-Firmware und Bildspeicher-Kompression
+für die Intel-Grafik, Hardware-Videodekodierung (VA-API), Audio-Stromsparen und thermald. Der Installer
+wendet das Profil an; auf anderen Geräten bleibt es inaktiv. Weitere Profile sind einzelne Dateien unter
+`rootfs/usr/share/vela/hardware/`.
+
+Für alle Geräte gilt: zstd-komprimiertes Live-System, Starteintrag „im Arbeitsspeicher“ (`toram`),
+E/A-Planer je Laufwerkstyp, zram-Abstimmung, kein Warten auf das Netzwerk beim Start und weniger
+Hintergrunddienste nach der Anmeldung.
 
 ## ISO bekommen
 

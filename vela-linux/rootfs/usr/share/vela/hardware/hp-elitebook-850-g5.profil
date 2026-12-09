@@ -1,0 +1,24 @@
+# Vela-Hardwareprofil: HP EliteBook 850 G5 (Intel Core i5/i7 der 8. Generation, UHD Graphics 620)
+NAME="HP EliteBook 850 G5"
+TREFFER='^HP EliteBook 850 G5'          # regulärer Ausdruck auf den DMI-Produktnamen
+KERNEL_EMPFEHLUNG="Die CPU beherrscht x86-64-v3: »vela-kernel xanmod« wählt automatisch den passenden v3-Kernel."
+
+# Kernelmodul-Optionen (landen in /etc/modprobe.d/vela-hardware.conf)
+MODPROBE='# Intel UHD 620: HuC-Firmware laden (sparsame Hardware-Videokodierung), Bildspeicher-Kompression
+options i915 enable_guc=2 enable_fbc=1
+# Conexant-Audio: Codec nach 1 s Stille schlafen legen (spart im Akkubetrieb)
+options snd_hda_intel power_save=1 power_save_controller=Y'
+
+# Umgebungsvariablen (landen in /etc/environment.d/90-vela-hardware.conf)
+UMGEBUNG='# Hardware-Videodekodierung über den Intel-Media-Treiber (iHD)
+LIBVA_DRIVER_NAME=iHD'
+
+DIENSTE="thermald.service"              # Temperaturregelung für die 15-W-CPU
+
+HINWEISE='Akku schonen:    BIOS (F10) → Advanced → Power Management → »Battery Health Manager«
+                 auf »Maximize my battery health« stellen. HP regelt die Ladegrenze nur dort.
+Firmware/BIOS:   »fwupdmgr refresh && fwupdmgr update« (HP liefert Updates über LVFS).
+Funktionstasten: Helligkeit, Lautstärke, Flugmodus und Mikrofon-Stumm laufen über hp-wmi.
+Thunderbolt:     Docks erscheinen unter Einstellungen → Datenschutz → Thunderbolt.
+Zweite Grafik:   Modelle mit Radeon RX 540: Rechtsklick → »Mit dedizierter Grafikkarte starten«.
+Spiele:          Die UHD 620 schafft ältere und leichte Titel; GameMode ist aktiv, 720p hilft.'

@@ -298,6 +298,13 @@ s_configure() {
 	glib-compile-schemas /usr/share/glib-2.0/schemas
 	systemctl enable vela-flathub.service
 	systemctl enable zramswap.service 2>/dev/null || true
+	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
+	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
+	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
+	mkdir -p /usr/local/share/applications /etc/xdg/autostart
+	for a in org.gnome.Software org.gnome.Evolution-alarm-notify; do   # starten erst bei Bedarf
+		[ -f "/etc/xdg/autostart/$a.desktop" ] && dpkg-divert --local --rename --divert "/etc/xdg/autostart/$a.desktop.aus" --add "/etc/xdg/autostart/$a.desktop" >/dev/null || true
+	done
 	update-desktop-database -q /usr/share/applications || true
 	gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true
 	EOF
@@ -338,7 +345,8 @@ s_iso() {
 	cp "$WORK"/pool/*.deb "$ISO/vela/pool/"
 
 	say "  SquashFS komprimieren (dauert)"
-	local comp=(-comp xz -Xbcj x86 -b 1M)
+	# zstd entpackt um ein Vielfaches schneller als xz → Live-System und Installation laufen flüssiger
+	local comp=(-comp zstd -Xcompression-level 19 -b 1M)
 	[ "$FAST" = 1 ] && comp=(-comp zstd -Xcompression-level 6 -b 1M)
 	mksquashfs "$C" "$ISO/casper/filesystem.squashfs" -noappend "${comp[@]}" \
 		-wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*' 'var/tmp/*'
@@ -368,6 +376,11 @@ s_iso() {
 	menuentry "Vela Linux ausprobieren oder installieren" {
 		set gfxpayload=keep
 		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 quiet splash ---
+		initrd	/casper/initrd
+	}
+	menuentry "Vela Linux im Arbeitsspeicher (schneller, ab 8 GB RAM)" {
+		set gfxpayload=keep
+		linux	/casper/vmlinuz boot=casper toram locale=de_DE.UTF-8 quiet splash ---
 		initrd	/casper/initrd
 	}
 	menuentry "Vela Linux (sichere Grafik)" {

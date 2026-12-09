@@ -1,0 +1,12 @@
+[Unit]
+Description=Vela Linux: Einstellungen für dieses Gerät
+ConditionPathExistsGlob=/usr/share/vela/hardware/*.profil
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vela-hardware anwenden --still
+Nice=10
+
+[Install]
+WantedBy=multi-user.target
