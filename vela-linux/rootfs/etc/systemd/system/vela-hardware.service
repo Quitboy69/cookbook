@@ -1,7 +1,7 @@
 [Unit]
 Description=Vela Linux: Einstellungen für dieses Gerät
 ConditionPathExistsGlob=/usr/share/vela/hardware/*.profil
-After=local-fs.target
+After=local-fs.target vela-kernel.service
 
 [Service]
 Type=oneshot
