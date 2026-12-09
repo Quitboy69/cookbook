@@ -1,23 +1,37 @@
 #!/bin/bash
-# vela-kernel – der Vela-Kernel und Secure Boot
-#   vela-kernel             Übersicht: laufender Kernel, Eigenschaften, Secure Boot
-#   vela-kernel secureboot  Vela-Schlüssel eintragen, damit der Vela-Kernel auch mit Secure Boot startet
-#   vela-kernel abgleich    Bootmenü an den Schlüsselstand anpassen (läuft automatisch beim Start)
+# vela-kernel – der Vela-Kernel, Secure Boot und der Schutz vor CPU-Sicherheitslücken
+#   vela-kernel                       Übersicht: laufender Kernel, Optimierung, Schutzstufe, Secure Boot
+#   vela-kernel secureboot            Vela-Schlüssel eintragen, damit der Vela-Kernel auch mit Secure Boot startet
+#   vela-kernel schutz voll|schnell|aus   Schutz vor CPU-Lücken (Spectre & Co.) gegen Leistung abwägen
+#   vela-kernel abgleich              Bootmenü an den Schlüsselstand anpassen (läuft automatisch beim Start)
 set -u
 CERT=/usr/share/vela/vela-mok.der
+OPT=/usr/share/vela/kernel-optimierung
 MARKE=/var/lib/vela/mok-stand
-fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; aus=$'\e[0m'; [ -t 1 ] || { fett=; gruen=; gelb=; aus=; }
+SCHUTZ=${VELA_ZIEL:-}/etc/default/grub.d/95-vela-schutz.cfg
+VUL=${VELA_VUL:-/sys/devices/system/cpu/vulnerabilities}
+fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; rot=$'\e[31m'; aus=$'\e[0m'; [ -t 1 ] || { fett=; gruen=; gelb=; rot=; aus=; }
 zeile() { printf '  %s%-14s%s %s\n' "$fett" "$1" "$aus" "$2"; }
 sb() { mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' && echo an || echo aus; }
 eingetragen() { [ -f "$CERT" ] && mokutil --test-key "$CERT" 2>/dev/null | grep -q 'already enrolled'; }
 vela_da() { ls /boot/vmlinuz-*-vela >/dev/null 2>&1; }
+stufe() { local s; s=$(sed -n 's/^# Stufe: //p' "$SCHUTZ" 2>/dev/null | head -1); echo "${s:-voll}"; }
+lese() { cat "$VUL/$1" 2>/dev/null || echo "?"; }
 
 info() {
-	local r; r=$(uname -r)
+	local r s; r=$(uname -r)
 	echo "${fett}Kernel${aus}"; echo
 	case $r in *-vela) zeile "Läuft" "$r ${gruen}(Vela-Kernel)${aus}" ;; *) zeile "Läuft" "$r ${gelb}(signierter Ersatzkernel)${aus}" ;; esac
+	case $r in *-vela) [ -r "$OPT" ] && zeile "Übersetzt für" "$(cat "$OPT")" ;; esac
 	zeile "Präemption" "$(cat /sys/kernel/debug/sched/preempt 2>/dev/null || grep -o 'PREEMPT[A-Z_]*' /proc/version | head -1)"
 	zeile "TCP" "$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null) / $(sysctl -n net.core.default_qdisc 2>/dev/null)"
+	if [ -e /dev/ntsync ]; then zeile "NTSync" "${gruen}an${aus} (/dev/ntsync für Proton/Wine)"; else zeile "NTSync" "nicht verfügbar"; fi
+	s=$(stufe)
+	case $s in
+		voll) zeile "CPU-Schutz" "voll (Kernel-Vorgabe) · Retbleed: $(lese retbleed)" ;;
+		schnell) zeile "CPU-Schutz" "${gruen}schnell${aus} · Retbleed: $(lese retbleed)" ;;
+		aus) zeile "CPU-Schutz" "${rot}aus${aus} – Leistung vor Sicherheit → sudo vela-kernel schutz voll" ;;
+	esac
 	zeile "Secure Boot" "$(sb)"
 	if vela_da; then
 		if eingetragen; then zeile "Vela-Schlüssel" "${gruen}eingetragen${aus}"
@@ -25,6 +39,7 @@ info() {
 		else zeile "Vela-Schlüssel" "nicht nötig (Secure Boot ist aus)"; fi
 	else zeile "Vela-Kernel" "nicht installiert"; fi
 }
+
 secureboot() {
 	[ "$(id -u)" = 0 ] || exec sudo "$0" secureboot
 	[ -f "$CERT" ] || { echo "Kein Vela-Schlüssel vorhanden."; exit 1; }
@@ -39,6 +54,64 @@ Beim nächsten Neustart erscheint ein blauer Bildschirm »MOK management«:
 T
 	mokutil --import "$CERT" && echo && echo "Vorgemerkt. Bitte jetzt neu starten."
 }
+
+schutz_info() {
+	echo "${fett}Schutz vor CPU-Sicherheitslücken${aus}  (eingestellt: $(stufe))"; echo
+	local v; for v in meltdown spectre_v2 retbleed mds mmio_stale_data gather_data_sampling; do
+		[ -e "$VUL/$v" ] && printf "  %-22s %s\n" "$v" "$(lese "$v")"
+	done
+	cat <<T
+
+  voll     Vorgabe des Kernels. Am sichersten, auf Intel der 6.–9. Generation aber spürbar
+           langsamer bei vielen Systemaufrufen (Retbleed-Schutz per IBRS).
+  schnell  Retbleed-Schutz per »Call Depth Tracking« statt IBRS – genau für die Skylake-Familie
+           (Intel 6.–9. Generation, z. B. i5-8250U/8350U) gebaut. Deutlich schneller, nach Aussage
+           der Kernel-Entwickler etwas weniger streng als IBRS. Alle anderen Schutzmaßnahmen bleiben.
+  aus      Alle Schutzmaßnahmen aus (mitigations=off). Höchste Leistung, aber unsicher.
+
+Ändern:  sudo vela-kernel schutz voll|schnell|aus    (gilt nach dem Neustart)
+T
+}
+
+schutz() {   # schutz STUFE [--ohne-grub] [--ja]
+	local s="" grub=1 ja=0 a parm=""
+	for a; do case $a in voll|schnell|aus) s=$a ;; --ohne-grub) grub=0 ;; --ja) ja=1 ;; *) schutz_info; exit 1 ;; esac; done
+	[ -n "$s" ] || { schutz_info; return 0; }
+	case $s in
+		voll) rm -f "$SCHUTZ" ;;
+		schnell)
+			if ! grep -q GenuineIntel /proc/cpuinfo || grep -Eq 'Not affected|Enhanced' "$VUL/retbleed" 2>/dev/null; then
+				echo "Auf dieser CPU bringt »schnell« nichts – sie braucht kein IBRS. Stufe bleibt »$(stufe)«."
+				return 0
+			fi
+			parm="spectre_v2=retpoline retbleed=stuff" ;;
+		aus)
+			if [ $ja = 0 ]; then
+				cat <<T
+${rot}${fett}Achtung:${aus} Damit schaltet der Kernel alle Schutzmaßnahmen gegen CPU-Sicherheitslücken ab
+(Spectre, Meltdown, MDS, Retbleed …). Auf Intel der 6.–9. Generation bringt das spürbar mehr
+Leistung bei Spielen mit vielen Threads, beim Kompilieren und bei Dateizugriffen. Dafür können
+bösartige Programme oder Webseiten unter Umständen Speicher anderer Programme oder des Kernels
+auslesen – etwa Passwörter. Nur sinnvoll, wenn ausschließlich vertrauenswürdige Software läuft.
+Zurück jederzeit mit:  sudo vela-kernel schutz voll
+
+T
+				read -r -p "Zum Bestätigen »ausschalten« eintippen: " a
+				[ "$a" = ausschalten ] || { echo "Abgebrochen – nichts geändert."; return 1; }
+			fi
+			parm="mitigations=off" ;;
+	esac
+	if [ -n "$parm" ]; then
+		mkdir -p "$(dirname "$SCHUTZ")"
+		printf '# Von »vela-kernel schutz« erzeugt – nicht von Hand ändern.\n# Stufe: %s\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT %s"\n' \
+			"$s" "$parm" > "$SCHUTZ"
+	fi
+	if [ $grub = 1 ] && [ -z "${VELA_ZIEL:-}" ] && ! grep -qw boot=casper /proc/cmdline; then
+		update-grub >/dev/null 2>&1 || { echo "update-grub ist fehlgeschlagen." >&2; return 1; }
+	fi
+	echo "Schutzstufe »$s« eingestellt. Sie gilt nach dem nächsten Neustart."
+}
+
 abgleich() {
 	[ "$(id -u)" = 0 ] || exec sudo "$0" abgleich
 	grep -qw boot=casper /proc/cmdline && return 0
@@ -48,7 +121,11 @@ abgleich() {
 	mkdir -p "$(dirname "$MARKE")"
 	update-grub >/dev/null 2>&1 && echo "$jetzt" > "$MARKE"
 }
+
 case ${1:-info} in
 	info) info ;; secureboot) secureboot ;; abgleich) abgleich ;;
-	*) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 1 ;;
+	schutz) shift
+	        if [ $# -gt 0 ] && [ -z "${VELA_ZIEL:-}" ] && [ "$(id -u)" != 0 ]; then exec sudo "$0" schutz "$@"; fi
+	        schutz "$@" ;;
+	*) sed -n '2,6s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

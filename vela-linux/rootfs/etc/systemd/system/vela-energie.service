@@ -1,0 +1,8 @@
+[Unit]
+Description=Vela Linux: Energieprofil passend zur Stromquelle
+After=power-profiles-daemon.service vela-hardware.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vela-energie auto
+[Install]
+WantedBy=multi-user.target

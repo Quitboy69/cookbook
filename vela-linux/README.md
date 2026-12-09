@@ -35,8 +35,11 @@ vela-profile                       Übersicht der Profile
 vela-profile hinzufuegen spiele    Profil installieren
 vela-profile entfernen werkzeuge   Profil entfernen
 
-vela-kernel                        laufender Kernel, Eigenschaften, Secure Boot
+vela-kernel                        laufender Kernel, Optimierung, Schutzstufe, Secure Boot
 vela-kernel secureboot             Vela-Schlüssel eintragen (einmalig, nur mit Secure Boot nötig)
+vela-kernel schutz voll|schnell|aus  Schutz vor CPU-Lücken gegen Leistung abwägen
+vela-energie                       Stromquelle, Energieprofil, CPU-Leistungsgrenzen, Temperatur
+vela-energie automatik an|aus      Netzteil → Leistung, Akku → Ausgewogen (Standard: an)
 
 vela-treiber                       passende Treiber (z. B. NVIDIA) anzeigen
 vela-treiber installieren          empfohlene Treiber installieren
@@ -53,10 +56,29 @@ vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardware
 Vela bringt einen eigenen Kernel mit (`7.0…-vela`), gebaut aus dem Ubuntu-HWE-Quellcode mit der Konfiguration
 `kernel/vela.config`. Es gibt nichts auszuwählen, die Abstimmung steckt im Kernel:
 
+- übersetzt für **x86-64-v3** (AVX2/BMI2/FMA/MOVBE) und abgestimmt auf Skylake/Kaby Lake – wie bei CachyOS
 - volle Präemption bei 1000 Hz für einen reaktionsfreudigen Desktop und gleichmäßige Bildraten
+- **NTSync** fest eingebaut (`/dev/ntsync`): schnellere Synchronisation für Spiele über Proton/Wine
+- auf Notebook/Desktop zugeschnitten: 256 statt 8192 CPUs, CPU-Masken auf dem Stack
 - BBR mit `fq` als Netzwerk-Standard
-- NVMe, SATA, Btrfs und zram fest eingebaut, Multi-Gen-LRU aktiv
+- NVMe, SATA, Btrfs, zram und BFQ fest eingebaut, Multi-Gen-LRU aktiv
 - gleiche Treiber wie der Ubuntu-Kernel, ohne Debug-Ballast und ohne Technik, die auf PCs nicht vorkommt
+- Startoptionen `nowatchdog nmi_watchdog=0`, Chipsatz-Watchdogs werden nicht geladen
+
+**Ältere CPUs:** Vor Intel Haswell (2013) bzw. AMD Excavator/Zen fehlt x86-64-v3. Das Bootmenü des
+installierten Systems erkennt das und startet dann den Ubuntu-Kernel. Im Live-System dafür den Eintrag
+„Vela Linux (Ersatzkernel)“ wählen.
+
+**Schutz vor CPU-Lücken** (`vela-kernel schutz`): Intel-CPUs der 6.–9. Generation bremst der Retbleed-Schutz
+per IBRS spürbar. Die Stufe **schnell** nutzt stattdessen „Call Depth Tracking“ (`spectre_v2=retpoline
+retbleed=stuff`), das die Kernel-Entwickler genau für diese CPUs gebaut haben – deutlich schneller, laut
+Kernel-Entwicklern etwas weniger streng; alle anderen Schutzmaßnahmen bleiben. Das EliteBook-Profil stellt
+„schnell“ ein. **aus** (`mitigations=off`) gibt es nur mit ausdrücklicher Bestätigung, weil dann Programme
+oder Webseiten unter Umständen fremden Speicher auslesen können.
+
+**Treiber:** Der Vela-Kernel enthält dieselben Treiber wie der Ubuntu-Kernel, `linux-firmware` und die
+Microcode-Updates sind dabei. Fremdtreiber (NVIDIA, Broadcom-WLAN …) zeigt `vela-treiber` an und installiert
+sie über `ubuntu-drivers`; DKMS-Module werden gegen die mitgelieferten Vela-Header gebaut.
 
 **Secure Boot:** Der Vela-Kernel ist mit einem eigenen Schlüssel signiert, den die Firmware zunächst nicht kennt.
 Solange das so ist, startet bei aktivem Secure Boot automatisch der von Ubuntu signierte Kernel, der als Ersatz
@@ -73,7 +95,7 @@ Vela mischt je ein Kernmerkmal bekannter Distributionen, ohne alles vorzuinstall
 | Vorbild | Was Vela übernimmt | Befehl |
 |---|---|---|
 | Garuda | Btrfs mit `@`/`@home`, Schnappschuss vor jeder Paketänderung, Zurücksetzen | `vela-snapshot` |
-| CachyOS | Eigener, auf Reaktionszeit abgestimmter Kernel, zram- und E/A-Abstimmung | `vela-kernel` |
+| CachyOS | Eigener x86-64-v3-Kernel mit NTSync, zram- und E/A-Abstimmung, Energie nach Stromquelle | `vela-kernel`, `vela-energie` |
 | NixOS | Das System als eine Datei, anwenden und zurückrollen; Nix selbst bei Bedarf | `vela-system`, `vela-profile hinzufuegen nix` |
 | Parrot | Zufalls-MAC pro WLAN, IPv6-Privatadressen, Firewall ab Werk | – |
 | Kali | Werkzeuge als eigenes Profil in einem Ordner, abwählbar | `vela-profile` |
@@ -85,7 +107,9 @@ Schnappschüsse brauchen Btrfs (Standard im Installer). Mit ext4 läuft alles an
 
 Vela erkennt das Gerät über die DMI-Kennung und stellt sich darauf ein. Mitgeliefert ist ein Profil für das
 **HP EliteBook 850 G5** (Core i5/i7 der 8. Generation, UHD 620): HuC-Firmware und Bildspeicher-Kompression
-für die Intel-Grafik, Hardware-Videodekodierung (VA-API), Audio-Stromsparen und thermald. Der Installer
+für die Intel-Grafik, Hardware-Videodekodierung (VA-API), Audio-Stromsparen, thermald, CPU-Schutzstufe
+„schnell“ und am Netzteil 25 W Dauerleistung statt 15 W (Intels „Configurable TDP-up“ für i5-8250U/8350U,
+wird im Akkubetrieb zurückgenommen; die Firmware kann das sperren, `vela-energie` zeigt den Stand). Der Installer
 wendet das Profil an; auf anderen Geräten bleibt es inaktiv. Weitere Profile sind einzelne Dateien unter
 `rootfs/usr/share/vela/hardware/`.
 

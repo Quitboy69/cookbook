@@ -1,17 +1,33 @@
 #!/bin/sh
-# Vela Linux: Solange der Vela-Schlüssel nicht in der Firmware (MOK) eingetragen ist, startet bei
-# aktivem Secure Boot automatisch der von Ubuntu signierte Kernel. Ohne Secure Boot: Vela-Kernel.
+# Vela Linux: Wann startet welcher Kernel?
+#  - CPU älter als x86-64-v3 (vor Intel Haswell / AMD Excavator): immer der Ubuntu-Kernel,
+#    denn der Vela-Kernel ist für AVX2/BMI2/MOVBE übersetzt.
+#  - Secure Boot an, Vela-Schlüssel (MOK) nicht eingetragen: der von Ubuntu signierte Kernel.
+#  - Sonst: der Vela-Kernel.
 set -e
 cert=/usr/share/vela/vela-mok.der
 [ -f "$cert" ] || exit 0
 ls /boot/vmlinuz-*-vela >/dev/null 2>&1 || exit 0
 gen=$(ls /boot/vmlinuz-*-generic 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
 [ -n "$gen" ] || exit 0
-if mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled'; then exit 0; fi
 . "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
 id=$(grub_get_device_id "${GRUB_DEVICE}")
+ziel="gnulinux-advanced-$id>gnulinux-$gen-advanced-$id"
+
+flags=" $(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null | cut -d: -f2) "
+v3=ja
+for f in avx2 bmi1 bmi2 fma movbe abm; do
+	case $flags in *" $f "*) ;; *) v3=nein ;; esac
+done
+if [ $v3 = nein ]; then
+	echo "Vela-Kernel: CPU unterstützt x86-64-v3 nicht – Ubuntu-Kernel $gen startet." >&2
+	echo "set default=\"$ziel\""
+	exit 0
+fi
+
+if mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled'; then exit 0; fi
 cat <<EOG
 if [ "\$lockdown" = "y" ]; then
-	set default="gnulinux-advanced-$id>gnulinux-$gen-advanced-$id"
+	set default="$ziel"
 fi
 EOG

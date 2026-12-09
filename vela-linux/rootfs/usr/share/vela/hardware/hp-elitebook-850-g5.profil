@@ -15,6 +15,13 @@ LIBVA_DRIVER_NAME=iHD'
 
 DIENSTE="thermald.service"              # Temperaturregelung für die 15-W-CPU
 
+# Am Netzteil: CPU-Dauerleistung (RAPL PL1) auf 25 W – Intels »Configurable TDP-up« für i5-8250U/8350U
+# und i7-8550U/8650U. Mehr Takt unter Dauerlast; thermald und die CPU selbst bremsen bei Hitze.
+PL1_NETZ=25
+
+# Schutz vor CPU-Lücken: Retbleed per Call Depth Tracking statt IBRS (vela-kernel schutz)
+SCHUTZ=schnell
+
 HINWEISE='Akku schonen:    BIOS (F10) → Advanced → Power Management → »Battery Health Manager«
                  auf »Maximize my battery health« stellen. HP regelt die Ladegrenze nur dort.
 Firmware/BIOS:   »fwupdmgr refresh && fwupdmgr update« (HP liefert Updates über LVFS).

@@ -1,0 +1,2 @@
+# Vela Linux: beim Ein- und Ausstecken des Netzteils Energieprofil und CPU-Leistungsgrenze umschalten
+SUBSYSTEM=="power_supply", ACTION=="change", ATTR{type}=="Mains|USB", RUN+="/usr/bin/systemctl --no-block restart vela-energie.service"

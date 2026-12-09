@@ -214,12 +214,15 @@ s_profiles() {
 }
 
 s_kernel() {
-	# Eigener Kernel (kernel/vela.config). Fertige Pakete in $KERNEL_OUT werden wiederverwendet.
-	local ko=${KERNEL_OUT:-$WORK/kernel-out} base srcver
+	# Eigener Kernel (kernel/vela.config). Fertige Pakete in $KERNEL_OUT werden wiederverwendet,
+	# solange sich kernel/ nicht geändert hat (Stempel = Prüfsumme der Dateien, wie der CI-Cache).
+	local ko=${KERNEL_OUT:-$WORK/kernel-out} base srcver stempel
 	base=$(ls "$C"/boot/config-*-generic | sort -V | tail -1)
-	if ! ls "$ko"/linux-image-*-vela_*.deb >/dev/null 2>&1; then
+	stempel=$( { cat "$HERE"/kernel/*; echo "${VELA_KCFLAGS:-}"; } | sha256sum | cut -c1-16)
+	if [ "$(cat "$ko/stempel" 2>/dev/null)" != "$stempel" ] || ! ls "$ko"/linux-image-*-vela_*.deb >/dev/null 2>&1; then
 		srcver=$(chroot "$C" dpkg-query -W -f='${Version}' "linux-modules-${base##*/config-}")
 		"$HERE/kernel/build-kernel.sh" "$base" "$srcver" "$ko" "$WORK/kernel-build"
+		echo "$stempel" > "$ko/stempel"
 	fi
 	mount_chroot
 	mkdir -p "$C/tmp/k"
@@ -227,6 +230,8 @@ s_kernel() {
 	in_chroot sh -c 'apt-get install -y /tmp/k/*.deb'
 	rm -r "$C/tmp/k"
 	install -D -m644 "$ko/vela-mok.der" "$C/usr/share/vela/vela-mok.der"
+	[ -f "$ko/optimierung" ] && install -m644 "$ko/optimierung" "$C/usr/share/vela/kernel-optimierung"
+	return 0
 }
 
 s_overlay() {
@@ -315,6 +320,7 @@ s_configure() {
 	systemctl enable vela-flathub.service
 	systemctl enable zramswap.service 2>/dev/null || true
 	systemctl enable vela-flatpak-update.timer 2>/dev/null || true
+	groupadd -f -r gamemode   # GameMode darf Spiele bevorzugen (Installer nimmt Nutzer in die Gruppe auf)
 	# --- Firewall: eingehende Verbindungen standardmäßig ablehnen
 	[ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 	systemctl enable ufw.service 2>/dev/null || true

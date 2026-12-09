@@ -17,6 +17,8 @@ btrfs-progs timeshift unattended-upgrades
 # Notebook-Hardware: Temperatur, Thunderbolt, Fingerabdruck, Sensoren, Video-Beschleunigung, zweite Grafikkarte
 thermald bolt fprintd libpam-fprintd iio-sensor-proxy switcheroo-control powertop
 intel-media-va-driver i965-va-driver vainfo gstreamer1.0-vaapi intel-gpu-tools
+# Überwachung (Temperatur, Takt, Leistungsaufnahme, Grafik) und Treiberverwaltung für Fremdtreiber
+lm-sensors nvtop s-tui ubuntu-drivers-common
 sudo curl wget ca-certificates gnupg apt-transport-https software-properties-common
 nano vim-tiny htop btop neofetch tree bc unzip p7zip-full git rsync
 # Desktop

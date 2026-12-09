@@ -54,7 +54,7 @@ info() {
 		zeile "Akku" "$(awk -v a="$(cat "$b/energy_full")" -v d="$(cat "$b/energy_full_design")" -v c="$(cat "$b/capacity" 2>/dev/null)" \
 			'BEGIN{printf "%s %% geladen · Gesundheit %.0f %% (%.1f von %.1f Wh)", c, a*100/d, a/1e6, d/1e6}')"
 	done
-	command -v powerprofilesctl >/dev/null && zeile "Energieprofil" "$(powerprofilesctl get 2>/dev/null)"
+	command -v powerprofilesctl >/dev/null && zeile "Energieprofil" "$(powerprofilesctl get 2>/dev/null) (Details: vela-energie)"
 	if command -v lsusb >/dev/null; then
 		local fp; fp=$(lsusb | grep -Ei 'fingerprint|validity|synaptics|goodix|elan.*finger' | head -1)
 		if [ -n "$fp" ]; then
@@ -88,7 +88,7 @@ anwenden() {   # anwenden [--still] [--ohne-initramfs]
 		[ $still = 1 ] || echo "Profil ist bereits angewendet."
 		return 0
 	fi
-	( MODPROBE=; SYSCTL=; UMGEBUNG=; DIENSTE=; . "$pf"
+	( MODPROBE=; SYSCTL=; UMGEBUNG=; DIENSTE=; SCHUTZ=; . "$pf"
 	  kopf="# Von vela-hardware erzeugt (Profil: $NAME). Änderungen werden überschrieben."
 	  mkdir -p "$ZIEL/etc/modprobe.d" "$ZIEL/etc/sysctl.d" "$ZIEL/etc/environment.d" "$(dirname "$STAND")"
 	  [ -n "$MODPROBE" ] && printf '%s\n%s\n' "$kopf" "$MODPROBE" > "${DATEIEN[0]}"
@@ -100,6 +100,11 @@ anwenden() {   # anwenden [--still] [--ohne-initramfs]
 			for d in $DIENSTE; do systemctl start --no-block "$d" 2>/dev/null || true; done
 			[ -n "$SYSCTL" ] && sysctl -q -p "${DATEIEN[1]}" 2>/dev/null || true
 		fi
+	  fi
+	  # Schutzstufe nur vorschlagen, wenn noch niemand eine gewählt hat (vela-kernel schutz)
+	  if [ -n "$SCHUTZ" ] && [ ! -e "$ZIEL/etc/default/grub.d/95-vela-schutz.cfg" ] && command -v vela-kernel >/dev/null; then
+		g=; [ $initramfs = 0 ] && g=--ohne-grub
+		VELA_ZIEL=$ZIEL vela-kernel schutz "$SCHUTZ" $g >/dev/null || true
 	  fi
 	  basename "$pf" > "$STAND"
 	  [ $still = 1 ] || echo "Profil »$NAME« angewendet. Die Moduloptionen gelten nach dem nächsten Neustart." )
