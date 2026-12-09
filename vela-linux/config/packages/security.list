@@ -1,4 +1,4 @@
-# Profil „Werkzeuge“ (Netzwerk- und Sicherheitsanalyse)
+#@ Werkzeuge | Netzwerk- und Sicherheitsanalyse: Wireshark, Nmap, Hashcat, John, Radare2 u. a. | security werkzeuge tools
 nmap ncat ndiff wireshark tshark tcpdump netcat-openbsd socat
 aircrack-ng reaver macchanger
 john hashcat hydra medusa ncrack crunch

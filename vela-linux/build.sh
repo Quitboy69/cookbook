@@ -219,7 +219,7 @@ s_overlay() {
 	mkdir -p "$C/etc/calamares"
 	cp -dR --preserve=mode,timestamps "$HERE/config/calamares/." "$C/etc/calamares/"
 	mkdir -p "$C/usr/share/vela/profile"
-	cp "$HERE"/config/packages/{base,gaming,office,security}.list "$C/usr/share/vela/profile/"
+	cp "$HERE"/config/packages/*.list "$C/usr/share/vela/profile/"
 	echo "$PROFILES" | tr ' ' '\n' | sed '/^$/d' > "$C/usr/share/vela/profile/vorinstalliert"
 	chmod 755 "$C"/usr/bin/vela-* "$C"/usr/lib/vela/* 2>/dev/null || true
 }
@@ -298,6 +298,10 @@ s_configure() {
 	glib-compile-schemas /usr/share/glib-2.0/schemas
 	systemctl enable vela-flathub.service
 	systemctl enable zramswap.service 2>/dev/null || true
+	systemctl enable vela-flatpak-update.timer 2>/dev/null || true
+	# --- Firewall: eingehende Verbindungen standardmäßig ablehnen
+	[ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+	systemctl enable ufw.service 2>/dev/null || true
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true

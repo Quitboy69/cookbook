@@ -45,6 +45,9 @@ vela-treiber                       passende Treiber (z. B. NVIDIA) anzeigen
 vela-treiber installieren          empfohlene Treiber installieren
 
 vela-willkommen --immer            Willkommensdialog erneut öffnen
+vela-update [--aufraeumen]         Schnappschuss, Systempakete und Flatpaks aktualisieren
+vela-snapshot [erstellen|zurueck]  Schnappschüsse (Btrfs) anzeigen, anlegen, zurücksetzen
+vela-system [anwenden|zurueck]     System nach /etc/vela/system.conf einrichten
 vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
 ```
 
@@ -52,6 +55,21 @@ vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardware
 CPUs mit AVX2 (x86-64-v3) und AVX-512 bekommen `linux-xanmod-x64v3`, ältere CPUs mit SSE4.2 `x64v2`.
 XanMod und Liquorix sind **nicht** für Secure Boot signiert. Das Werkzeug warnt davor, und der
 Ubuntu-Kernel bleibt im GRUB-Menü als Rückfall erhalten.
+
+## Woher die Ideen stammen
+
+Vela mischt je ein Kernmerkmal bekannter Distributionen, ohne alles vorzuinstallieren:
+
+| Vorbild | Was Vela übernimmt | Befehl |
+|---|---|---|
+| Garuda | Btrfs mit `@`/`@home`, Schnappschuss vor jeder Paketänderung, Zurücksetzen | `vela-snapshot` |
+| CachyOS | Kernel passend zur CPU-Stufe (x86-64-v3), zram- und E/A-Abstimmung | `vela-kernel` |
+| NixOS | Das System als eine Datei, anwenden und zurückrollen; Nix selbst bei Bedarf | `vela-system`, `vela-profile hinzufuegen nix` |
+| Parrot | Zufalls-MAC pro WLAN, IPv6-Privatadressen, Firewall ab Werk | – |
+| Kali | Werkzeuge als eigenes Profil in einem Ordner, abwählbar | `vela-profile` |
+| Bazzite | Steam, Gamescope, GameMode fertig eingerichtet; automatische Updates; Distrobox bei Bedarf | `vela-update`, `vela-profile hinzufuegen container` |
+
+Schnappschüsse brauchen Btrfs (Standard im Installer). Mit ext4 läuft alles andere unverändert.
 
 ## Hardwareprofile
 

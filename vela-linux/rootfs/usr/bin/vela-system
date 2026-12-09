@@ -1,0 +1,46 @@
+#!/bin/bash
+# vela-system – das System nach /etc/vela/system.conf einrichten
+#   vela-system               Soll (Datei) und Ist vergleichen
+#   vela-system anwenden      Schnappschuss anlegen, dann fehlende Profile/Pakete/Programme/Kernel einrichten
+#   vela-system bearbeiten    Datei im Editor öffnen
+#   vela-system generationen  Schnappschüsse anzeigen
+#   vela-system zurueck       auf einen Schnappschuss zurücksetzen
+set -u
+CONF=${VELA_CONF:-/etc/vela/system.conf}
+PROFILE=; KERNEL=standard; PAKETE=; FLATPAKS=
+[ -r "$CONF" ] && . "$CONF"
+STAND=/var/lib/vela/kernel
+da() { dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | grep -q '^ii'; }
+fp_da() { flatpak info "$1" >/dev/null 2>&1; }
+gruen=$'\e[32m'; gelb=$'\e[33m'; aus=$'\e[0m'; [ -t 1 ] || { gruen=; gelb=; aus=; }
+ok() { printf '  %s✓%s %s\n' "$gruen" "$aus" "$1"; }; fehlt() { printf '  %s+%s %s\n' "$gelb" "$aus" "$1"; }
+zeige() {
+	echo "Soll laut $CONF:"; local x
+	echo " Profile:"; vela-profile liste | sed -n '3,$p' | grep -E '^  \S' | sed 's/^/ /'
+	echo " Kernel: $KERNEL (läuft: $(uname -r))"
+	[ -n "$PAKETE" ] && { echo " Pakete:"; for x in $PAKETE; do da "$x" && ok "$x" || fehlt "$x"; done; }
+	[ -n "$FLATPAKS" ] && { echo " Flatpaks:"; for x in $FLATPAKS; do fp_da "$x" && ok "$x" || fehlt "$x"; done; }
+	return 0
+}
+anwenden() {
+	[ "$(id -u)" = 0 ] || exec sudo "$0" anwenden
+	vela-snapshot erstellen "Generation: vor vela-system anwenden" || true
+	mkdir -p /var/lib/vela; touch /var/lib/vela/snapshot-auto
+	local x fehl=()
+	for x in $PROFILE; do vela-profile hinzufuegen "$x" || exit 1; done
+	for x in $PAKETE; do da "$x" || fehl+=("$x"); done
+	[ ${#fehl[@]} -gt 0 ] && { apt-get install -y "${fehl[@]}" || exit 1; }
+	for x in $FLATPAKS; do fp_da "$x" || flatpak install -y --noninteractive flathub "$x"; done
+	if [ "$KERNEL" != "$(cat "$STAND" 2>/dev/null || echo standard)" ]; then
+		vela-kernel "$KERNEL" --ja && echo "$KERNEL" > "$STAND"
+	fi
+	echo "Fertig. Zurück geht es mit: sudo vela-system zurueck"
+}
+case ${1:-zeige} in
+	zeige) zeige ;;
+	anwenden) anwenden ;;
+	bearbeiten) sudoedit "$CONF" ;;
+	generationen) exec vela-snapshot liste ;;
+	zurueck) exec vela-snapshot zurueck ;;
+	*) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

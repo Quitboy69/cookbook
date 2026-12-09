@@ -1,0 +1,2 @@
+// Vela: vor Paketänderungen automatisch einen Schnappschuss anlegen (nur auf Btrfs)
+DPkg::Pre-Invoke { "[ -x /usr/bin/vela-snapshot ] && /usr/bin/vela-snapshot auto || true"; };

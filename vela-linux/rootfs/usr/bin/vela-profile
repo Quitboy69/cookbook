@@ -6,29 +6,40 @@
 #   vela-profile hinzufuegen PROFIL Profil installieren
 #   vela-profile entfernen PROFIL   Profil entfernen
 #
-# Profile: spiele (gaming), buero (office), werkzeuge (security)
+# Profile: spiele, buero, werkzeuge; bei Bedarf: container, nix (siehe Übersicht)
 set -euo pipefail
 
 DIR=/usr/share/vela/profile
-ALLE=(gaming office security)
-
-declare -A TITEL=([gaming]="Spiele" [office]="Büro" [security]="Werkzeuge")
-declare -A INHALT=(
-	[gaming]="Steam, Lutris, GameMode, MangoHud, Vulkan (32/64 Bit), OBS Studio, Grafiktreiber-Hilfe"
-	[office]="LibreOffice, Evolution, Kalender, GIMP, Inkscape, Scannen und Drucken"
-	[security]="Netzwerk- und Sicherheitsanalyse: Wireshark, Nmap, Hashcat, John, Radare2 u. a."
-)
+# Profile sind die Listen in $DIR (außer base). Kopfzeile: #@ Titel | Inhalt | Kennungen
+ALLE=(); declare -A TITEL=() INHALT=() ALIAS=()
+for f in "$DIR"/gaming.list "$DIR"/office.list "$DIR"/security.list "$DIR"/*.list; do
+	[ -f "$f" ] || continue
+	k=$(basename "$f" .list); [ "$k" = base ] && continue
+	[[ " ${ALLE[*]-} " == *" $k "* ]] && continue
+	kopf=$(sed -n '1s/^#@ *//p' "$f")
+	IFS='|' read -r t i al <<<"$kopf"
+	t=$(echo ${t:-$k}); i=$(echo ${i:-})
+	ALLE+=("$k"); TITEL[$k]=$t; INHALT[$k]=$i
+	for x in $k ${al:-}; do ALIAS[${x,,}]=$k; done
+done
 
 fett=$'\033[1m'; gruen=$'\033[32m'; grau=$'\033[90m'; aus=$'\033[0m'
 [ -t 1 ] || { fett=; gruen=; grau=; aus=; }
 
 name() {
-	case ${1,,} in
-		gaming|spiele|games) echo gaming ;;
-		office|buero|büro) echo office ;;
-		security|werkzeuge|tools) echo security ;;
-		*) echo "Unbekanntes Profil: $1 (spiele, buero, werkzeuge)" >&2; exit 2 ;;
-	esac
+	local k=${ALIAS[${1,,}]-}
+	[ -n "$k" ] && { echo "$k"; return; }
+	echo "Unbekanntes Profil: $1 (vela-profile zeigt alle)" >&2; exit 2
+}
+# Deklarative Konfiguration (/etc/vela/system.conf) mit dem Ist-Zustand abgleichen
+merke() {
+	local c=/etc/vela/system.conf p soll=() k
+	[ -w "$c" ] || return 0
+	for p in "${ALLE[@]}"; do
+		k=$(pakete "$p" | grep -vxFf <(basis) | head -1)
+		[ -n "$k" ] && installiert "$k" && soll+=("$p")
+	done
+	sed -i "s/^PROFILE=.*/PROFILE=\"${soll[*]-}\"/" "$c"
 }
 
 pakete() { sed -e 's/#.*//' "$DIR/$1.list" | tr -s ' \t' '\n\n' | sed '/^$/d'; }
@@ -59,8 +70,8 @@ liste() {
 		printf '  %s%s%*s%s %s\n             %s\n' "$fett" "$t" $((10 - ${#t})) "" "$aus" "$st" "${INHALT[$p]}"
 	done
 	echo
-	echo "Hinzufügen:  vela-profile hinzufuegen spiele|buero|werkzeuge"
-	echo "Entfernen:   vela-profile entfernen   spiele|buero|werkzeuge"
+	echo "Hinzufügen:  vela-profile hinzufuegen PROFIL    Entfernen:  vela-profile entfernen PROFIL"
+	echo "Kennungen:   ${ALLE[*]}"
 }
 
 zeige() {
@@ -90,6 +101,7 @@ hinzufuegen() {
 	done
 	echo "steam steam/question select I AGREE" | debconf-set-selections 2>/dev/null || true
 	apt-get install -y "${da[@]}"
+	merke
 	echo "${gruen}Fertig.${aus}"
 }
 
@@ -107,6 +119,7 @@ entfernen() {
 	if [ ${#weg[@]} -eq 0 ]; then echo "Nichts zu entfernen."; return; fi
 	apt-get remove -y "${weg[@]}"
 	apt-get autoremove -y
+	merke
 	echo "${gruen}Fertig.${aus}"
 }
 
