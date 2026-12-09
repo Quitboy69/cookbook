@@ -55,4 +55,10 @@ if [ ${#weg[@]} -gt 0 ]; then
 		exit 1
 	fi
 fi
+# Vela-Kernel und Secure Boot: einmaligen Schritt anbieten
+if [ -f /usr/share/vela/vela-mok.der ] && mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' \
+	&& ! mokutil --test-key /usr/share/vela/vela-mok.der 2>/dev/null | grep -q 'already enrolled'; then
+	zenity --info --width=460 --title="Vela-Kernel" \
+		--text="Secure Boot ist aktiv. Bis der Vela-Schlüssel eingetragen ist, läuft der signierte Ersatzkernel.\n\nEinmalig im Terminal ausführen:\n<tt>sudo vela-kernel secureboot</tt>"
+fi
 erledigt

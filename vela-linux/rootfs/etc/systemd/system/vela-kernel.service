@@ -1,0 +1,8 @@
+[Unit]
+Description=Vela Linux: Bootmenü an den Secure-Boot-Schlüssel anpassen
+After=local-fs.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/vela-kernel abgleich
+[Install]
+WantedBy=multi-user.target

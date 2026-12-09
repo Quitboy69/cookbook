@@ -213,6 +213,22 @@ s_profiles() {
 	done
 }
 
+s_kernel() {
+	# Eigener Kernel (kernel/vela.config). Fertige Pakete in $KERNEL_OUT werden wiederverwendet.
+	local ko=${KERNEL_OUT:-$WORK/kernel-out} base srcver
+	base=$(ls "$C"/boot/config-*-generic | sort -V | tail -1)
+	if ! ls "$ko"/linux-image-*-vela_*.deb >/dev/null 2>&1; then
+		srcver=$(chroot "$C" dpkg-query -W -f='${Version}' "linux-modules-${base##*/config-}")
+		"$HERE/kernel/build-kernel.sh" "$base" "$srcver" "$ko" "$WORK/kernel-build"
+	fi
+	mount_chroot
+	mkdir -p "$C/tmp/k"
+	cp "$ko"/linux-image-*-vela_*.deb "$ko"/linux-headers-*-vela_*.deb "$C/tmp/k/"
+	in_chroot sh -c 'apt-get install -y /tmp/k/*.deb'
+	rm -r "$C/tmp/k"
+	install -D -m644 "$ko/vela-mok.der" "$C/usr/share/vela/vela-mok.der"
+}
+
 s_overlay() {
 	# Eigene Dateien über das System legen (Eigentümer root)
 	cp -dR --preserve=mode,timestamps "$HERE/rootfs/." "$C/"
@@ -337,11 +353,17 @@ s_iso() {
 	mkdir -p "$ISO"/{casper,.disk,EFI/boot,boot/grub/i386-pc,boot/grub/fonts,vela/pool}
 
 	say "  Kernel und Initramfs"
-	local kver
-	kver=$(ls "$C"/boot/vmlinuz-* | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+	# Ubuntu-signierter Kernel (startet immer, auch mit Secure Boot) und der Vela-Kernel
+	local kver vver
+	kver=$(ls "$C"/boot/vmlinuz-*-generic | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
 	cp "$C/boot/vmlinuz-$kver" "$ISO/casper/vmlinuz"
 	cp "$C/boot/initrd.img-$kver" "$ISO/casper/initrd"
-	echo "   Kernel: $kver"
+	vver=$(ls "$C"/boot/vmlinuz-*-vela 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+	if [ -n "$vver" ]; then
+		cp "$C/boot/vmlinuz-$vver" "$ISO/casper/vmlinuz-vela"
+		cp "$C/boot/initrd.img-$vver" "$ISO/casper/initrd-vela"
+	fi
+	echo "   Kernel: ${vver:-–} (Vela), $kver (signierter Ersatz)"
 
 	say "  Paketliste und Größe"
 	chroot "$C" dpkg-query -W --showformat='${binary:Package}\t${Version}\n' > "$ISO/casper/filesystem.manifest"
@@ -377,24 +399,37 @@ s_iso() {
 	set menu_color_normal=light-gray/black
 	set menu_color_highlight=black/light-gray
 
+	# Vela-Kernel; mit aktivem Secure Boot der von Ubuntu signierte Ersatzkernel
+	set vk=/casper/vmlinuz
+	set vi=/casper/initrd
+	if [ -e /casper/vmlinuz-vela -a "$lockdown" != "y" ]; then
+		set vk=/casper/vmlinuz-vela
+		set vi=/casper/initrd-vela
+	fi
+
 	menuentry "Vela Linux ausprobieren oder installieren" {
 		set gfxpayload=keep
-		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 quiet splash ---
-		initrd	/casper/initrd
+		linux	$vk boot=casper locale=de_DE.UTF-8 quiet splash ---
+		initrd	$vi
 	}
 	menuentry "Vela Linux im Arbeitsspeicher (schneller, ab 8 GB RAM)" {
 		set gfxpayload=keep
-		linux	/casper/vmlinuz boot=casper toram locale=de_DE.UTF-8 quiet splash ---
-		initrd	/casper/initrd
+		linux	$vk boot=casper toram locale=de_DE.UTF-8 quiet splash ---
+		initrd	$vi
 	}
 	menuentry "Vela Linux (sichere Grafik)" {
 		set gfxpayload=keep
-		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 nomodeset quiet splash ---
-		initrd	/casper/initrd
+		linux	$vk boot=casper locale=de_DE.UTF-8 nomodeset quiet splash ---
+		initrd	$vi
 	}
 	menuentry "Vela Linux (English)" {
 		set gfxpayload=keep
-		linux	/casper/vmlinuz boot=casper locale=en_US.UTF-8 keyboard-configuration/layoutcode=us quiet splash ---
+		linux	$vk boot=casper locale=en_US.UTF-8 keyboard-configuration/layoutcode=us quiet splash ---
+		initrd	$vi
+	}
+	menuentry "Vela Linux (Ersatzkernel)" {
+		set gfxpayload=keep
+		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 quiet splash ---
 		initrd	/casper/initrd
 	}
 	grub_platform
@@ -475,6 +510,7 @@ stage bootstrap s_bootstrap
 stage apt       s_apt
 stage base      s_base
 stage profiles  s_profiles
+stage kernel    s_kernel
 stage overlay   s_overlay
 stage configure s_configure
 stage cleanup   s_cleanup

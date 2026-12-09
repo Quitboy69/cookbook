@@ -1,7 +1,7 @@
 # Vela-Hardwareprofil: HP EliteBook 850 G5 (Intel Core i5/i7 der 8. Generation, UHD Graphics 620)
 NAME="HP EliteBook 850 G5"
 TREFFER='^HP EliteBook 850 G5'          # regulärer Ausdruck auf den DMI-Produktnamen
-KERNEL_EMPFEHLUNG="Die CPU beherrscht x86-64-v3: »vela-kernel xanmod« wählt automatisch den passenden v3-Kernel."
+KERNEL_EMPFEHLUNG="Der Vela-Kernel ist vorinstalliert. Mit Secure Boot einmalig »vela-kernel secureboot« ausführen."
 
 # Kernelmodul-Optionen (landen in /etc/modprobe.d/vela-hardware.conf)
 MODPROBE='# Intel UHD 620: HuC-Firmware laden (sparsame Hardware-Videokodierung), Bildspeicher-Kompression

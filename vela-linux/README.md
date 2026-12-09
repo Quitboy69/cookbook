@@ -35,11 +35,8 @@ vela-profile                       Übersicht der Profile
 vela-profile hinzufuegen spiele    Profil installieren
 vela-profile entfernen werkzeuge   Profil entfernen
 
-vela-kernel                        laufender Kernel, CPU-Stufe (x86-64-v1…v4), Secure Boot
-vela-kernel hwe | standard         signierte Ubuntu-Kernel (HWE ist voreingestellt)
-vela-kernel lowlatency             niedrige Latenz (signiert)
-vela-kernel xanmod [lts|edge]      XanMod passend zur CPU (x64v2 oder x64v3)
-vela-kernel liquorix               Liquorix
+vela-kernel                        laufender Kernel, Eigenschaften, Secure Boot
+vela-kernel secureboot             Vela-Schlüssel eintragen (einmalig, nur mit Secure Boot nötig)
 
 vela-treiber                       passende Treiber (z. B. NVIDIA) anzeigen
 vela-treiber installieren          empfohlene Treiber installieren
@@ -51,10 +48,23 @@ vela-system [anwenden|zurueck]     System nach /etc/vela/system.conf einrichten
 vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
 ```
 
-`vela-kernel` liest die CPU-Flags aus `/proc/cpuinfo` und wählt daraus das passende XanMod-Paket.
-CPUs mit AVX2 (x86-64-v3) und AVX-512 bekommen `linux-xanmod-x64v3`, ältere CPUs mit SSE4.2 `x64v2`.
-XanMod und Liquorix sind **nicht** für Secure Boot signiert. Das Werkzeug warnt davor, und der
-Ubuntu-Kernel bleibt im GRUB-Menü als Rückfall erhalten.
+## Der Vela-Kernel
+
+Vela bringt einen eigenen Kernel mit (`7.0…-vela`), gebaut aus dem Ubuntu-HWE-Quellcode mit der Konfiguration
+`kernel/vela.config`. Es gibt nichts auszuwählen, die Abstimmung steckt im Kernel:
+
+- volle Präemption bei 1000 Hz für einen reaktionsfreudigen Desktop und gleichmäßige Bildraten
+- BBR mit `fq` als Netzwerk-Standard
+- NVMe, SATA, Btrfs und zram fest eingebaut, Multi-Gen-LRU aktiv
+- gleiche Treiber wie der Ubuntu-Kernel, ohne Debug-Ballast und ohne Technik, die auf PCs nicht vorkommt
+
+**Secure Boot:** Der Vela-Kernel ist mit einem eigenen Schlüssel signiert, den die Firmware zunächst nicht kennt.
+Solange das so ist, startet bei aktivem Secure Boot automatisch der von Ubuntu signierte Kernel, der als Ersatz
+installiert bleibt. `sudo vela-kernel secureboot` trägt den Schlüssel einmalig ein, danach startet der Vela-Kernel.
+Ohne Secure Boot startet er sofort.
+
+Updates: Der Ersatzkernel bekommt Sicherheitsupdates über apt. Ein neuer Vela-Kernel kommt mit einem neuen ISO-Bau
+(`kernel/build-kernel.sh` erzeugt die Pakete, die sich auch von Hand installieren lassen).
 
 ## Woher die Ideen stammen
 
@@ -63,7 +73,7 @@ Vela mischt je ein Kernmerkmal bekannter Distributionen, ohne alles vorzuinstall
 | Vorbild | Was Vela übernimmt | Befehl |
 |---|---|---|
 | Garuda | Btrfs mit `@`/`@home`, Schnappschuss vor jeder Paketänderung, Zurücksetzen | `vela-snapshot` |
-| CachyOS | Kernel passend zur CPU-Stufe (x86-64-v3), zram- und E/A-Abstimmung | `vela-kernel` |
+| CachyOS | Eigener, auf Reaktionszeit abgestimmter Kernel, zram- und E/A-Abstimmung | `vela-kernel` |
 | NixOS | Das System als eine Datei, anwenden und zurückrollen; Nix selbst bei Bedarf | `vela-system`, `vela-profile hinzufuegen nix` |
 | Parrot | Zufalls-MAC pro WLAN, IPv6-Privatadressen, Firewall ab Werk | – |
 | Kali | Werkzeuge als eigenes Profil in einem Ordner, abwählbar | `vela-profile` |
@@ -158,5 +168,5 @@ tools/gen-assets.js         erzeugt Hintergründe und Logo (node tools/gen-asset
   Info-Seite, Hintergründe und die Einstellungen.
 - Firefox ist nicht vorinstalliert, weil es ihn bei Ubuntu nur als Snap gibt. Stattdessen gibt es
   GNOME Web. Firefox lässt sich über „Software“ aus Flathub installieren.
-- XanMod, Liquorix und Flathub brauchen Internet. Sie werden erst auf dem installierten System
+- Flathub braucht Internet. Es wird erst auf dem installierten System
   eingerichtet.

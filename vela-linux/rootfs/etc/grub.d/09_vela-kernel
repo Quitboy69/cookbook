@@ -1,0 +1,17 @@
+#!/bin/sh
+# Vela Linux: Solange der Vela-Schlüssel nicht in der Firmware (MOK) eingetragen ist, startet bei
+# aktivem Secure Boot automatisch der von Ubuntu signierte Kernel. Ohne Secure Boot: Vela-Kernel.
+set -e
+cert=/usr/share/vela/vela-mok.der
+[ -f "$cert" ] || exit 0
+ls /boot/vmlinuz-*-vela >/dev/null 2>&1 || exit 0
+gen=$(ls /boot/vmlinuz-*-generic 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+[ -n "$gen" ] || exit 0
+if mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled'; then exit 0; fi
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+id=$(grub_get_device_id "${GRUB_DEVICE}")
+cat <<EOG
+if [ "\$lockdown" = "y" ]; then
+	set default="gnulinux-advanced-$id>gnulinux-$gen-advanced-$id"
+fi
+EOG
