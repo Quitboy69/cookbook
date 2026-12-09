@@ -2,6 +2,15 @@
 <!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
 <wallpapers>
   <wallpaper deleted="false">
+    <name>Vela Neon-Stadt (animiert)</name>
+    <filename>/usr/share/backgrounds/vela/neon-stadt.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/neon-stadt.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#07061a</pcolor>
+    <scolor>#3a0d4a</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
     <name>Vela Dämmerung</name>
     <filename>/usr/share/backgrounds/vela/daemmerung.svg</filename>
     <filename-dark>/usr/share/backgrounds/vela/daemmerung.svg</filename-dark>

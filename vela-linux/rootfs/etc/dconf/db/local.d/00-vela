@@ -1,12 +1,14 @@
 # Vela Linux – Desktop-Vorgaben (wie der Web-Desktop). Eigene Änderungen der Nutzer haben Vorrang.
+# Standbild der animierten Neon-Stadt (Erweiterung vela-hintergrund) – sichtbar in der Übersicht
+# und überall dort, wo die Animation aus ist
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/vela/daemmerung.svg'
-picture-uri-dark='file:///usr/share/backgrounds/vela/daemmerung.svg'
+picture-uri='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
 picture-options='zoom'
-primary-color='#120d33'
+primary-color='#07061a'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/vela/daemmerung.svg'
+picture-uri='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
 picture-options='zoom'
 
 [org/gnome/desktop/interface]
@@ -35,7 +37,7 @@ center-new-windows=true
 dynamic-workspaces=true
 
 [org/gnome/shell]
-enabled-extensions=['ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'ubuntu-appindicators@ubuntu.com']
+enabled-extensions=['ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'ubuntu-appindicators@ubuntu.com', 'vela-hintergrund@vela-linux']
 favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
 welcome-dialog-last-shown-version='999'
 

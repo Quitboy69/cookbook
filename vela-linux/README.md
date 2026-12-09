@@ -4,7 +4,8 @@ Vela Linux ist eine echte, bootfähige Linux-Distribution. Sie basiert auf den P
 Ubuntu 24.04 LTS und sieht aus wie die Web-Version in [`../vela-os`](../vela-os):
 
 - GNOME mit dunklem Design und schwebendem Dock unten in der Reihenfolge Dateien, Terminal, Editor, Software, Boxen, Systemmonitor und Einstellungen
-- Hintergrundbild „Dämmerung“ (dazu Nordlicht, Ozean und Graphit)
+- animierter Hintergrund „Neon-Stadt“ auf Desktop und Sperrbildschirm (siehe unten), dazu die Standbilder
+  Dämmerung, Nordlicht, Ozean und Graphit
 - Segel-Logo in der Anmeldung, im Startbild (Plymouth) und unter Einstellungen → Info
 - schlichtes schwarzes GRUB-Menü, Deutsch als Standardsprache, Zeitzone Europe/Berlin
 - Live-Benutzer `nutzer`, Rechnername `vela`
@@ -44,12 +45,32 @@ vela-energie automatik an|aus      Netzteil → Leistung, Akku → Ausgewogen (S
 vela-treiber                       Treiber-Check: jedes Gerät mit Treiber, fehlende Firmware, Fremdtreiber
 vela-treiber installieren          empfohlene Fremdtreiber (z. B. NVIDIA) installieren
 
+vela-hintergrund                   animierter Hintergrund: Zustand, an|aus, fps, akku, sperrbildschirm, helligkeit
+
 vela-willkommen --immer            Willkommensdialog erneut öffnen
 vela-update [--aufraeumen]         Schnappschuss, Systempakete und Flatpaks aktualisieren
 vela-snapshot [erstellen|zurueck]  Schnappschüsse (Btrfs) anzeigen, anlegen, zurücksetzen
 vela-system [anwenden|zurueck]     System nach /etc/vela/system.conf einrichten
 vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
 ```
+
+## Animierter Hintergrund „Neon-Stadt“
+
+Eine Neon-Stadt mit Synthwave-Sonne, Zeichenregen und einem Gitterboden, der auf dich zufährt. Fenster gehen an
+und aus, Leuchtreklamen flackern, ab und zu gibt es eine kurze Bildstörung. Das läuft auch auf dem Sperrbildschirm;
+dort ist die Mitte abgedunkelt, damit Uhr und Anmeldefeld lesbar bleiben.
+
+Die GNOME-Erweiterung `vela-hintergrund@vela-linux` zeichnet die Szene mit einem Shader auf der Grafikkarte.
+Damit sie keine Leistung kostet, wenn man sie nicht sieht:
+
+- Sie **pausiert**, sobald ein Fenster den Bildschirm füllt (maximiert oder Vollbild), solange ein Spiel GameMode
+  benutzt (`gamemoderun %command%` in Steam) und unter dem Sperrbildschirm.
+- Am Netzteil zeigt sie 30 Bilder pro Sekunde, im Akkubetrieb 15. Mit `vela-hintergrund akku 0` gibt es im
+  Akkubetrieb nur ein Standbild.
+- Ohne Grafikbeschleunigung (z. B. in einer VM) und bei ausgeschalteten Animationen
+  (Einstellungen → Barrierefreiheit) bleibt es beim Standbild.
+
+`vela-hintergrund aus` schaltet die Animation ab. Dann gilt wieder das Hintergrundbild aus den Einstellungen.
 
 ## Der Vela-Kernel
 
@@ -180,6 +201,7 @@ config/calamares/           Installer: Ablauf, Module, Branding und Diashow
 rootfs/                     Dateien, die ins System kopiert werden (dconf-Voreinstellungen,
                             Hintergründe, Logo, Plymouth-Design, Vela-Werkzeuge, GRUB-Vorgaben)
 tools/gen-assets.js         erzeugt Hintergründe und Logo (node tools/gen-assets.js rootfs)
+tools/hintergrund-standbild.js  rendert das Standbild neon-stadt.jpg aus dem Shader (braucht Playwright)
 ```
 
 ## Hinweise

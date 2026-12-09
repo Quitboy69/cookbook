@@ -1,0 +1,76 @@
+#!/bin/bash
+# vela-hintergrund – den animierten Neon-Hintergrund steuern (Desktop und Sperrbildschirm)
+#
+#   vela-hintergrund                     Zustand anzeigen
+#   vela-hintergrund an | aus            Animation ein- oder ausschalten
+#   vela-hintergrund fps ZAHL            Bilder pro Sekunde am Netzteil (1–60, Standard 30)
+#   vela-hintergrund akku ZAHL           Bilder pro Sekunde im Akkubetrieb (0 = Standbild, Standard 15)
+#   vela-hintergrund sperrbildschirm an|aus
+#   vela-hintergrund helligkeit WERT     0.2 bis 1.5 (Standard 1.0)
+#   vela-hintergrund ohne-gpu an|aus     auch ohne Grafikbeschleunigung animieren (kostet viel CPU)
+#   vela-hintergrund standard            alle Einstellungen zurücksetzen
+set -u
+UUID=vela-hintergrund@vela-linux
+SCHEMA=org.gnome.shell.extensions.vela-hintergrund
+
+if [ "$(id -u)" = 0 ]; then
+	echo "Bitte ohne sudo aufrufen – der Hintergrund gehört zu deiner Sitzung." >&2
+	exit 1
+fi
+
+janein() { [ "$(gsettings get $SCHEMA "$1")" = true ] && echo "$2" || echo "$3"; }
+
+schalter() {
+	case "${2:-}" in
+		an) gsettings set $SCHEMA "$1" true ;;
+		aus) gsettings set $SCHEMA "$1" false ;;
+		*) echo "Bitte »an« oder »aus« angeben." >&2; return 1 ;;
+	esac
+}
+
+zahl() {   # Schlüssel, Wert, Minimum, Maximum
+	case "${2:-}" in ''|*[!0-9]*) echo "Bitte eine ganze Zahl von $3 bis $4 angeben." >&2; return 1 ;; esac
+	if [ "$2" -lt "$3" ] || [ "$2" -gt "$4" ]; then echo "Erlaubt sind $3 bis $4." >&2; return 1; fi
+	gsettings set $SCHEMA "$1" "$2"
+}
+
+info() {
+	if gsettings get org.gnome.shell enabled-extensions | grep -q "'$UUID'" &&
+	   ! gsettings get org.gnome.shell disabled-extensions | grep -q "'$UUID'"; then
+		echo "Animation:        an"
+	else
+		echo "Animation:        aus (einschalten: vela-hintergrund an)"
+	fi
+	echo "Am Netzteil:      $(gsettings get $SCHEMA bilder-pro-sekunde) Bilder/s"
+	local a; a=$(gsettings get $SCHEMA bilder-pro-sekunde-akku)
+	[ "$a" = 0 ] && echo "Im Akkubetrieb:   Standbild" || echo "Im Akkubetrieb:   $a Bilder/s"
+	echo "Sperrbildschirm:  $(janein sperrbildschirm animiert 'nur Standbild')"
+	echo "Pausiert bei:     $(janein pause-bei-vollbild 'Vollbild/maximierten Fenstern' '–'), $(janein pause-bei-spielen 'Spielen mit GameMode' '–')"
+	echo "Helligkeit:       $(gsettings get $SCHEMA helligkeit)"
+	if ls /dev/dri/renderD* >/dev/null 2>&1; then
+		echo "Grafik:           beschleunigt – Animation läuft auf der Grafikkarte"
+	else
+		echo "Grafik:           keine Beschleunigung gefunden – $(janein ohne-gpu-animieren 'animiert trotzdem (hohe CPU-Last)' 'Standbild')"
+	fi
+	[ "$(gsettings get org.gnome.desktop.interface enable-animations)" = false ] &&
+		echo "Hinweis:          Animationen sind in den Einstellungen abgeschaltet – es bleibt beim Standbild."
+	return 0
+}
+
+case "${1:-info}" in
+	info) info ;;
+	an) gnome-extensions enable $UUID && echo "Neon-Hintergrund ist an." ;;
+	aus) gnome-extensions disable $UUID && echo "Neon-Hintergrund ist aus – es bleibt das Hintergrundbild aus den Einstellungen." ;;
+	fps) zahl bilder-pro-sekunde "${2:-}" 1 60 ;;
+	akku) zahl bilder-pro-sekunde-akku "${2:-}" 0 60 ;;
+	sperrbildschirm) schalter sperrbildschirm "${2:-}" ;;
+	ohne-gpu) schalter ohne-gpu-animieren "${2:-}" ;;
+	helligkeit)
+		case "${2:-}" in
+			0.[2-9]|0.[2-9][0-9]|1|1.0|1.[0-4]|1.[0-4][0-9]|1.5|1.50) gsettings set $SCHEMA helligkeit "$2" ;;
+			*) echo "Bitte einen Wert von 0.2 bis 1.5 angeben (z. B. 0.8)." >&2; exit 1 ;;
+		esac ;;
+	standard) gsettings reset-recursively $SCHEMA && echo "Einstellungen zurückgesetzt." ;;
+	-h|--help|hilfe) sed -n '2,12s/^# \{0,1\}//p' "$0" ;;
+	*) echo "Unbekannter Befehl: $1 (Hilfe: vela-hintergrund hilfe)" >&2; exit 1 ;;
+esac
