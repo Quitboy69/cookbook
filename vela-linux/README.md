@@ -58,6 +58,22 @@ vela-system [anwenden|zurueck]     System nach /etc/vela/system.conf einrichten
 vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
 ```
 
+## Vela Desktop – die schlanke Sitzung
+
+Neben GNOME gibt es eine zweite, eigene Sitzung: **Vela Desktop** (in der Anmeldung über das Zahnrad wählbar). Sie
+ist für wenig Arbeitsspeicher und schnelles Arbeiten gebaut, bleibt aber voll ausgestattet:
+
+- **Wayfire** als Wayland-Compositor (Animationen, Unschärfe, weiche Fensterbewegung, Kacheln) – Hyprland gibt es in
+  Ubuntu 24.04 nicht, das hier kommt ihm am nächsten.
+- Eigene **Neon-Leiste** (Waybar) mit Fensterliste, Uhr, CPU/RAM/Temperatur, Ton, Netzwerk, Akku und Ausschalten.
+- Startmenü (Fuzzel, `Super+D`), Meldungen (Mako), Terminal (Foot), Dateien (Thunar), Zwischenablage-Verlauf
+  (`Super+V`), Bildschirmfoto (`Druck`), Sperrbild (Swaylock) und vier Arbeitsflächen.
+- Alle Tastenkürzel: `Super+F1` oder `vela-desktop hilfe`. Eigene Einstellungen: `vela-desktop anpassen`.
+- `sudo`, `apt`, Flatpak und alle Programme funktionieren wie überall; GNOME-Programme laufen auch hier.
+
+**Vela-Anmeldung:** ein eigener Anmeldebildschirm auf Basis von `greetd` (`/usr/libexec/vela-greeter`, GTK4). Standard
+bleibt die GNOME-Anmeldung. Umschalten mit `sudo vela-anmeldung vela` bzw. `gdm`, wirksam ab dem nächsten Start.
+
 ## Animierter Hintergrund „Neon-Stadt“
 
 Eine Neon-Stadt mit Synthwave-Sonne, Zeichenregen und einem Gitterboden, der auf dich zufährt. Fenster gehen an

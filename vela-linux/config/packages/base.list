@@ -30,6 +30,9 @@ xdg-desktop-portal-gnome xdg-user-dirs-gtk pipewire-audio wireplumber gstreamer1
 fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji fonts-liberation
 firefox firefox-l10n-de
 epiphany-browser
+# Vela Desktop (schlanke Wayland-Sitzung) und Vela-Anmeldung
+wayfire waybar fuzzel mako-notifier foot swaybg swayidle swaylock grim slurp wl-clipboard cliphist wlr-randr kanshi
+brightnessctl lxqt-policykit thunar xdg-desktop-portal-wlr greetd cage libnotify-bin pavucontrol network-manager-gnome python3-gi gir1.2-gtk-4.0
 # Virtualisierung (Boxen) und Windows-Programme
 gnome-boxes wine wine64 wine32:i386 winetricks
 # Grafik (X11-Sitzung für ältere/NVIDIA-Treiber) und Installer

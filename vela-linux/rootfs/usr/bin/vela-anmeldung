@@ -1,0 +1,33 @@
+#!/bin/bash
+# vela-anmeldung – Anmeldebildschirm wählen
+#
+#   vela-anmeldung            zeigt, welche Anmeldung aktiv ist
+#   vela-anmeldung vela       Vela-Anmeldung (greetd, schlank: wenige MB Arbeitsspeicher) ab dem nächsten Start
+#   vela-anmeldung gdm        GNOME-Anmeldung (gdm3) ab dem nächsten Start
+# Beide Anmeldungen bieten die Sitzungen Vela Desktop und GNOME an. Gewechselt wird erst beim nächsten Start,
+# damit die laufende Sitzung nicht beendet wird.
+set -u
+aktiv() {
+	local ziel; ziel=$(readlink -f /etc/systemd/system/display-manager.service 2>/dev/null)
+	case $ziel in
+		*greetd*) echo vela ;;
+		*gdm*) echo gdm ;;
+		*) echo "${ziel:-unbekannt}" ;;
+	esac
+}
+case "${1:-info}" in
+	info) echo "Aktive Anmeldung: $(aktiv)  (wechseln: sudo vela-anmeldung vela|gdm)" ;;
+	vela|gdm)
+		[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+		if [ "$1" = vela ]; then
+			[ -x /usr/sbin/greetd ] && [ -x /usr/libexec/vela-greeter ] && command -v cage >/dev/null || { echo "greetd, cage oder der Vela-Greeter fehlt." >&2; exit 1; }
+			systemctl disable gdm3.service >/dev/null 2>&1
+			systemctl enable greetd.service >/dev/null 2>&1 || { echo "greetd konnte nicht aktiviert werden." >&2; systemctl enable gdm3.service >/dev/null 2>&1; exit 1; }
+		else
+			systemctl disable greetd.service >/dev/null 2>&1
+			systemctl enable gdm3.service >/dev/null 2>&1 || { echo "gdm3 konnte nicht aktiviert werden." >&2; exit 1; }
+		fi
+		echo "Ab dem nächsten Start: $(aktiv)" ;;
+	-h|--help|hilfe) sed -n '2,8s/^# \{0,1\}//p' "$0" ;;
+	*) echo "Unbekannt: $1" >&2; exit 1 ;;
+esac

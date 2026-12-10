@@ -1,0 +1,8 @@
+# Vela-Anmeldung: grafischer Anmeldebildschirm (/usr/libexec/vela-greeter) in einem Kiosk-Compositor (cage).
+# Zum Einschalten:  sudo vela-anmeldung vela      Zurück zur GNOME-Anmeldung:  sudo vela-anmeldung gdm
+[terminal]
+vt = 7
+
+[default_session]
+command = "env XKB_DEFAULT_LAYOUT=de GTK_A11Y=none GTK_THEME=Adwaita:dark cage -ds -m last -- /usr/libexec/vela-greeter"
+user = "_greetd"
