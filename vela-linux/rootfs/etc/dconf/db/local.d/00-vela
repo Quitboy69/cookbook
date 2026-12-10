@@ -38,7 +38,7 @@ dynamic-workspaces=true
 
 [org/gnome/shell]
 enabled-extensions=['ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'ubuntu-appindicators@ubuntu.com', 'vela-hintergrund@vela-linux']
-favorite-apps=['org.gnome.Nautilus.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
+favorite-apps=['org.gnome.Nautilus.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
 welcome-dialog-last-shown-version='999'
 
 [org/gnome/shell/extensions/dash-to-dock]

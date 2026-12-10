@@ -1,0 +1,8 @@
+# Firefox kommt von Mozilla, nie vom Snap-Platzhalter aus dem Ubuntu-Archiv
+Package: firefox* thunderbird*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+Package: firefox* thunderbird*
+Pin: release o=Ubuntu
+Pin-Priority: -1

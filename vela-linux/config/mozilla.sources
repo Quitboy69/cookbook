@@ -1,0 +1,6 @@
+# Mozilla-Paketquelle: Firefox als echtes deb-Paket (Ubuntus »firefox« ist nur ein Snap-Platzhalter)
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Signed-By: /usr/share/keyrings/mozilla-archive-keyring.gpg

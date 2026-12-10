@@ -28,6 +28,7 @@ gnome-calculator gnome-disk-utility gnome-software gnome-software-plugin-flatpak
 gnome-keyring seahorse eog evince file-roller gnome-characters gnome-font-viewer gnome-logs gnome-clocks gnome-weather
 xdg-desktop-portal-gnome xdg-user-dirs-gtk pipewire-audio wireplumber gstreamer1.0-plugins-good gstreamer1.0-libav
 fonts-inter fonts-jetbrains-mono fonts-noto-core fonts-noto-color-emoji fonts-liberation
+firefox firefox-l10n-de
 epiphany-browser
 # Virtualisierung (Boxen) und Windows-Programme
 gnome-boxes wine wine64 wine32:i386 winetricks

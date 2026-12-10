@@ -149,10 +149,19 @@ write_sources() {   # write_sources MIRROR SECURITY_MIRROR
 	EOF
 }
 
+# Firefox: Das Ubuntu-Paket »firefox« ist nur ein Platzhalter für den Snap-Store (snapd ist bei uns gesperrt).
+# Deshalb kommt Firefox direkt von Mozilla als echtes deb-Paket – gleiche Quelle, gleiche Updates wie bei Mozilla.
+install_mozilla_repo() {
+	install -Dm644 "$HERE/config/mozilla-archive-keyring.gpg" "$C/usr/share/keyrings/mozilla-archive-keyring.gpg"
+	install -Dm644 "$HERE/config/mozilla.sources" "$C/etc/apt/sources.list.d/mozilla.sources"
+	install -Dm644 "$HERE/config/mozilla.pref" "$C/etc/apt/preferences.d/vela-mozilla.pref"
+}
+
 s_apt() {
 	mount_chroot
 	write_sources "$MIRROR" "$MIRROR"
 	install -Dm644 "$HERE/config/apt-pins.pref" "$C/etc/apt/preferences.d/vela-pins.pref"
+	install_mozilla_repo
 	install -Dm644 "$HERE/rootfs/etc/dpkg/dpkg.cfg.d/vela-excludes" "$C/etc/dpkg/dpkg.cfg.d/vela-excludes"
 	cat > "$C/etc/apt/apt.conf.d/99vela-build" <<-'EOF'
 	APT::Install-Suggests "false";

@@ -1,0 +1,6 @@
+# Vela Linux: Firefox als Standardbrowser (eigene Wahl des Nutzers hat Vorrang)
+[Default Applications]
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop

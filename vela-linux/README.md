@@ -14,6 +14,10 @@ Alles stammt aus den offiziellen Ubuntu-Archiven: Kernel, Treiber, Firmware, Sic
 Snap, Telemetrie (apport, whoopsie, popularity-contest) und das Ubuntu-Branding sind per
 APT-Pin ausgeschlossen. Diese Pakete werden auch bei späteren Updates nicht installiert.
 
+**Firefox** ist als echtes deb-Paket dabei (Mozillas eigene APT-Quelle, Signaturschlüssel im Repo geprüft), weil
+Ubuntus `firefox`-Paket nur ein Snap-Platzhalter ist. `sudo apt install firefox` und Updates über `apt` funktionieren
+damit ohne Snap.
+
 ## Profile
 
 | Profil | Inhalt |
