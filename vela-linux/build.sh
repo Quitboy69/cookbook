@@ -157,9 +157,28 @@ install_mozilla_repo() {
 	install -Dm644 "$HERE/config/mozilla.pref" "$C/etc/apt/preferences.d/vela-mozilla.pref"
 }
 
+# Optional: HTTPS-Zugriffe (z. B. Mozilla-Quelle) über einen Proxy (VELA_PROXY=http://host:port, VELA_PROXY_CA=/pfad/zur/ca.crt).
+# Beides gilt nur während des Baus und wird im Aufräumschritt wieder entfernt – das ISO enthält nichts davon.
+lokaler_proxy_ein() {
+	[ -n "${VELA_PROXY:-}" ] || return 0
+	printf 'Acquire::https::Proxy "%s";\n' "$VELA_PROXY" > "$C/etc/apt/apt.conf.d/99vela-proxy"
+	if [ -n "${VELA_PROXY_CA:-}" ]; then
+		install -Dm644 "$VELA_PROXY_CA" "$C/usr/local/share/ca-certificates/vela-proxy.crt"
+		in_chroot update-ca-certificates >/dev/null 2>&1 || true
+	fi
+}
+lokaler_proxy_aus() {
+	rm -f "$C/etc/apt/apt.conf.d/99vela-proxy"
+	if [ -e "$C/usr/local/share/ca-certificates/vela-proxy.crt" ]; then
+		rm -f "$C/usr/local/share/ca-certificates/vela-proxy.crt"
+		in_chroot update-ca-certificates --fresh >/dev/null 2>&1 || true
+	fi
+}
+
 s_apt() {
 	mount_chroot
 	write_sources "$MIRROR" "$MIRROR"
+	lokaler_proxy_ein
 	install -Dm644 "$HERE/config/apt-pins.pref" "$C/etc/apt/preferences.d/vela-pins.pref"
 	install_mozilla_repo
 	install -Dm644 "$HERE/rootfs/etc/dpkg/dpkg.cfg.d/vela-excludes" "$C/etc/dpkg/dpkg.cfg.d/vela-excludes"
@@ -350,6 +369,7 @@ s_cleanup() {
 	# Initramfs mit Casper (Live-Start) und Vela-Startbild neu erzeugen
 	in_chroot update-initramfs -u -k all
 	in_chroot apt-get clean
+	lokaler_proxy_aus
 	write_sources "$TARGET_MIRROR" "$SECURITY_MIRROR"
 	rm -f "$C/etc/apt/apt.conf.d/99vela-build" "$C/usr/sbin/policy-rc.d"
 	rm -rf "$C"/var/lib/apt/lists/* "$C"/var/cache/apt/*.bin

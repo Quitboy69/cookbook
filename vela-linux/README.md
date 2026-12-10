@@ -74,6 +74,13 @@ ist für wenig Arbeitsspeicher und schnelles Arbeiten gebaut, bleibt aber voll a
 **Vela-Anmeldung:** ein eigener Anmeldebildschirm auf Basis von `greetd` (`/usr/libexec/vela-greeter`, GTK4). Standard
 bleibt die GNOME-Anmeldung. Umschalten mit `sudo vela-anmeldung vela` bzw. `gdm`, wirksam ab dem nächsten Start.
 
+## Claude Code per `claude`
+
+In jedem Terminal genügt der Befehl `claude`. Beim ersten Aufruf lädt Vela Claude Code mit dem offiziellen
+Installationsskript von Anthropic (`https://claude.ai/install.sh`) in dein Home-Verzeichnis (`~/.local/bin`, ohne sudo)
+und startet es. Danach meldest du dich mit deinem Claude-Abo oder per API-Schlüssel an; Updates macht Claude Code selbst.
+Die Software gehört Anthropic und liegt deshalb nicht im ISO, die Erstinstallation braucht Internet.
+
 ## Animierter Hintergrund „Neon-Stadt“
 
 Eine Neon-Stadt mit Synthwave-Sonne, Zeichenregen und einem Gitterboden, der auf dich zufährt. Fenster gehen an

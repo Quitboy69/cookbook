@@ -1,0 +1,31 @@
+#!/bin/bash
+# claude – Claude Code auf Vela Linux: einfach »claude« eingeben.
+# Beim ersten Aufruf wird Claude Code mit dem offiziellen Installationsskript von Anthropic ins eigene
+# Home-Verzeichnis geladen (~/.local/bin/claude, ohne sudo) und gestartet. Danach meldet man sich mit seinem
+# Claude-Abo oder per API-Schlüssel an. Aktualisierungen erledigt Claude Code selbst.
+# (Die Software gehört Anthropic und liegt deshalb nicht im ISO.)
+ECHT="$HOME/.local/bin/claude"
+URL=${VELA_CLAUDE_INSTALLER:-https://claude.ai/install.sh}
+
+if [ -x "$ECHT" ]; then exec "$ECHT" "$@"; fi
+
+if [ "$(id -u)" = 0 ]; then
+	echo "Bitte »claude« als normaler Benutzer starten, nicht mit sudo oder als root." >&2
+	exit 1
+fi
+echo "Claude Code ist noch nicht eingerichtet."
+echo "Es wird jetzt von Anthropic heruntergeladen und in dein Home-Verzeichnis installiert (ohne sudo)."
+echo "Danach meldest du dich mit deinem Claude-Abo oder einem API-Schlüssel an."
+if [ -t 0 ]; then
+	read -r -p "Jetzt herunterladen? [J/n] " a
+	case ${a:-j} in [jJyY]*) ;; *) echo "Abgebrochen."; exit 1 ;; esac
+fi
+tmp=$(mktemp) || exit 1
+trap 'rm -f "$tmp"' EXIT
+if ! curl -fsSL --connect-timeout 15 -o "$tmp" "$URL"; then
+	echo "Download von $URL fehlgeschlagen – bitte Internet prüfen (WLAN: Netzwerk-Symbol in der Leiste) und erneut »claude« eingeben." >&2
+	exit 1
+fi
+bash "$tmp" || { echo "Die Installation ist fehlgeschlagen." >&2; exit 1; }
+[ -x "$ECHT" ] || { echo "Claude Code wurde nicht gefunden: $ECHT" >&2; exit 1; }
+exec "$ECHT" "$@"
