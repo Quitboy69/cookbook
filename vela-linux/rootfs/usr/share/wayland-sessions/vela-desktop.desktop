@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Vela Desktop
+Name[de]=Vela Desktop (leicht und schnell)
+Comment=Schlanker Wayland-Desktop mit Kacheln, Animationen und Neon-Leiste
+Exec=/usr/bin/vela-desktop
+TryExec=/usr/bin/vela-desktop
+Type=Application
+DesktopNames=Vela;wlroots

@@ -1,0 +1,17 @@
+font=Inter 11
+background-color=#100c26e6
+text-color=#e9e6ff
+border-color=#ff2e97
+border-size=2
+border-radius=12
+padding=12
+margin=10
+width=360
+default-timeout=6000
+layer=overlay
+anchor=top-right
+max-icon-size=48
+
+[urgency=high]
+border-color=#ff4d6d
+default-timeout=0

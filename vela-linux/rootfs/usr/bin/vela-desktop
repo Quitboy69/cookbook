@@ -1,0 +1,70 @@
+#!/bin/bash
+# vela-desktop – der Vela Desktop: schlanke Wayland-Sitzung (Wayfire) mit Neon-Leiste.
+#
+#   vela-desktop                 Sitzung starten (macht die Anmeldung; nicht von Hand in einer laufenden Sitzung)
+#   vela-desktop hilfe           Tastenkürzel anzeigen
+#   vela-desktop anpassen        eigene Einstellungen anlegen (~/.config/vela-desktop/wayfire.ini)
+#   vela-desktop standard        eigene Einstellungen wieder entfernen
+#   vela-desktop sperren         Bildschirm sperren
+#   vela-desktop beenden         abmelden
+# Leiste, Startmenü, Meldungen und Terminal lesen ihre Einstellungen aus /etc/vela-desktop;
+# eigene Dateien in ~/.config/<programm>/ haben Vorrang.
+set -u
+SYS=/etc/vela-desktop
+NUTZER=${XDG_CONFIG_HOME:-$HOME/.config}/vela-desktop
+HG=/usr/share/backgrounds/vela/neon-stadt.jpg
+
+sitzung() {
+	export XDG_CURRENT_DESKTOP=Vela:wlroots XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=vela
+	export XDG_CONFIG_DIRS="$SYS:${XDG_CONFIG_DIRS:-/etc/xdg}"
+	export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORM="wayland;xcb" _JAVA_AWT_WM_NONREPARENTING=1 GDK_BACKEND="wayland,x11"
+	export GTK_THEME=Adwaita:dark
+	local cfg=$SYS/wayfire.ini
+	[ -r "$NUTZER/wayfire.ini" ] && cfg=$NUTZER/wayfire.ini
+	command -v wayfire >/dev/null || { echo "wayfire fehlt." >&2; exit 1; }
+	exec wayfire -c "$cfg"
+}
+
+case "${1:-sitzung}" in
+	sitzung) sitzung ;;
+	leiste)
+		cfg=$SYS/waybar/config; css=$SYS/waybar/style.css
+		[ -r "$NUTZER/waybar/config" ] && cfg=$NUTZER/waybar/config
+		[ -r "$NUTZER/waybar/style.css" ] && css=$NUTZER/waybar/style.css
+		exec waybar -c "$cfg" -s "$css" ;;
+	meldungen)
+		cfg=$SYS/mako/config
+		[ -r "$NUTZER/mako/config" ] && cfg=$NUTZER/mako/config
+		exec mako -c "$cfg" ;;
+	hintergrund)
+		bild=$HG
+		[ -r "$NUTZER/hintergrund" ] && bild=$(head -n1 "$NUTZER/hintergrund")
+		exec swaybg -m fill -i "$bild" -c 0d0b1e ;;
+	leerlauf)
+		exec swayidle -w timeout 300 'vela-desktop sperren' before-sleep 'vela-desktop sperren' ;;
+	sperren)
+		pgrep -x swaylock >/dev/null && exit 0
+		exec swaylock -f -s fill -i "$HG" -c 0d0b1e --indicator-radius 90 --indicator-thickness 8 \
+			--ring-color ff2e97 --key-hl-color 19e6ff --inside-color 100c26cc --line-color 00000000 --text-color e9e6ff ;;
+	beenden)
+		exec loginctl terminate-session "${XDG_SESSION_ID:-self}" ;;
+	abmelden-menue)
+		wahl=$(printf 'Sperren\nAbmelden\nNeu starten\nAusschalten\nRuhezustand\n' | fuzzel --dmenu --prompt '⏻ ' --lines 5 --width 24) || exit 0
+		case $wahl in
+			Sperren) vela-desktop sperren ;;
+			Abmelden) vela-desktop beenden ;;
+			"Neu starten") systemctl reboot ;;
+			Ausschalten) systemctl poweroff ;;
+			Ruhezustand) systemctl suspend ;;
+		esac ;;
+	hilfe)
+		datei=/usr/share/vela/desktop/tastenkuerzel.txt
+		if [ -t 1 ]; then cat "$datei"; else exec foot -T "Vela Desktop – Tastenkürzel" sh -c "cat '$datei'; read -r -p 'Enter zum Schließen ' _"; fi ;;
+	anpassen)
+		mkdir -p "$NUTZER"; cp -n "$SYS/wayfire.ini" "$NUTZER/wayfire.ini"
+		echo "Eigene Einstellungen: $NUTZER/wayfire.ini (gilt ab der nächsten Anmeldung)." ;;
+	standard)
+		rm -f "$NUTZER/wayfire.ini"; echo "Eigene Einstellungen entfernt – es gelten wieder die Vorgaben." ;;
+	-h|--help) sed -n '2,11s/^# \{0,1\}//p' "$0" ;;
+	*) echo "Unbekannt: $1 (Hilfe: vela-desktop --help)" >&2; exit 1 ;;
+esac
