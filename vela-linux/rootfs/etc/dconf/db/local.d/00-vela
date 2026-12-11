@@ -123,3 +123,11 @@ download-updates-notify=false
 index-on-battery=false
 index-on-battery-first-time=false
 throttle=15
+
+# Privatsphäre: keine Fehler- und Nutzungsberichte, kein Standortdienst
+[org/gnome/desktop/privacy]
+report-technical-problems=false
+send-software-usage-stats=false
+
+[org/gnome/system/location]
+enabled=false

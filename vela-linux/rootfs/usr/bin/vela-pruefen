@@ -1,0 +1,128 @@
+#!/bin/bash
+# vela-pruefen – zeigt, was dieses System im Hintergrund tut, und prüft es nach.
+# Alles geschieht lokal, es wird nichts gesendet. Mit »sudo« zeigt es zusätzlich,
+# welches Programm hinter einem offenen Anschluss steckt.
+
+case "${1:-}" in
+	-h|--hilfe|--help)
+		echo "vela-pruefen          Selbstprüfung: Meldungen an Hersteller, Netz, Sicherheitsnetz"
+		echo "sudo vela-pruefen     dasselbe, mit Programmnamen hinter den offenen Anschlüssen"
+		exit 0 ;;
+esac
+
+if [ -t 1 ]; then
+	gruen=$'\e[32m'; rot=$'\e[31m'; gelb=$'\e[33m'; fett=$'\e[1m'; aus=$'\e[0m'
+else
+	gruen=''; rot=''; gelb=''; fett=''; aus=''
+fi
+ok()    { printf '  %s[ok]%s %s\n' "$gruen" "$aus" "$*"; }
+warn()  { printf '  %s[!!]%s %s\n' "$rot" "$aus" "$*"; }
+hinweis() { printf '  %s[..]%s %s\n' "$gelb" "$aus" "$*"; }
+kopf()  { printf '\n%s%s%s\n' "$fett" "$*" "$aus"; }
+gibt()  { command -v "$1" >/dev/null 2>&1; }
+installiert() { [ "$(dpkg-query -W -f='${db:Status-Abbrev}' "$1" 2>/dev/null | tr -d ' ')" = ii ]; }
+
+pretty=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-Linux}")
+printf '%s%s – Selbstprüfung%s\n' "$fett" "$pretty" "$aus"
+echo "Läuft lokal. Es wird nichts gesendet."
+
+# --- Meldungen an Hersteller -------------------------------------------------
+kopf "Meldungen an Hersteller"
+vorhanden=()
+for p in whoopsie apport ubuntu-report popularity-contest snapd; do
+	installiert "$p" && vorhanden+=("$p")
+done
+if [ ${#vorhanden[@]} -eq 0 ]; then
+	ok "Keine Absturzberichte, keine Nutzungsstatistik, kein Snap-Store (whoopsie, apport, ubuntu-report, popularity-contest, snapd fehlen)"
+else
+	warn "Installiert: ${vorhanden[*]}"
+fi
+if [ -f /usr/lib/firefox/distribution/policies.json ] && grep -q '"DisableTelemetry": *true' /usr/lib/firefox/distribution/policies.json; then
+	ok "Firefox: Telemetrie, Studien und gesponserte Vorschläge sind per Richtlinie aus"
+elif [ -d /usr/lib/firefox ]; then
+	hinweis "Firefox: keine Richtlinie gefunden, Telemetrie liegt in den Firefox-Einstellungen"
+fi
+if gibt gsettings; then
+	z=$(gsettings get org.gnome.desktop.privacy report-technical-problems 2>/dev/null)
+	s=$(gsettings get org.gnome.desktop.privacy send-software-usage-stats 2>/dev/null)
+	if [ "$z" = false ] && [ "$s" = false ]; then
+		ok "GNOME: Problemberichte und Nutzungsstatistik sind aus"
+	elif [ -n "$z$s" ]; then
+		warn "GNOME: Problemberichte=$z, Nutzungsstatistik=$s"
+	fi
+fi
+if installiert network-manager-config-connectivity-ubuntu; then
+	warn "Netzwerk-Verbindungsprüfung bei Canonical ist eingerichtet"
+else
+	ok "Keine regelmäßige Verbindungsprüfung bei Canonical"
+fi
+
+# --- Netz --------------------------------------------------------------------
+kopf "Netz"
+fw=aus
+if [ "$(id -u)" = 0 ] && gibt ufw; then
+	ufw status 2>/dev/null | grep -q '^Status: active' && fw=an
+elif systemctl is-active --quiet ufw 2>/dev/null && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
+	fw=an
+fi
+if [ "$fw" = an ]; then
+	ok "Firewall (ufw) ist aktiv: eingehende Verbindungen sind gesperrt"
+else
+	warn "Firewall (ufw) ist nicht aktiv, einschalten mit: sudo ufw enable"
+fi
+
+ssopt=-tuln
+[ "$(id -u)" = 0 ] && ssopt=-tulnp
+if gibt ss; then
+	lauscher=$(ss -H "$ssopt" 2>/dev/null | awk '
+		{ a = $5; sub(/:[0-9]+$/, "", a); port = $5; sub(/.*:/, "", port) }
+		a ~ /^(127\.|\[::1\]$|::1$)/ { next }
+		{ n = ""; if (match($0, /\(\("[^"]+"/)) n = substr($0, RSTART + 3, RLENGTH - 4)
+		  print $1 "/" port (n != "" ? " (" n ")" : "") }' | sort -u | paste -sd, - | sed 's/,/, /g')
+	if [ -z "$lauscher" ]; then
+		ok "Kein Dienst wartet auf Verbindungen von außen (alles nur auf diesem Rechner erreichbar)"
+	elif [ "$fw" = an ]; then
+		hinweis "Dienste, die auf allen Netzwerkkarten lauschen: $lauscher (die Firewall blockt eingehende Verbindungen)"
+	else
+		warn "Dienste, die auf allen Netzwerkkarten lauschen: $lauscher"
+	fi
+fi
+
+for u in tor@default cups-browsed; do
+	if systemctl is-active --quiet "$u" 2>/dev/null; then
+		hinweis "$u läuft (Vela startet das nicht von selbst, jemand hat es eingeschaltet)"
+	else
+		ok "$u läuft nicht"
+	fi
+done
+if [ -f /etc/avahi/avahi-daemon.conf ]; then
+	if grep -q '^disable-publishing=yes' /etc/avahi/avahi-daemon.conf; then
+		ok "Rechner kündigt sich im lokalen Netz nicht an (Avahi veröffentlicht nichts)"
+	else
+		hinweis "Avahi kündigt diesen Rechner im lokalen Netz an"
+	fi
+fi
+
+# --- Sicherheitsnetz ---------------------------------------------------------
+kopf "Sicherheitsnetz"
+fs=$(stat -f -c %T / 2>/dev/null)
+if [ "$fs" = btrfs ]; then
+	n=$(grep -c "vela-snap-" /boot/grub/grub.cfg 2>/dev/null)
+	ok "Dateisystem Btrfs: vor jeder Paketänderung entsteht ein Schnappschuss"
+	if [ "${n:-0}" -gt 0 ]; then
+		ok "$n Schnappschüsse im Boot-Menü (Untermenü »Vela Schnappschüsse«), auch ohne laufendes System startbar"
+	else
+		hinweis "Noch kein Schnappschuss im Boot-Menü: sudo vela-snapshot erstellen"
+	fi
+	echo "       Zurücksetzen: sudo vela-snapshot zurueck"
+else
+	hinweis "Dateisystem ${fs:-unbekannt}: Schnappschüsse brauchen Btrfs (Standard im Installer)"
+fi
+
+# --- System ------------------------------------------------------------------
+kopf "System"
+echo "  Kernel:    $(uname -r)"
+if gibt free; then
+	echo "  Speicher:  $(free -m | awk '/^Mem:/ { printf "%d MB belegt von %d MB", $3, $2 }')"
+fi
+echo

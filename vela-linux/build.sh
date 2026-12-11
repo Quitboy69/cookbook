@@ -352,6 +352,11 @@ s_configure() {
 	# --- Firewall: eingehende Verbindungen standardmäßig ablehnen
 	[ -f /etc/ufw/ufw.conf ] && sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
 	systemctl enable ufw.service 2>/dev/null || true
+	# --- Ruhe im Netz: nichts startet von selbst, was Verbindungen aufbaut oder Anschlüsse öffnet
+	systemctl disable tor.service 2>/dev/null || true            # Tor nur auf Wunsch: sudo systemctl enable --now tor
+	systemctl disable cups-browsed.service 2>/dev/null || true   # Netzwerkdrucker-Suche nur auf Wunsch (Drucken per USB und manuell bleibt)
+	# Avahi sucht weiter nach Geräten im Netz (.local), kündigt diesen Rechner aber nicht mehr an
+	[ -f /etc/avahi/avahi-daemon.conf ] && sed -i 's/^#\?disable-publishing=.*/disable-publishing=yes/' /etc/avahi/avahi-daemon.conf
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
