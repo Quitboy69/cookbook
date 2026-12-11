@@ -18,6 +18,88 @@ APT-Pin ausgeschlossen. Diese Pakete werden auch bei späteren Updates nicht ins
 Ubuntus `firefox`-Paket nur ein Snap-Platzhalter ist. `sudo apt install firefox` und Updates über `apt` funktionieren
 damit ohne Snap.
 
+## Warum Vela?
+
+Vela ist Ubuntu 24.04 mit eigenem Kernel und eigenem Desktop. Im Alltag unterscheiden zwei Dinge es von Ubuntu und den
+bekannten Ablegern, und beide lassen sich selbst nachprüfen.
+
+### 1. Ein missglücktes Update kostet nichts
+
+- **Vor jeder Paketänderung ein Schnappschuss.** Ein `apt`-Hook legt vor jeder Installation und jedem Update einen
+  Btrfs-Schnappschuss an (höchstens einen pro Stunde, die fünf neuesten automatischen bleiben erhalten).
+- **Im Startmenü.** Die letzten acht Schnappschüsse stehen im GRUB-Menü unter „Vela Schnappschuesse (frueheren Zustand
+  starten)“. Kommt das System nach einem Update nicht mehr hoch, startet man dort den Stand davor, ohne Live-USB und
+  ohne Terminal.
+- **Zurücksetzen auf Deutsch.** `sudo vela-snapshot zurueck` listet die Schnappschüsse mit Datum und Beschreibung,
+  fragt nach und setzt das System zurück, auch wenn man gerade aus einem Schnappschuss gestartet hat. Persönliche
+  Dateien (`/home`) liegen in einem eigenen Teilvolume und bleiben dabei unverändert.
+
+Getestet wurde der ganze Weg in einer UEFI-VM auf einer Btrfs-Installation (shim → GRUB): `apt` legt den Schnappschuss
+an, der Menüeintrag startet den alten Stand, `vela-snapshot zurueck` stellt ihn dauerhaft wieder her. Das danach
+installierte Paket und die danach angelegte Datei sind weg. **Nicht getestet:** echte Hardware. Voraussetzung ist die
+Standard-Aufteilung des Installers (Btrfs mit `@` und `@home`); bei anderen Dateisystemen meldet `vela-snapshot`, dass
+es keine Schnappschüsse anlegen kann.
+
+Neu ist das Prinzip nicht: openSUSE (Snapper) und Garuda machen es ähnlich. Ubuntu, Debian und Fedora Workstation legen
+ab Werk keine Schnappschüsse vor Paketänderungen an und zeigen sie nicht im Startmenü. Vela bringt es fertig mit.
+
+### 2. Ein stilles System, das sich prüfen lässt
+
+Ubuntu bringt Programme für Absturz- und Nutzungsberichte mit (`whoopsie`, `apport`, `ubuntu-report`). In Vela sind sie
+nicht installiert und per APT-Pin gesperrt. Darüber hinaus ist ab Werk aus:
+
+- **Firefox:** Telemetrie, Studien, Pocket und gesponserte Vorschläge sind per Richtlinie abgeschaltet und gesperrt
+  (zu sehen unter `about:policies` und `about:config`). Den Willkommensdialog beim ersten Start zeigt Firefox weiterhin.
+- **GNOME:** Problemberichte, Nutzungsstatistik und Standortdienst sind aus. Zusätzlich ist GeoClue so eingestellt,
+  dass er nichts nachschlägt: ohne diese Einstellung fragte er beim Anmelden einen Mozilla-Server
+  (`location.services.mozilla.com`) und das lokale Netz nach GPS-Geräten, obwohl der Standortdienst aus war.
+- **Netz:** Firewall (`ufw`) an, eingehend alles gesperrt. Der Rechner kündigt sich im lokalen Netz nicht selbst an
+  (Avahi ohne Veröffentlichung). Keine Verbindungsprüfung bei Canonical, keine Nachrichten im Anmeldetext (`motd-news`).
+- **Nur auf Wunsch:** Tor, die automatische Netzwerkdrucker-Suche (`cups-browsed`) und FluidSynth laufen nicht von
+  allein. Einschalten mit `sudo systemctl enable --now tor`, `sudo systemctl enable --now cups-browsed` bzw.
+  `systemctl --user enable --now fluidsynth`. GeoClue lässt sich wieder öffnen, indem man
+  `/etc/geoclue/conf.d/90-vela-privat.conf` löscht.
+
+`vela-pruefen` zeigt den Zustand auf einen Blick, läuft rein lokal und sendet nichts. So sah die Ausgabe im Live-System
+aus (in der VM gemessen; nach der Installation auf Btrfs steht bei „Sicherheitsnetz“ stattdessen, ob und wie viele
+Schnappschüsse im Startmenü sind):
+
+```text
+Vela Linux 24.04 LTS – Selbstprüfung
+Läuft lokal. Es wird nichts gesendet.
+
+Meldungen an Hersteller
+  [ok] Keine Absturzberichte, keine Nutzungsstatistik, kein Snap-Store (whoopsie, apport, ubuntu-report, popularity-contest, snapd fehlen)
+  [ok] Firefox: Telemetrie, Studien und gesponserte Vorschläge sind per Richtlinie aus
+  [ok] GNOME: Problemberichte und Nutzungsstatistik sind aus
+  [ok] Keine regelmäßige Verbindungsprüfung bei Canonical
+
+Netz
+  [ok] Firewall (ufw) ist aktiv: eingehende Verbindungen sind gesperrt
+  [..] Dienste, die auf allen Netzwerkkarten lauschen: udp/39092 (avahi-daemon), udp/49119 (avahi-daemon), udp/5353 (avahi-daemon) (die Firewall blockt eingehende Verbindungen)
+  [ok] tor@default läuft nicht
+  [ok] cups-browsed läuft nicht
+  [ok] Rechner kündigt sich im lokalen Netz nicht an (Avahi veröffentlicht nichts)
+
+Sicherheitsnetz
+  [..] Dateisystem overlayfs: Schnappschüsse brauchen Btrfs (Standard im Installer)
+
+System
+  Kernel:    7.0.0-44-generic
+  Speicher:  1002 MB belegt von 5914 MB
+```
+
+**Gemessen** wurde der Netzverkehr eines frisch gestarteten Live-Systems (GNOME, in einer VM, rund sieben Minuten
+Leerlauf nach der Anmeldung, Mitschnitt am virtuellen Netzgerät): DNS-Anfragen nur für `ntp.ubuntu.com` (Uhrzeit) und
+`dl.flathub.org` (Flathub wird einmalig eingerichtet), TCP-Verbindungen nur zu den Adressen von `dl.flathub.org`. Im
+lokalen Netz stellte das System nur Fragen (mDNS nach Scannern und Druckern, WS-Discovery), keine Ankündigungen.
+Dabei gab es keine fehlgeschlagenen Systemdienste. Wer selbst nachsehen will: `sudo tcpdump -ni any udp port 53` zeigt
+jede DNS-Anfrage.
+
+**Grenzen:** Die VM hatte keinen echten Internetzugang (Verbindungen wurden abgewiesen). Aussagekräftig ist daher, *welche*
+Ziele angesprochen werden, nicht wie oft. Wer Firefox, `apt` oder Flathub benutzt, spricht natürlich mit deren Servern.
+Vela ist kein Anonymisierungssystem wie Tails, es meldet sich nur nicht ungefragt.
+
 ## Profile
 
 | Profil | Inhalt |
@@ -56,6 +138,7 @@ vela-update [--aufraeumen]         Schnappschuss, Systempakete und Flatpaks aktu
 vela-snapshot [erstellen|zurueck]  Schnappschüsse (Btrfs) anzeigen, anlegen, zurücksetzen
 vela-system [anwenden|zurueck]     System nach /etc/vela/system.conf einrichten
 vela-hardware                      Gerät, Treiber, Akku-Gesundheit und Hardwareprofil anzeigen
+vela-pruefen                       Selbstprüfung: Meldungen an Hersteller, Firewall, offene Anschlüsse, Schnappschüsse
 ```
 
 ## Vela Desktop – die schlanke Sitzung
@@ -115,7 +198,7 @@ Vela bringt einen eigenen Kernel mit (`7.0…-vela`), gebaut aus dem Ubuntu-HWE-
 
 **Ältere CPUs:** Vor Intel Haswell (2013) bzw. AMD Excavator/Zen fehlt x86-64-v3. Das Bootmenü des
 installierten Systems erkennt das und startet dann den Ubuntu-Kernel. Im Live-System dafür den Eintrag
-„Vela Linux (Ersatzkernel)“ wählen.
+„Vela Linux (Ersatzkernel: ältere Prozessoren, Secure Boot)“ wählen.
 
 **Schutz vor CPU-Lücken** (`vela-kernel schutz`): Intel-CPUs der 6.–9. Generation bremst der Retbleed-Schutz
 per IBRS spürbar. Die Stufe **schnell** nutzt stattdessen „Call Depth Tracking“ (`spectre_v2=retpoline
@@ -239,7 +322,5 @@ tools/hintergrund-standbild.js  rendert das Standbild neon-stadt.jpg aus dem Sha
 - Die Basis bleibt Ubuntu 24.04. Paketquellen, Kernelnamen (`…-generic`) und einige Programminterna
   heißen deshalb weiter so. Sichtbar umbenannt sind Systemname, Logo, Bootmenü, Startbild, Anmeldung,
   Info-Seite, Hintergründe und die Einstellungen.
-- Firefox ist nicht vorinstalliert, weil es ihn bei Ubuntu nur als Snap gibt. Stattdessen gibt es
-  GNOME Web. Firefox lässt sich über „Software“ aus Flathub installieren.
-- Flathub braucht Internet. Es wird erst auf dem installierten System
-  eingerichtet.
+- Firefox ist als deb-Paket von Mozilla vorinstalliert (siehe oben), nicht als Snap.
+- Flathub braucht Internet. Es wird beim ersten Start mit Internetverbindung eingerichtet.
