@@ -61,7 +61,7 @@ fi
 kopf "Netz"
 fw=aus
 if [ "$(id -u)" = 0 ] && gibt ufw; then
-	ufw status 2>/dev/null | grep -q '^Status: active' && fw=an
+	LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' && fw=an
 elif systemctl is-active --quiet ufw 2>/dev/null && grep -q '^ENABLED=yes' /etc/ufw/ufw.conf 2>/dev/null; then
 	fw=an
 fi
@@ -123,6 +123,6 @@ fi
 kopf "System"
 echo "  Kernel:    $(uname -r)"
 if gibt free; then
-	echo "  Speicher:  $(free -m | awk '/^Mem:/ { printf "%d MB belegt von %d MB", $3, $2 }')"
+	echo "  Speicher:  $(LC_ALL=C free -m | awk '/^Mem:/ { printf "%d MB belegt von %d MB", $3, $2 }')"
 fi
 echo

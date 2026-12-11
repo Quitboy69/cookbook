@@ -357,6 +357,9 @@ s_configure() {
 	systemctl disable cups-browsed.service 2>/dev/null || true   # Netzwerkdrucker-Suche nur auf Wunsch (Drucken per USB und manuell bleibt)
 	# Avahi sucht weiter nach Geräten im Netz (.local), kündigt diesen Rechner aber nicht mehr an
 	[ -f /etc/avahi/avahi-daemon.conf ] && sed -i 's/^#\?disable-publishing=.*/disable-publishing=yes/' /etc/avahi/avahi-daemon.conf
+	# Der MIDI-Synthesizer FluidSynth (kommt mit Lutris) startete bei jeder Anmeldung: rund 180 MB Arbeitsspeicher
+	# und ein offener Anschluss (TCP 9800). Nur auf Wunsch: systemctl --user enable --now fluidsynth
+	systemctl --global disable fluidsynth.service 2>/dev/null || true
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
@@ -430,9 +433,11 @@ s_iso() {
 	set timeout=8
 	set timeout_style=menu
 	# UEFI: Grafikterminal mit Unicode-Schrift; BIOS: klassisches Textterminal
-	if [ "$grub_platform" = "efi" ] && loadfont unicode; then
-		set gfxmode=auto
-		terminal_output gfxterm
+	if [ "$grub_platform" = "efi" ]; then
+		if loadfont unicode; then
+			set gfxmode=auto
+			terminal_output gfxterm
+		fi
 	fi
 	set color_normal=light-gray/black
 	set color_highlight=black/light-gray
@@ -467,12 +472,11 @@ s_iso() {
 		linux	$vk boot=casper locale=en_US.UTF-8 keyboard-configuration/layoutcode=us quiet splash ---
 		initrd	$vi
 	}
-	menuentry "Vela Linux (Ersatzkernel)" {
+	menuentry "Vela Linux (Ersatzkernel: ältere Prozessoren, Secure Boot)" {
 		set gfxpayload=keep
 		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 quiet splash ---
 		initrd	/casper/initrd
 	}
-	grub_platform
 	if [ "$grub_platform" = "efi" ]; then
 		menuentry "Vom nächsten Laufwerk starten" {
 			exit 1
