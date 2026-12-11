@@ -1,0 +1,59 @@
+#!/bin/sh
+# Vela Linux: Schnappschuesse (Btrfs, Timeshift) als Eintraege im Startmenue.
+# Damit laesst sich ein frueherer Zustand starten, auch wenn das aktuelle System nach einem Update nicht mehr
+# hochkommt. Erst im gestarteten Schnappschuss "sudo vela-snapshot zurueck" waehlen, wenn man bei ihm bleiben will.
+# Die Texte bleiben absichtlich ASCII, damit sie im Text-Startmenue (BIOS) nicht verzerrt erscheinen.
+set -e
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+
+[ "$(grub-probe --target=fs / 2>/dev/null)" = btrfs ] || exit 0
+dev=$(grub-probe --target=device / 2>/dev/null) || exit 0
+uuid=$(grub-probe --target=fs_uuid / 2>/dev/null) || exit 0
+base=timeshift-btrfs/snapshots
+
+tmp=$(mktemp -d) || exit 0
+trap 'umount "$tmp" 2>/dev/null || true; rmdir "$tmp" 2>/dev/null || true' EXIT
+# Btrfs erlaubt dasselbe Dateisystem nicht gleichzeitig lesend und schreibend einzubinden: ohne "ro", wir lesen nur.
+mount -o subvolid=5,noatime "$dev" "$tmp" 2>/dev/null || exit 0
+[ -d "$tmp/$base" ] || exit 0
+
+# neueste zuerst, hoechstens 8
+namen=$(find "$tmp/$base" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}' -printf '%f\n' 2>/dev/null | sort -r | head -n 8 || true)
+[ -n "$namen" ] || exit 0
+
+cmdline="${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}"
+eintraege=""
+
+for n in $namen; do
+	snap="$base/$n/@"
+	[ -d "$tmp/$snap/boot" ] || continue
+	# Ubuntu-Kernel bevorzugen (laeuft ueberall, auch mit Secure Boot), sonst den neuesten
+	ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-*-generic 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
+	[ -n "$ver" ] || ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
+	[ -n "$ver" ] && [ -f "$tmp/$snap/boot/initrd.img-$ver" ] || continue
+
+	datum=$(echo "$n" | sed 's/^\(....\)-\(..\)-\(..\)_\(..\)-\(..\)-.*/\3.\2.\1 \4:\5/')
+	text=$(sed -n 's/^ *"comments" *: *"\(.*\)".*/\1/p' "$tmp/$base/$n/info.json" 2>/dev/null | head -n 1 || true)
+	text=$(printf '%s' "$text" | sed -e 's/ä/ae/g; s/ö/oe/g; s/ü/ue/g; s/Ä/Ae/g; s/Ö/Oe/g; s/Ü/Ue/g; s/ß/ss/g' | tr -cd 'A-Za-z0-9 ._:()/-')
+	titel="Schnappschuss $datum"
+	[ -n "$text" ] && titel="$titel - $text"
+
+	eintraege="$eintraege
+	menuentry '$titel' --class vela --class gnu-linux --class gnu --class os \$menuentry_id_option 'vela-snap-$n' {
+		recordfail
+		load_video
+		gfxmode \$linux_gfx_mode
+		insmod gzio
+		insmod part_gpt
+		insmod btrfs
+		search --no-floppy --fs-uuid --set=root $uuid
+		linux	/$snap/boot/vmlinuz-$ver root=UUID=$uuid ro rootflags=subvol=$snap $cmdline
+		initrd	/$snap/boot/initrd.img-$ver
+	}"
+done
+
+[ -n "$eintraege" ] || exit 0
+cat <<EOF
+submenu 'Vela Schnappschuesse (frueheren Zustand starten)' \$menuentry_id_option 'vela-snapshots' {$eintraege
+}
+EOF
