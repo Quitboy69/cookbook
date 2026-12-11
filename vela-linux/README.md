@@ -153,6 +153,13 @@ ist für wenig Arbeitsspeicher und schnelles Arbeiten gebaut, bleibt aber voll a
   (`Super+V`), Bildschirmfoto (`Druck`), Sperrbild (Swaylock) und vier Arbeitsflächen.
 - Alle Tastenkürzel: `Super+F1` oder `vela-desktop hilfe`. Eigene Einstellungen: `vela-desktop anpassen`.
 - `sudo`, `apt`, Flatpak und alle Programme funktionieren wie überall; GNOME-Programme laufen auch hier.
+- Ohne 3D-Beschleunigung (zum Beispiel in einer VM ohne Grafiktreiber) rendert die Sitzung per Software. Sie startet
+  dann trotzdem, ist aber deutlich langsamer; Fenster-Effekte wie die Unschärfe kosten dort viel.
+
+**Im Live-System** meldet sich der Benutzer `nutzer` ohne Passwort an. Die GNOME-Anmeldung zeigt dann kein Zahnrad zur
+Sitzungswahl, und es startet GNOME. Zum Ausprobieren mit `Strg+Alt+F3` auf eine Textkonsole wechseln, als `nutzer`
+anmelden (ohne Passwort) und `vela-desktop` eingeben. Zurück zu GNOME geht es mit `Strg+Alt+F1` bzw. `F2`. Nach der
+Installation wählt man die Sitzung wie gewohnt über das Zahnrad der Anmeldung.
 
 **Vela-Anmeldung:** ein eigener Anmeldebildschirm auf Basis von `greetd` (`/usr/libexec/vela-greeter`, GTK4). Standard
 bleibt die GNOME-Anmeldung. Umschalten mit `sudo vela-anmeldung vela` bzw. `gdm`, wirksam ab dem nächsten Start.

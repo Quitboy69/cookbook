@@ -19,6 +19,9 @@ sitzung() {
 	export XDG_CONFIG_DIRS="$SYS:${XDG_CONFIG_DIRS:-/etc/xdg}"
 	export MOZ_ENABLE_WAYLAND=1 QT_QPA_PLATFORM="wayland;xcb" _JAVA_AWT_WM_NONREPARENTING=1 GDK_BACKEND="wayland,x11"
 	export GTK_THEME=Adwaita:dark
+	# Ohne 3D-Beschleunigung (VM ohne GPU-Treiber, Treiberfehler) bricht wlroots sonst mit "Software rendering detected"
+	# ab, und die Anmeldung springt sofort zurück. So läuft die Sitzung dann langsamer, aber sie läuft.
+	export WLR_RENDERER_ALLOW_SOFTWARE=1
 	local cfg=$SYS/wayfire.ini
 	[ -r "$NUTZER/wayfire.ini" ] && cfg=$NUTZER/wayfire.ini
 	command -v wayfire >/dev/null || { echo "wayfire fehlt." >&2; exit 1; }
