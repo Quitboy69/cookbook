@@ -82,6 +82,21 @@ Build-Skripte, Kernel-Bau und alle Vela-Anpassungen liegen im Ordner `vela-linux
 
 ## Anleitung: Release anlegen (nicht Teil des Release-Texts)
 
+**Weg 1, mit dem Workflow „Vela Release-Entwurf“ (nichts herunterzuladen):**
+
+1. Die Datei `.github/workflows/vela-release-entwurf.yml` muss auf dem Standard-Branch (`main`) liegen, sonst
+   bietet GitHub „Run workflow“ nicht an.
+2. Actions → „Vela Release-Entwurf“ → „Run workflow“. Die Vorgaben passen zum geprüften ISO (Lauf 48859006068).
+   Der Workflow lädt das ISO aus dem Lauf, prüft die SHA-256, teilt es in zwei Teile, gleicht Release-Text und
+   Prüfsummen ab und legt einen **Entwurf** an. Er veröffentlicht nie selbst. Der Test des Anlegens selbst steht noch
+   aus (nur die Abläufe davor und danach wurden mit einer Attrappe für `gh` durchgespielt).
+3. Auf Wunsch (Häkchen „artefakte_loeschen“, standardmäßig an) löscht er danach alle ISO-Artefakte des
+   Repositories, damit niemand das ISO über die Actions-Seite laden kann. Das geschieht erst, wenn der Entwurf mit
+   allen drei Dateien nachgeprüft ist.
+4. Zum gewünschten Zeitpunkt: Releases → Entwurf öffnen → „Publish release“.
+
+**Weg 2, von Hand** (geht nur, solange das Artefakt noch existiert, spätestens bis 25.12.2026):
+
 1. Artefakt „vela-linux-24.04-amd64“ aus dem Actions-Lauf 48859006068 laden (GitHub-Anmeldung nötig, gültig bis
    25.12.2026) und entpacken. Das ergibt `vela-linux-24.04-amd64.iso` (3 957 047 296 Bytes).
 2. Teilen und Prüfsummen schreiben (Linux, macOS, WSL oder Git Bash unter Windows). `split -n 2` teilt in zwei gleich
