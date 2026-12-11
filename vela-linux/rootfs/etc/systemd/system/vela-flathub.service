@@ -7,8 +7,11 @@ ConditionPathExists=!/var/lib/flatpak/repo/flathub.trustedkeys.gpg
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+# ohne Internet: Wiederholungen mit wachsendem Abstand (30 s bis 1 Stunde) statt jede Minute
 Restart=on-failure
-RestartSec=60
+RestartSec=30
+RestartSteps=6
+RestartMaxDelaySec=1h
 
 [Install]
 WantedBy=multi-user.target

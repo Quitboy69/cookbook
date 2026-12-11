@@ -334,7 +334,8 @@ s_configure() {
 	printf '[Desktop Entry]\nType=Application\nName=Vela Linux installieren\nExec=vela-install\nIcon=vela-logo\nNoDisplay=true\n' \
 		> /usr/local/share/applications/calamares.desktop
 	rm -f /etc/apt/apt.conf.d/20apt-esm-hook.conf
-	for u in ua-timer.timer ua-reboot-cmds.service ubuntu-advantage.service apt-news.service esm-cache.service; do
+	for u in ua-timer.timer ua-reboot-cmds.service ubuntu-advantage.service apt-news.service esm-cache.service \
+	         motd-news.timer motd-news.service; do   # MOTD-Neuigkeiten von Canonical: Skript ist entfernt, Dienst würde sonst bei jedem Start fehlschlagen
 		systemctl mask "$u" 2>/dev/null || true
 	done
 
@@ -360,6 +361,8 @@ s_configure() {
 	# Der MIDI-Synthesizer FluidSynth (kommt mit Lutris) startete bei jeder Anmeldung: rund 180 MB Arbeitsspeicher
 	# und ein offener Anschluss (TCP 9800). Nur auf Wunsch: systemctl --user enable --now fluidsynth
 	systemctl --global disable fluidsynth.service 2>/dev/null || true
+	# Leiste und Meldungsdienst gehören zu Vela Desktop, der sie selbst startet; in GNOME scheiterten sie bei jeder Anmeldung
+	systemctl --global disable waybar.service mako.service 2>/dev/null || true
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
