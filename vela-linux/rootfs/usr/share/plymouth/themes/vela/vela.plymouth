@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Vela
-Description=Startbild von Vela Linux
+Description=Startbild von Vela Linux (Nordwind)
 ModuleName=two-step
 
 [two-step]
@@ -12,15 +12,15 @@ DialogVerticalAlignment=.382
 TitleHorizontalAlignment=.5
 TitleVerticalAlignment=.382
 HorizontalAlignment=.5
-VerticalAlignment=.72
+VerticalAlignment=.70
 WatermarkHorizontalAlignment=.5
-WatermarkVerticalAlignment=.42
+WatermarkVerticalAlignment=.44
 Transition=none
 TransitionDuration=0.0
-BackgroundStartColor=0x000000
-BackgroundEndColor=0x000000
-ProgressBarBackgroundColor=0x3a3a44
-ProgressBarForegroundColor=0x9aa7ff
+BackgroundStartColor=0x0B0F22
+BackgroundEndColor=0x04060D
+ProgressBarBackgroundColor=0x1A2140
+ProgressBarForegroundColor=0x7B61FF
 DialogClearsFirmwareBackground=true
 MessageBelowAnimation=true
 

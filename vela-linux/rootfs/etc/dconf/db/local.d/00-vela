@@ -1,20 +1,22 @@
 # Vela Linux – Desktop-Vorgaben (wie der Web-Desktop). Eigene Änderungen der Nutzer haben Vorrang.
-# Standbild der animierten Neon-Stadt (Erweiterung vela-hintergrund) – sichtbar in der Übersicht
-# und überall dort, wo die Animation aus ist
+# Erscheinungsbild „Nordwind“: Standbild des animierten Hintergrunds (Erweiterung vela-hintergrund) –
+# sichtbar in der Übersicht und überall dort, wo die Animation aus ist. Wer in den Einstellungen einen
+# anderen Vela-Hintergrund wählt (Glut, Polar, Neon-Stadt), bekommt dessen Animation.
 [org/gnome/desktop/background]
-picture-uri='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
-picture-uri-dark='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
+picture-uri='file:///usr/share/backgrounds/vela/nordwind.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/vela/nordwind.jpg'
 picture-options='zoom'
-primary-color='#07061a'
+primary-color='#0B0F22'
 
 [org/gnome/desktop/screensaver]
-picture-uri='file:///usr/share/backgrounds/vela/neon-stadt.jpg'
+picture-uri='file:///usr/share/backgrounds/vela/nordwind.jpg'
 picture-options='zoom'
 
 [org/gnome/desktop/interface]
+# Akzentfarbe Violett in Leiste, Menüs und Programmen (Yaru-Akzent; änderbar unter Einstellungen → Darstellung)
 color-scheme='prefer-dark'
-gtk-theme='Adwaita-dark'
-icon-theme='Adwaita'
+gtk-theme='Yaru-purple-dark'
+icon-theme='Yaru-purple-dark'
 cursor-theme='Adwaita'
 font-name='Inter 11'
 document-font-name='Inter 11'
@@ -51,10 +53,14 @@ autohide=false
 dash-max-icon-size=48
 height-fraction=0.9
 transparency-mode='FIXED'
-background-opacity=0.72
+background-opacity=0.62
 custom-background-color=true
-background-color='#1c1d23'
+background-color='#0B0F22'
 running-indicator-style='DOTS'
+custom-theme-customize-running-dots=true
+custom-theme-running-dots-color='#9C8CFF'
+custom-theme-running-dots-border-color='#9C8CFF'
+custom-theme-running-dots-border-width=0
 show-apps-at-top=false
 show-trash=false
 show-mounts=false
@@ -107,12 +113,18 @@ list=['b1dcc9dd-5262-4d8d-a863-c897e6d979b9']
 [org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
 visible-name='Vela'
 use-theme-colors=false
-background-color='#1d1f25'
-foreground-color='#e4e6ea'
+background-color='#0A0E1D'
+foreground-color='#DCE2F5'
 bold-is-bright=true
 use-system-font=true
 cursor-shape='ibeam'
-palette=['#3b3f47', '#ff6b6b', '#6bdc7a', '#f5d06a', '#6aa8ff', '#d68cff', '#5fd7e0', '#e4e6ea', '#8a909b', '#ff8a8a', '#8bf09a', '#ffe08a', '#8cc0ff', '#e6a8ff', '#8ff0f5', '#ffffff']
+cursor-colors-set=true
+cursor-background-color='#78E0FF'
+cursor-foreground-color='#0A0E1D'
+highlight-colors-set=true
+highlight-background-color='#3A2F7A'
+highlight-foreground-color='#FFFFFF'
+palette=['#1B2238', '#FF5C7A', '#5BE7A9', '#FFD479', '#6CA8FF', '#B58CFF', '#6FE3FF', '#C8D0E8', '#4A5578', '#FF8DA1', '#8DF2C5', '#FFE3A3', '#9CC4FF', '#CCAEFF', '#9EEFFF', '#FFFFFF']
 
 # Weniger Hintergrundlast: Updates nicht automatisch laden, Dateiindex gedrosselt und nicht im Akkubetrieb
 [org/gnome/software]

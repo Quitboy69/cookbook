@@ -12,7 +12,7 @@
 set -u
 SYS=/etc/vela-desktop
 NUTZER=${XDG_CONFIG_HOME:-$HOME/.config}/vela-desktop
-HG=/usr/share/backgrounds/vela/neon-stadt.jpg
+HG=/usr/share/backgrounds/vela/nordwind.jpg
 
 sitzung() {
 	export XDG_CURRENT_DESKTOP=Vela:wlroots XDG_SESSION_TYPE=wayland XDG_SESSION_DESKTOP=vela
@@ -42,13 +42,13 @@ case "${1:-sitzung}" in
 	hintergrund)
 		bild=$HG
 		[ -r "$NUTZER/hintergrund" ] && bild=$(head -n1 "$NUTZER/hintergrund")
-		exec swaybg -m fill -i "$bild" -c 0d0b1e ;;
+		exec swaybg -m fill -i "$bild" -c 0b0f22 ;;
 	leerlauf)
 		exec swayidle -w timeout 300 'vela-desktop sperren' before-sleep 'vela-desktop sperren' ;;
 	sperren)
 		pgrep -x swaylock >/dev/null && exit 0
-		exec swaylock -f -s fill -i "$HG" -c 0d0b1e --indicator-radius 90 --indicator-thickness 8 \
-			--ring-color ff2e97 --key-hl-color 19e6ff --inside-color 100c26cc --line-color 00000000 --text-color e9e6ff ;;
+		exec swaylock -f -s fill -i /usr/share/backgrounds/vela/nordwind-dunkel.jpg -c 04060d --indicator-radius 90 --indicator-thickness 6 \
+			--ring-color 7b61ff --key-hl-color 78e0ff --inside-color 0b0f22cc --line-color 00000000 --text-color e8ecf8 ;;
 	beenden)
 		exec loginctl terminate-session "${XDG_SESSION_ID:-self}" ;;
 	abmelden-menue)

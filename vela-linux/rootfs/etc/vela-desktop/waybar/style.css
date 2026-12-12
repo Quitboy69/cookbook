@@ -1,27 +1,29 @@
-/* Vela Desktop – Leiste: dunkles Glas, Neon-Akzente in Rosa und Cyan */
+/* Vela Desktop – Leiste im Stil „Nordwind“: dunkles Glas, Akzente in Eis, Iris und Orchidee */
 * { font-family: "Inter", "Noto Sans", sans-serif; font-size: 13px; border: none; border-radius: 0; min-height: 0; }
-window#waybar { background: transparent; color: #e9e6ff; }
-#custom-start, #taskbar, #clock, #mpris, #cpu, #memory, #temperature, #pulseaudio, #network, #battery, #tray, #custom-power {
-  background: rgba(16, 12, 38, 0.78);
-  border: 1px solid rgba(255, 46, 151, 0.28);
+window#waybar { background: transparent; color: #E8ECF8; }
+#image, #taskbar, #clock, #mpris, #cpu, #memory, #temperature, #pulseaudio, #network, #battery, #tray, #custom-power {
+  background: rgba(11, 15, 34, 0.74);
+  border: 1px solid rgba(150, 165, 255, 0.16);
   border-radius: 12px;
   padding: 0 12px;
 }
-#custom-start { color: #19e6ff; font-weight: 700; border-color: rgba(25, 230, 255, 0.5); }
+#image.start { padding: 0 11px; }
+#image.start:hover { background: rgba(123, 97, 255, 0.38); border-color: rgba(156, 140, 255, 0.6); }
 #taskbar { padding: 0 4px; }
 #taskbar button { padding: 0 6px; margin: 3px 1px; border-radius: 8px; background: transparent; }
-#taskbar button.active { background: rgba(25, 230, 255, 0.2); box-shadow: inset 0 -2px #19e6ff; }
-#taskbar button:hover { background: rgba(255, 46, 151, 0.25); }
-#clock { color: #ffffff; font-weight: 600; border-color: rgba(25, 230, 255, 0.4); }
-#cpu { color: #19e6ff; }
-#memory { color: #c9a0ff; }
-#temperature { color: #ffd166; }
-#temperature.critical { color: #ff4d6d; }
-#pulseaudio { color: #ff2e97; }
-#battery.warning { color: #ffd166; }
-#battery.critical { color: #ff4d6d; }
-#battery.charging, #battery.plugged { color: #6bff9c; }
-#custom-power { color: #ff4d6d; padding: 0 14px; }
-#custom-power:hover { background: rgba(255, 77, 109, 0.3); }
-tooltip { background: rgba(16, 12, 38, 0.95); border: 1px solid #ff2e97; border-radius: 10px; }
-tooltip label { color: #e9e6ff; }
+#taskbar button.active { background: rgba(123, 97, 255, 0.28); box-shadow: inset 0 -2px #9C8CFF; }
+#taskbar button:hover { background: rgba(120, 224, 255, 0.14); }
+#clock { color: #FFFFFF; font-weight: 600; }
+#cpu { color: #78E0FF; }
+#memory { color: #B9A8FF; }
+#temperature { color: #FFD479; }
+#temperature.critical { color: #FF5C7A; }
+#pulseaudio { color: #CC9BFF; }
+#network { color: #9EEFFF; }
+#battery.warning { color: #FFD479; }
+#battery.critical { color: #FF5C7A; }
+#battery.charging, #battery.plugged { color: #5BE7A9; }
+#custom-power { color: #FF8DA1; padding: 0 14px; }
+#custom-power:hover { background: rgba(255, 92, 122, 0.28); }
+tooltip { background: rgba(11, 15, 34, 0.96); border: 1px solid rgba(123, 97, 255, 0.6); border-radius: 10px; }
+tooltip label { color: #E8ECF8; }

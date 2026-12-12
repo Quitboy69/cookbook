@@ -1,7 +1,8 @@
 #!/bin/bash
-# vela-hintergrund – den animierten Neon-Hintergrund steuern (Desktop und Sperrbildschirm)
+# vela-hintergrund – den animierten Vela-Hintergrund steuern (Desktop und Sperrbildschirm)
 #
 #   vela-hintergrund                     Zustand anzeigen
+#   vela-hintergrund szene NAME          nordwind, glut, polar oder neon-stadt (wie in den Einstellungen)
 #   vela-hintergrund an | aus            Animation ein- oder ausschalten
 #   vela-hintergrund fps ZAHL            Bilder pro Sekunde am Netzteil (1–60, Standard 30)
 #   vela-hintergrund akku ZAHL           Bilder pro Sekunde im Akkubetrieb (0 = Standbild, Standard 15)
@@ -12,6 +13,7 @@
 set -u
 UUID=vela-hintergrund@vela-linux
 SCHEMA=org.gnome.shell.extensions.vela-hintergrund
+ORDNER=/usr/share/backgrounds/vela
 
 if [ "$(id -u)" = 0 ]; then
 	echo "Bitte ohne sudo aufrufen – der Hintergrund gehört zu deiner Sitzung." >&2
@@ -34,10 +36,46 @@ zahl() {   # Schlüssel, Wert, Minimum, Maximum
 	gsettings set $SCHEMA "$1" "$2"
 }
 
+aktuelle_szene() {
+	local schluessel=picture-uri uri
+	[ "$(gsettings get org.gnome.desktop.interface color-scheme)" = "'prefer-dark'" ] && schluessel=picture-uri-dark
+	uri=$(gsettings get org.gnome.desktop.background $schluessel | tr -d "'")
+	case "$uri" in
+		file://$ORDNER/*.jpg)
+			local name=${uri#file://$ORDNER/}; name=${name%.jpg}
+			[ -f "/usr/share/gnome-shell/extensions/$UUID/$name.glsl" ] && { echo "$name"; return; } ;;
+	esac
+	echo "–"
+}
+
+szenen() { for f in /usr/share/gnome-shell/extensions/$UUID/*.glsl; do basename "$f" .glsl; done | tr '\n' ' '; }
+
+szene() {
+	if [ -z "${1:-}" ]; then
+		echo "Szene: $(aktuelle_szene)   (verfügbar: $(szenen))"
+		return 0
+	fi
+	case "$1" in *[!a-z-]*) echo "Unbekannte Szene: $1 (verfügbar: $(szenen))" >&2; return 1 ;; esac
+	if [ ! -f "/usr/share/gnome-shell/extensions/$UUID/$1.glsl" ] || [ ! -f "$ORDNER/$1.jpg" ]; then
+		echo "Unbekannte Szene: $1 (verfügbar: $(szenen))" >&2
+		return 1
+	fi
+	gsettings set org.gnome.desktop.background picture-uri "file://$ORDNER/$1.jpg"
+	gsettings set org.gnome.desktop.background picture-uri-dark "file://$ORDNER/$1.jpg"
+	gsettings set org.gnome.desktop.screensaver picture-uri "file://$ORDNER/$1.jpg"
+	echo "Szene: $1"
+}
+
 info() {
 	if gsettings get org.gnome.shell enabled-extensions | grep -q "'$UUID'" &&
 	   ! gsettings get org.gnome.shell disabled-extensions | grep -q "'$UUID'"; then
 		echo "Animation:        an"
+		local s; s=$(aktuelle_szene)
+		if [ "$s" = "–" ]; then
+			echo "Szene:            keine – in den Einstellungen ist ein anderes Bild gewählt (vela-hintergrund szene nordwind)"
+		else
+			echo "Szene:            $s"
+		fi
 	else
 		echo "Animation:        aus (einschalten: vela-hintergrund an)"
 	fi
@@ -59,8 +97,9 @@ info() {
 
 case "${1:-info}" in
 	info) info ;;
-	an) gnome-extensions enable $UUID && echo "Neon-Hintergrund ist an." ;;
-	aus) gnome-extensions disable $UUID && echo "Neon-Hintergrund ist aus – es bleibt das Hintergrundbild aus den Einstellungen." ;;
+	szene) szene "${2:-}" ;;
+	an) gnome-extensions enable $UUID && echo "Live-Hintergrund ist an." ;;
+	aus) gnome-extensions disable $UUID && echo "Live-Hintergrund ist aus – es bleibt das Hintergrundbild aus den Einstellungen." ;;
 	fps) zahl bilder-pro-sekunde "${2:-}" 1 60 ;;
 	akku) zahl bilder-pro-sekunde-akku "${2:-}" 0 60 ;;
 	sperrbildschirm) schalter sperrbildschirm "${2:-}" ;;
@@ -71,6 +110,6 @@ case "${1:-info}" in
 			*) echo "Bitte einen Wert von 0.2 bis 1.5 angeben (z. B. 0.8)." >&2; exit 1 ;;
 		esac ;;
 	standard) gsettings reset-recursively $SCHEMA && echo "Einstellungen zurückgesetzt." ;;
-	-h|--help|hilfe) sed -n '2,12s/^# \{0,1\}//p' "$0" ;;
+	-h|--help|hilfe) sed -n '2,13s/^# \{0,1\}//p' "$0" ;;
 	*) echo "Unbekannter Befehl: $1 (Hilfe: vela-hintergrund hilfe)" >&2; exit 1 ;;
 esac

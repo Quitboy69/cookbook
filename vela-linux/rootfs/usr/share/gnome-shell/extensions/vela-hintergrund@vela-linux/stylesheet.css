@@ -1,0 +1,12 @@
+/* Vela: durchscheinende obere Leiste über dem Live-Hintergrund */
+#panel {
+  background-color: rgba(4, 6, 13, 0.58);
+}
+
+/* Übersicht, Sperr- und Anmeldebildschirm: wie gewohnt ohne Hintergrund */
+#panel:overview,
+#panel.unlock-screen,
+#panel.login-screen,
+#panel.lock-screen {
+  background-color: transparent;
+}

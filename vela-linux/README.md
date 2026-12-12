@@ -3,11 +3,12 @@
 Vela Linux ist eine echte, bootfähige Linux-Distribution. Sie basiert auf den Paketen von
 Ubuntu 24.04 LTS und sieht aus wie die Web-Version in [`../vela-os`](../vela-os):
 
-- GNOME mit dunklem Design und schwebendem Dock unten in der Reihenfolge Dateien, Terminal, Editor, Software, Boxen, Systemmonitor und Einstellungen
-- animierter Hintergrund „Neon-Stadt“ auf Desktop und Sperrbildschirm (siehe unten), dazu die Standbilder
-  Dämmerung, Nordlicht, Ozean und Graphit
-- Segel-Logo in der Anmeldung, im Startbild (Plymouth) und unter Einstellungen → Info
-- schlichtes schwarzes GRUB-Menü, Deutsch als Standardsprache, Zeitzone Europe/Berlin
+- Erscheinungsbild „Nordwind“: Nachtblau mit Eis-, Iris- und Orchideen-Tönen, halbtransparente obere Leiste,
+  schwebendes Dock unten in der Reihenfolge Dateien, Terminal, Editor, Software, Boxen, Systemmonitor und Einstellungen
+- vier animierte Hintergründe auf Desktop und Sperrbildschirm: **Nordwind** (Standard), **Glut**, **Polar** und
+  **Neon-Stadt** (siehe unten); jeder ist in den Einstellungen auch als Standbild wählbar
+- Segel-Logo in der Anmeldung, im Startbild (Plymouth), im Installer und unter Einstellungen → Info
+- eigenes GRUB-Design mit Logo, Schrift Inter und Countdown, Deutsch als Standardsprache, Zeitzone Europe/Berlin
 - Live-Benutzer `nutzer`, Rechnername `vela`
 
 Alles stammt aus den offiziellen Ubuntu-Archiven: Kernel, Treiber, Firmware, Sicherheitsupdates.
@@ -131,7 +132,7 @@ vela-energie automatik an|aus      Netzteil → Leistung, Akku → Ausgewogen (S
 vela-treiber                       Treiber-Check: jedes Gerät mit Treiber, fehlende Firmware, Fremdtreiber
 vela-treiber installieren          empfohlene Fremdtreiber (z. B. NVIDIA) installieren
 
-vela-hintergrund                   animierter Hintergrund: Zustand, an|aus, fps, akku, sperrbildschirm, helligkeit
+vela-hintergrund                   animierter Hintergrund: Zustand, szene, an|aus, fps, akku, sperrbildschirm, helligkeit
 
 vela-willkommen --immer            Willkommensdialog erneut öffnen
 vela-update [--aufraeumen]         Schnappschuss, Systempakete und Flatpaks aktualisieren
@@ -148,7 +149,8 @@ ist für wenig Arbeitsspeicher und schnelles Arbeiten gebaut, bleibt aber voll a
 
 - **Wayfire** als Wayland-Compositor (Animationen, Unschärfe, weiche Fensterbewegung, Kacheln) – Hyprland gibt es in
   Ubuntu 24.04 nicht, das hier kommt ihm am nächsten.
-- Eigene **Neon-Leiste** (Waybar) mit Fensterliste, Uhr, CPU/RAM/Temperatur, Ton, Netzwerk, Akku und Ausschalten.
+- Eigene **Leiste** (Waybar) im Nordwind-Design mit Segel als Startknopf, Fensterliste, Uhr, CPU/RAM/Temperatur, Ton,
+  Netzwerk, Akku und Ausschalten.
 - Startmenü (Fuzzel, `Super+D`), Meldungen (Mako), Terminal (Foot), Dateien (Thunar), Zwischenablage-Verlauf
   (`Super+V`), Bildschirmfoto (`Druck`), Sperrbild (Swaylock) und vier Arbeitsflächen.
 - Alle Tastenkürzel: `Super+F1` oder `vela-desktop hilfe`. Eigene Einstellungen: `vela-desktop anpassen`.
@@ -171,11 +173,18 @@ Installationsskript von Anthropic (`https://claude.ai/install.sh`) in dein Home-
 und startet es. Danach meldest du dich mit deinem Claude-Abo oder per API-Schlüssel an; Updates macht Claude Code selbst.
 Die Software gehört Anthropic und liegt deshalb nicht im ISO, die Erstinstallation braucht Internet.
 
-## Animierter Hintergrund „Neon-Stadt“
+## Animierte Hintergründe
 
-Eine Neon-Stadt mit Synthwave-Sonne, Zeichenregen und einem Gitterboden, der auf dich zufährt. Fenster gehen an
-und aus, Leuchtreklamen flackern, ab und zu gibt es eine kurze Bildstörung. Das läuft auch auf dem Sperrbildschirm;
-dort ist die Mitte abgedunkelt, damit Uhr und Anmeldefeld lesbar bleiben.
+| Szene | Aussehen |
+|---|---|
+| **Nordwind** (Standard) | Polarlicht-Bänder in Eisblau, Iris und Orchidee, die langsam durch einen Sternenhimmel ziehen |
+| **Glut** | dieselben Bänder in Bernstein, Rosé und Violett |
+| **Polar** | Mint, Türkis und kühles Blau |
+| **Neon-Stadt** | Synthwave-Sonne, Zeichenregen und ein Gitterboden, der auf dich zufährt, dazu flackernde Leuchtreklamen |
+
+Welche Szene läuft, folgt dem Hintergrund unter Einstellungen → Hintergrund (Einträge „… (animiert)“) oder
+`vela-hintergrund szene glut`. Ein anderes, eigenes Bild schaltet die Animation ab. Alles läuft auch auf dem
+Sperrbildschirm; dort ist die Mitte abgedunkelt, damit Uhr und Anmeldefeld lesbar bleiben.
 
 Die GNOME-Erweiterung `vela-hintergrund@vela-linux` zeichnet die Szene mit einem Shader auf der Grafikkarte.
 Damit sie keine Leistung kostet, wenn man sie nicht sieht:
@@ -317,8 +326,9 @@ config/apt-pins.pref        ausgeschlossene Pakete (Snap, Telemetrie, Fremd-Bran
 config/calamares/           Installer: Ablauf, Module, Branding und Diashow
 rootfs/                     Dateien, die ins System kopiert werden (dconf-Voreinstellungen,
                             Hintergründe, Logo, Plymouth-Design, Vela-Werkzeuge, GRUB-Vorgaben)
-tools/gen-assets.js         erzeugt Hintergründe und Logo (node tools/gen-assets.js rootfs)
-tools/hintergrund-standbild.js  rendert das Standbild neon-stadt.jpg aus dem Shader (braucht Playwright)
+tools/marke.py              erzeugt alle Markenbilder aus einer Quelle: Logo, Icons, Hintergründe, GRUB-Design,
+                            Startbild und Installer-Bilder (braucht fontTools, uharfbuzz, Pillow, numpy)
+tools/hintergrund-standbild.js  rendert ein Standbild aus einem Shader (braucht Playwright), wird von marke.py benutzt
 ```
 
 ## Hinweise

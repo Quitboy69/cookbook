@@ -6,11 +6,11 @@
   "margin-left": 10,
   "margin-right": 10,
   "spacing": 6,
-  "modules-left": ["custom/start", "wlr/taskbar"],
+  "modules-left": ["image#start", "wlr/taskbar"],
   "modules-center": ["clock"],
   "modules-right": ["mpris", "cpu", "memory", "temperature", "pulseaudio", "network", "battery", "tray", "custom/power"],
 
-  "custom/start": { "format": "⛵ Vela", "tooltip": false, "on-click": "fuzzel" },
+  "image#start": { "path": "/usr/share/pixmaps/vela-segel.png", "size": 18, "on-click": "fuzzel" },
   "wlr/taskbar": {
     "format": "{icon}", "icon-size": 18, "tooltip-format": "{title}",
     "on-click": "activate", "on-click-middle": "close"
@@ -18,7 +18,7 @@
   "clock": {
     "format": "{:%a %d. %b  %H:%M}",
     "tooltip-format": "<tt>{calendar}</tt>",
-    "calendar": { "mode": "month", "weeks-pos": "left", "format": { "today": "<b><span color='#ff2e97'>{}</span></b>" } }
+    "calendar": { "mode": "month", "weeks-pos": "left", "format": { "today": "<b><span color='#9C8CFF'>{}</span></b>" } }
   },
   "mpris": { "format": "{player_icon} {title}", "max-length": 40, "player-icons": { "default": "♪" } },
   "cpu": { "format": "CPU {usage}%", "interval": 3, "tooltip": false },

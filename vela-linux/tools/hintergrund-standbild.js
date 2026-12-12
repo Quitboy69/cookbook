@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Rendert das Standbild des Neon-Hintergrunds aus szene.glsl (gleicher Shader wie die GNOME-Erweiterung).
-// Aufruf ohne Argumente: schreibt rootfs/usr/share/backgrounds/vela/neon-stadt.jpg (1920×1080, Zeitpunkt 12,3 s).
+// Rendert ein Standbild eines Live-Hintergrunds (gleicher Shader wie die GNOME-Erweiterung vela-hintergrund).
+// Aufruf ohne Argumente: schreibt rootfs/usr/share/backgrounds/vela/nordwind.jpg (2560×1440, Zeitpunkt 12,3 s).
+// Alle Hintergründe samt Varianten erzeugt tools/marke.py.
 // Eigene Werte: node tools/hintergrund-standbild.js <glsl> <ausgabe.jpg|.png> <breite> <hoehe> <zeit...>
 // Braucht Node.js mit Playwright und Chromium.
 const { chromium } = require('playwright');
@@ -10,8 +11,8 @@ const fs = require('fs');
   const basis = path.join(__dirname, '..', 'rootfs');
   const arg = process.argv.slice(2);
   const [glsl, out, w, h, ...zeiten] = arg.length ? arg : [
-    path.join(basis, 'usr/share/gnome-shell/extensions/vela-hintergrund@vela-linux/szene.glsl'),
-    path.join(basis, 'usr/share/backgrounds/vela/neon-stadt.jpg'), '1920', '1080', '12.3'];
+    path.join(basis, 'usr/share/gnome-shell/extensions/vela-hintergrund@vela-linux/nordwind.glsl'),
+    path.join(basis, 'usr/share/backgrounds/vela/nordwind.jpg'), '2560', '1440', '12.3'];
   const src = fs.readFileSync(glsl, 'utf8');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const p = await b.newPage({ viewport: { width: +w, height: +h } });

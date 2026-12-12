@@ -3,3 +3,12 @@ logo='/usr/share/pixmaps/vela-gdm-logo.png'
 
 [org/gnome/desktop/interface]
 font-name='Inter 11'
+color-scheme='prefer-dark'
+gtk-theme='Yaru-purple-dark'
+icon-theme='Yaru-purple-dark'
+
+# Anmeldebildschirm im Stil „Nordwind“ (wie der Sperrbildschirm)
+[com/ubuntu/login-screen]
+background-picture-uri='file:///usr/share/backgrounds/vela/nordwind-dunkel.jpg'
+background-color='#04060D'
+background-size='cover'

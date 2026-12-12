@@ -313,6 +313,22 @@ s_configure() {
 		update-alternatives --set default.plymouth /usr/share/plymouth/themes/vela/vela.plymouth
 	fi
 
+	# --- Bootmenü-Thema „Nordwind“: GRUB-Schriften aus Inter und JetBrains Mono (Liste: tools/marke.py)
+	while read -r datei familie quelle groesse; do
+		grub-mkfont -n "${familie//_/ }" -s "$groesse" -o "/usr/share/grub/themes/vela/$datei" \
+			-r 0x20-0x7E,0xA0-0x17F,0x2010-0x2027,0x2030-0x203A,0x20AC-0x20AC,0x2190-0x2193,0x2500-0x257F \
+			"$quelle" 2>/tmp/grub-mkfont.log || { cat /tmp/grub-mkfont.log; exit 1; }
+	done < /usr/share/grub/themes/vela/schriften.txt
+	rm -f /tmp/grub-mkfont.log
+
+	# --- Einstellungen → Info: dort sind die Ubuntu-Logos fest eingebaut – Vela-Logos an ihre Stelle
+	for f in ubuntu-logo-text ubuntu-logo-text-dark; do
+		if [ -z "$(dpkg-divert --list "/usr/share/pixmaps/$f.png")" ]; then
+			dpkg-divert --local --rename --divert "/usr/share/pixmaps/$f.png.ubuntu" --add "/usr/share/pixmaps/$f.png"
+		fi
+		install -m644 "/usr/share/vela/branding/vela-${f#ubuntu-}.png" "/usr/share/pixmaps/$f.png"
+	done
+
 	# --- Einstellungen: eigener Name für das Dock-Panel
 	if [ -f /usr/share/applications/gnome-ubuntu-panel.desktop ]; then
 		mkdir -p /usr/local/share/applications
@@ -431,15 +447,35 @@ s_iso() {
 	say "  Bootmenü (GRUB)"
 	cp "$C/usr/share/grub/unicode.pf2" "$ISO/boot/grub/fonts/"
 	cp "$C"/usr/lib/grub/i386-pc/*.mod "$C"/usr/lib/grub/i386-pc/*.lst "$ISO/boot/grub/i386-pc/"
+	mkdir -p "$ISO/boot/grub/themes"
+	cp -r "$C/usr/share/grub/themes/vela" "$ISO/boot/grub/themes/vela"
+	ls "$ISO"/boot/grub/themes/vela/*.pf2 >/dev/null || die "GRUB-Schriften fehlen (Schritt configure)"
 	cat > "$ISO/boot/grub/grub.cfg" <<-'EOF'
 	set default=0
 	set timeout=8
 	set timeout_style=menu
-	# UEFI: Grafikterminal mit Unicode-Schrift; BIOS: klassisches Textterminal
-	if [ "$grub_platform" = "efi" ]; then
-		if loadfont unicode; then
-			set gfxmode=auto
-			terminal_output gfxterm
+	# Grafisches Bootmenü „Nordwind“ (UEFI und BIOS); ohne Grafikmodus bleibt das Textmenü
+	# BIOS: höchste gängige Auflösung, die die Grafikkarte anbietet; UEFI: die des Bildschirms
+	if [ "$grub_platform" = "pc" ]; then
+		insmod all_video
+		set gfxmode=1920x1080,1600x900,1366x768,1280x800,1280x720,1024x768,auto
+	else
+		set gfxmode=auto
+	fi
+	insmod gfxterm
+	insmod gfxmenu
+	insmod png
+	insmod jpeg
+	if loadfont unicode; then
+		if terminal_output gfxterm; then
+			set vt=/boot/grub/themes/vela
+			loadfont $vt/inter-14.pf2
+			loadfont $vt/inter-16.pf2
+			loadfont $vt/inter-medium-20.pf2
+			loadfont $vt/inter-semibold-20.pf2
+			loadfont $vt/mono-16.pf2
+			set theme=$vt/theme.txt
+			export theme
 		fi
 	fi
 	set color_normal=light-gray/black

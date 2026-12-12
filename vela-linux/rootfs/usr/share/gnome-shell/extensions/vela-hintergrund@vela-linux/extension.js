@@ -1,6 +1,11 @@
-// Vela Neon-Hintergrund: animierte Neon-Stadt hinter dem Desktop und auf dem Sperrbildschirm.
+// Vela Live-Hintergrund: animierte Hintergründe hinter dem Desktop und auf dem Sperrbildschirm.
 //
-// Gezeichnet wird ein GLSL-Shader (szene.glsl) direkt auf der Grafikkarte. Damit er keine
+// Welche Szene läuft, folgt dem Hintergrundbild aus den Einstellungen: Zu jedem Vela-Hintergrund
+// /usr/share/backgrounds/vela/NAME.jpg gehört ein Shader NAME.glsl in diesem Ordner (nordwind, glut,
+// polar, neon-stadt); das JPG ist dasselbe Bild als Standbild. Wer ein anderes Bild wählt, sieht
+// genau dieses Bild – die Erweiterung zeichnet dann nichts.
+//
+// Gezeichnet wird der GLSL-Shader direkt auf der Grafikkarte. Damit er keine
 // Leistung kostet, wenn man ihn nicht sieht, pausiert er
 //   - wenn ein Fenster den Bildschirm füllt (maximiert oder Vollbild),
 //   - solange ein Spiel GameMode benutzt,
@@ -24,41 +29,50 @@ const ZEIT_ZYKLUS = 1800;      // Sekunden; danach beginnt die Zeit von vorn (Re
 const STANDBILD_ZEIT = 12.3;   // derselbe Augenblick wie im mitgelieferten Standbild
 const PRUEF_INTERVALL = 500;   // ms zwischen Prüfungen, solange nichts sichtbar ist
 
-let szeneQuelle = '';          // Shader-Quelltext; muss vor dem ersten Effekt feststehen
+const VELA_BILD = /^file:\/\/\/usr\/share\/backgrounds\/vela\/([a-z-]+)\.jpg$/;
 
-const NeonEffekt = GObject.registerClass(
-class NeonEffekt extends Shell.GLSLEffect {
-    _init() {
-        super._init();
-        this._orte = {};
-        for (const name of ['zeit', 'seite', 'pixel', 'helligkeit', 'mitte'])
-            this._orte[name] = this.get_uniform_location(name);
-    }
+// GNOME baut die Shader-Pipeline einmal pro Effekt-Klasse – deshalb eine Klasse je Szene.
+const klassen = new Map();
 
-    vfunc_build_pipeline() {
-        // Wird von GNOME einmal pro Klasse aufgerufen und danach wiederverwendet.
-        this.add_glsl_snippet(Shell.SnippetHook.FRAGMENT,
-            `uniform float zeit;\nuniform float seite;\nuniform float pixel;\nuniform float helligkeit;\nuniform float mitte;\n${szeneQuelle}`,
-            // mitte > 0 dunkelt die Bildmitte ab (Sperrbildschirm: Uhr und Text bleiben lesbar)
-            `vec2 p = cogl_tex_coord_in[0].xy;
-            vec2 m = (p - vec2(0.5, 0.47)) * vec2(2.4, 3.4);
-            vec3 c = vela_szene(p, zeit, seite, pixel) * helligkeit * (1.0 - mitte * exp(-dot(m, m)));
-            cogl_color_out = vec4(c, 1.0);`,
-            false);
-    }
+function effektKlasse(ordner, szene) {
+    if (klassen.has(szene))
+        return klassen.get(szene);
+    const [, inhalt] = ordner.get_child(`${szene}.glsl`).load_contents(null);
+    const quelle = new TextDecoder().decode(inhalt);
+    const klasse = GObject.registerClass({GTypeName: `VelaSzene_${szene.replace(/\W/g, '_')}`},
+    class extends Shell.GLSLEffect {
+        _init() {
+            super._init();
+            this._orte = {};
+            for (const name of ['zeit', 'seite', 'pixel', 'helligkeit', 'mitte'])
+                this._orte[name] = this.get_uniform_location(name);
+        }
 
-    setze(name, wert) {
-        this.set_uniform_float(this._orte[name], 1, [wert]);
-    }
-});
+        vfunc_build_pipeline() {
+            this.add_glsl_snippet(Shell.SnippetHook.FRAGMENT,
+                `uniform float zeit;\nuniform float seite;\nuniform float pixel;\nuniform float helligkeit;\nuniform float mitte;\n${quelle}`,
+                // mitte > 0 dunkelt die Bildmitte ab (Sperrbildschirm: Uhr und Text bleiben lesbar)
+                `vec2 p = cogl_tex_coord_in[0].xy;
+                vec2 m = (p - vec2(0.5, 0.47)) * vec2(2.4, 3.4);
+                vec3 c = vela_szene(p, zeit, seite, pixel) * helligkeit * (1.0 - mitte * exp(-dot(m, m)));
+                cogl_color_out = vec4(c, 1.0);`,
+                false);
+        }
+
+        setze(name, wert) {
+            this.set_uniform_float(this._orte[name], 1, [wert]);
+        }
+    });
+    klassen.set(szene, klasse);
+    return klasse;
+}
 
 export default class VelaHintergrund extends Extension {
     enable() {
-        if (!szeneQuelle) {
-            const [, inhalt] = this.dir.get_child('szene.glsl').load_contents(null);
-            szeneQuelle = new TextDecoder().decode(inhalt);
-        }
         this._einstellungen = this.getSettings();
+        this._bild = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+        this._oberflaeche = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._szene = this._szeneErmitteln();
         this._flaechen = new Set();
         this._intervall = 0;
         this._timer = 0;
@@ -68,6 +82,10 @@ export default class VelaHintergrund extends Extension {
         this._gpu = this._renderKnotenDa();
 
         this._einstellungen.connectObject('changed', () => this._alleAktualisieren(), this);
+        this._bild.connectObject(
+            'changed::picture-uri', () => this._szeneWechseln(),
+            'changed::picture-uri-dark', () => this._szeneWechseln(), this);
+        this._oberflaeche.connectObject('changed::color-scheme', () => this._szeneWechseln(), this);
         St.Settings.get().connectObject('notify::enable-animations', () => this._planen(), this);
         Main.layoutManager.connectObject('monitors-changed', () => this._desktopAufbauen(), this);
         Main.sessionMode.connectObject('updated', () => this._planen(), this);
@@ -96,6 +114,9 @@ export default class VelaHintergrund extends Extension {
             f.actor.destroy();
         this._flaechen = null;
         this._einstellungen.disconnectObject(this);
+        this._bild.disconnectObject(this);
+        this._oberflaeche.disconnectObject(this);
+        this._bild = this._oberflaeche = null;
         St.Settings.get().disconnectObject(this);
         Main.layoutManager.disconnectObject(this);
         Main.sessionMode.disconnectObject(this);
@@ -119,6 +140,29 @@ export default class VelaHintergrund extends Extension {
         return false;
     }
 
+    // ---- Szene: folgt dem Hintergrundbild -------------------------------------------
+
+    _szeneErmitteln() {
+        const dunkel = this._oberflaeche.get_string('color-scheme') === 'prefer-dark';
+        const treffer = VELA_BILD.exec(this._bild.get_string(dunkel ? 'picture-uri-dark' : 'picture-uri'));
+        if (!treffer || !this.dir.get_child(`${treffer[1]}.glsl`).query_exists(null))
+            return null;
+        return treffer[1];
+    }
+
+    _szeneWechseln() {
+        const szene = this._szeneErmitteln();
+        if (szene === this._szene)
+            return;
+        this._szene = szene;
+        for (const f of [...this._flaechen])
+            f.actor.destroy();
+        this._desktopAufbauen();
+        const offen = Main.screenShield?._dialog;
+        if (offen)
+            this._sperreAusstatten(offen);
+    }
+
     // ---- Flächen ----------------------------------------------------------------
 
     _neueFlaeche(behaelter, monitor, index, sperre) {
@@ -127,7 +171,8 @@ export default class VelaHintergrund extends Extension {
             reactive: false,
             background_color: new Clutter.Color({red: 0, green: 0, blue: 0, alpha: 255}),
         });
-        const effekt = new NeonEffekt();
+        const Effekt = effektKlasse(this.dir, this._szene);
+        const effekt = new Effekt();
         actor.add_effect_with_name('vela-neon', effekt);
         const flaeche = {actor, effekt, index, sperre};
         effekt.setze('seite', monitor.width / monitor.height);
@@ -148,12 +193,13 @@ export default class VelaHintergrund extends Extension {
         }
         // Über den Hintergrundbildern, unter Desktop-Symbolen und Fenstern
         const gruppe = Main.layoutManager._backgroundGroup;
-        Main.layoutManager.monitors.forEach((m, i) => this._neueFlaeche(gruppe, m, i, false));
+        if (this._szene)
+            Main.layoutManager.monitors.forEach((m, i) => this._neueFlaeche(gruppe, m, i, false));
         this._planen();
     }
 
     _sperreAusstatten(dialog) {
-        if (!this._einstellungen.get_boolean('sperrbildschirm'))
+        if (!this._szene || !this._einstellungen.get_boolean('sperrbildschirm'))
             return;
         // Über den unscharfen Hintergründen, unter Uhr und Anmeldefeld
         Main.layoutManager.monitors.forEach((m, i) => this._neueFlaeche(dialog._backgroundGroup, m, i, true));
@@ -275,6 +321,10 @@ export default class VelaHintergrund extends Extension {
     _planen() {
         if (!this._flaechen)
             return;
+        if (this._flaechen.size === 0) {
+            this._timerStoppen();
+            return;
+        }
         const fps = this._bilderProSekunde();
         if (fps <= 0) {
             // Standbild: ein fester Augenblick, kein Takt

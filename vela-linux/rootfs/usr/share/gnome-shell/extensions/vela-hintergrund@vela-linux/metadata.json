@@ -1,9 +1,9 @@
 {
   "uuid": "vela-hintergrund@vela-linux",
-  "name": "Vela Neon-Hintergrund",
-  "description": "Animierte Neon-Stadt hinter dem Desktop und auf dem Sperrbildschirm. Pausiert bei Vollbild, maximierten Fenstern und Spielen mit GameMode, läuft im Akkubetrieb gedrosselt. Einstellungen: vela-hintergrund im Terminal.",
+  "name": "Vela Live-Hintergrund",
+  "description": "Animierte Vela-Hintergründe (Nordwind, Glut, Polar, Neon-Stadt) auf dem Desktop und dem Sperrbildschirm – welcher läuft, folgt dem Hintergrund in den Einstellungen. Pausiert bei Vollbild, maximierten Fenstern und Spielen mit GameMode, läuft im Akkubetrieb gedrosselt. Dazu eine durchscheinende obere Leiste. Einstellungen: vela-hintergrund im Terminal.",
   "shell-version": ["46"],
   "session-modes": ["user", "unlock-dialog"],
   "settings-schema": "org.gnome.shell.extensions.vela-hintergrund",
-  "version": 1
+  "version": 2
 }

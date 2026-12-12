@@ -8,3 +8,5 @@ GRUB_CMDLINE_LINUX=""
 # Windows und andere Systeme im Bootmenü anzeigen (Dual-Boot)
 GRUB_DISABLE_OS_PROBER=false
 GRUB_GFXMODE=auto
+# Erscheinungsbild „Nordwind“ (ohne Thema: Zeile auskommentieren und sudo update-grub)
+GRUB_THEME=/usr/share/grub/themes/vela/theme.txt

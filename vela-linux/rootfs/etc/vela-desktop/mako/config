@@ -1,8 +1,8 @@
 font=Inter 11
-background-color=#100c26e6
-text-color=#e9e6ff
-border-color=#ff2e97
-border-size=2
+background-color=#0b0f22ee
+text-color=#e8ecf8
+border-color=#7b61ffaa
+border-size=1
 border-radius=12
 padding=12
 margin=10
@@ -11,7 +11,8 @@ default-timeout=6000
 layer=overlay
 anchor=top-right
 max-icon-size=48
+progress-color=over #7b61ff55
 
 [urgency=high]
-border-color=#ff4d6d
+border-color=#ff5c7a
 default-timeout=0

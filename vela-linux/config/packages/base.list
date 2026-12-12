@@ -23,6 +23,8 @@ sudo curl wget ca-certificates gnupg apt-transport-https software-properties-com
 nano vim-tiny htop btop neofetch tree bc unzip p7zip-full git rsync
 # Desktop
 gdm3 gnome-shell gnome-session gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng gnome-shell-extension-appindicator
+# Yaru-Themen: Akzentfarbe für Programme und Symbole (Einstellungen → Darstellung)
+yaru-theme-gtk yaru-theme-icon yaru-theme-gnome-shell
 gnome-control-center gnome-terminal nautilus nautilus-extension-gnome-terminal gnome-text-editor gnome-system-monitor
 gnome-calculator gnome-disk-utility gnome-software gnome-software-plugin-flatpak flatpak gnome-tweaks gnome-shell-extension-prefs
 gnome-keyring seahorse eog evince file-roller gnome-characters gnome-font-viewer gnome-logs gnome-clocks gnome-weather
