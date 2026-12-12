@@ -444,7 +444,8 @@ s_configure() {
 	systemctl --global disable waybar.service mako.service 2>/dev/null || true
 	# Kein Mailserver: Debians cron empfiehlt einen (exim4), auf dem Desktop wird er nicht gebraucht und lauschte
 	# sonst als Dienst auf localhost:25. Wer Mails vom System braucht: sudo apt install exim4-daemon-light
-	mta=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' exim4-base exim4-config exim4-daemon-light bsd-mailx 2>/dev/null | awk '/^ii/ {print $2}')
+	# (dpkg-query endet mit Fehler, sobald eines der Pakete fehlt – darum »|| true«)
+	mta=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' exim4-base exim4-config exim4-daemon-light bsd-mailx 2>/dev/null | awk '/^ii/ {print $2}' || true)
 	[ -z "$mta" ] || apt-get purge --autoremove -y $mta >/dev/null
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
@@ -455,6 +456,9 @@ s_configure() {
 	for a in org.gnome.Software org.gnome.Evolution-alarm-notify org.kde.kdeconnect.daemon; do
 		[ -f "/etc/xdg/autostart/$a.desktop" ] && dpkg-divert --local --rename --divert "/etc/xdg/autostart/$a.desktop.aus" --add "/etc/xdg/autostart/$a.desktop" >/dev/null || true
 	done
+	# Anmeldung: nur »Vela Desktop« statt zusätzlich der nackten Wayfire-Sitzung aus Debian (ohne Leiste und Vela-Einstellungen)
+	s=/usr/share/wayland-sessions/wayfire.desktop
+	[ -f "$s" ] && dpkg-divert --local --rename --divert "$s.aus" --add "$s" >/dev/null || true
 	update-desktop-database -q /usr/share/applications || true
 	gtk-update-icon-cache -q -f /usr/share/icons/hicolor || true
 	EOF

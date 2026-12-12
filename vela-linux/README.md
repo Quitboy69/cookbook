@@ -46,13 +46,22 @@ von Debian und den bekannten Ablegern, und beide lassen sich selbst nachprüfen.
   Btrfs-Schnappschuss an (höchstens einen pro Stunde, die fünf neuesten automatischen bleiben erhalten).
 - **Im Startmenü.** Die letzten acht Schnappschüsse stehen im GRUB-Menü unter „Vela Schnappschuesse (frueheren Zustand
   starten)“. Kommt das System nach einem Update nicht mehr hoch, startet man dort den Stand davor, ohne Live-USB und
-  ohne Terminal.
+  ohne Terminal. `/boot` liegt auf einer eigenen Partition (damit auch ein verschlüsseltes System startet). Jeder
+  Eintrag nimmt darum einen Kernel aus `/boot`, zu dem der Schnappschuss die Module hat. Debian behält nach einem
+  Kernel-Update den vorigen Kernel, der Stand von davor startet also mit seinem eigenen Kernel. Solange ein
+  Schnappschuss läuft, lässt `update-grub` das gemeinsame Startmenü unverändert.
 - **Zurücksetzen auf Deutsch.** `sudo vela-snapshot zurueck` listet die Schnappschüsse mit Datum und Beschreibung,
   fragt nach und setzt das System zurück, auch wenn man gerade aus einem Schnappschuss gestartet hat. Persönliche
   Dateien (`/home`) liegen in einem eigenen Teilvolume und bleiben dabei unverändert.
 
-Unter Ubuntu 24.04 wurde der ganze Weg in einer UEFI-VM geprüft (apt-Hook, Startmenü-Eintrag, Zurücksetzen). Auf der
-Debian-Basis ist dieser Test noch offen. Voraussetzung ist die Standard-Aufteilung des Installers (Btrfs mit `@` und
+Auf der Debian-Basis wurde der ganze Weg auf einem frisch installierten System in einer UEFI-VM geprüft:
+- Der apt-Hook legt beim Entfernen eines Profils einen Schnappschuss an.
+- `vela-snapshot erstellen` legt einen Schnappschuss an, danach kommen ein Testpaket und eine Testdatei dazu.
+- Der Schnappschuss startet aus dem Startmenü, ohne Testpaket und Testdatei.
+- `vela-snapshot zurueck` setzt das System zurück. Nach dem Neustart läuft das System wieder normal (`@`), Testpaket
+  und Testdatei fehlen, und der Stand vor dem Zurücksetzen steht als eigener Schnappschuss im Menü.
+
+Voraussetzung ist die Standard-Aufteilung des Installers (Btrfs mit `@` und
 `@home`); bei anderen Dateisystemen meldet `vela-snapshot`, dass es keine Schnappschüsse anlegen kann.
 
 Neu ist das Prinzip nicht: openSUSE (Snapper) und Garuda machen es ähnlich. Debian, Ubuntu und Fedora Workstation legen
@@ -357,7 +366,13 @@ Live-System unter `/usr/share/vela/pool/` und wird vom Installer direkt von dort
 Beim ersten Anmelden fragt der Willkommensdialog, welche Profile bleiben sollen. Abgewählte Profile
 werden entfernt und lassen sich mit `vela-profile` jederzeit wieder hinzufügen.
 
-**Noch nicht getestet:** die vollständige Installation auf der Debian-Basis, Secure Boot und echte Hardware.
+**Getestet** in einer UEFI-VM (QEMU, CPU ohne AVX2), alles ohne Internet:
+- Installation mit „Festplatte löschen“ und erster Start über den Eintrag „vela“.
+- GRUB wählt passend zur CPU den Debian-Kernel, und NTSync läuft.
+- Anmeldung bei GNOME, Profil-Auswahl im Willkommensdialog.
+- Schnappschüsse wie oben beschrieben.
+
+**Noch nicht getestet:** Secure Boot, BIOS, Verschlüsselung und echte Hardware.
 
 ## Aufbau des Repos
 

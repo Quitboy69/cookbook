@@ -2,6 +2,11 @@
 # Vela Linux: Schnappschuesse (Btrfs, Timeshift) als Eintraege im Startmenue.
 # Damit laesst sich ein frueherer Zustand starten, auch wenn das aktuelle System nach einem Update nicht mehr
 # hochkommt. Erst im gestarteten Schnappschuss "sudo vela-snapshot zurueck" waehlen, wenn man bei ihm bleiben will.
+# /boot liegt nach der Installation auf einer eigenen Partition (ext4, damit GRUB auch ein verschluesseltes System
+# startet) und steckt darum nicht im Schnappschuss. Jeder Eintrag startet einen Kernel aus /boot, zu dem der
+# Schnappschuss die Module hat: Debian behaelt nach einem Kernel-Update den vorigen Kernel, der Stand von vor dem
+# Update startet also mit seinem eigenen Kernel. Schnappschuesse ohne passenden Kernel erscheinen nicht.
+# Liegt /boot im Btrfs-System (eigene Einteilung), kommt der Kernel aus dem Schnappschuss selbst.
 # Die Texte bleiben absichtlich ASCII, damit sie im Text-Startmenue (BIOS) nicht verzerrt erscheinen.
 set -e
 . "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
@@ -9,6 +14,7 @@ set -e
 [ "$(grub-probe --target=fs / 2>/dev/null)" = btrfs ] || exit 0
 dev=$(grub-probe --target=device / 2>/dev/null) || exit 0
 uuid=$(grub-probe --target=fs_uuid / 2>/dev/null) || exit 0
+bootdev=$(grub-probe --target=device /boot 2>/dev/null) || exit 0
 base=timeshift-btrfs/snapshots
 
 tmp=$(mktemp -d) || exit 0
@@ -21,21 +27,34 @@ mount -o subvolid=5,noatime "$dev" "$tmp" 2>/dev/null || exit 0
 namen=$(find "$tmp/$base" -mindepth 1 -maxdepth 1 -type d -regextype posix-extended -regex '.*/[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}' -printf '%f\n' 2>/dev/null | sort -r | head -n 8 || true)
 [ -n "$namen" ] || exit 0
 
+# Wie GRUB an Kernel und initrd kommt: eigene /boot-Partition oder das Btrfs-System selbst
+if [ "$bootdev" = "$dev" ]; then eigenes_boot=nein; else eigenes_boot=ja; fi
+zugriff=$(prepare_grub_to_access_device "$bootdev" | grub_add_tab | grub_add_tab)
+
 cmdline="${GRUB_CMDLINE_LINUX} ${GRUB_CMDLINE_LINUX_DEFAULT}"
 eintraege=""
 
 for n in $namen; do
 	snap="$base/$n/@"
-	[ -d "$tmp/$snap/boot" ] || continue
-	# Debian-Kernel bevorzugen (laeuft ueberall, auch mit Secure Boot), sonst den neuesten
-	ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-*-amd64 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
-	[ -n "$ver" ] || ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
-	[ -n "$ver" ] && [ -f "$tmp/$snap/boot/initrd.img-$ver" ] || continue
+	if [ $eigenes_boot = ja ]; then kdir=/boot; kpfad=$(make_system_path_relative_to_its_root /boot)
+	else kdir="$tmp/$snap/boot"; kpfad="/$snap/boot"; fi
+	kpfad=${kpfad%/}
+	# Kernel, zu denen der Schnappschuss Module hat, neueste zuerst; der Debian-Kernel vorn
+	# (laeuft ueberall, auch mit Secure Boot), sonst der neueste vorhandene
+	vers=$(ls -1 "$tmp/$snap/usr/lib/modules" 2>/dev/null | sort -V -r || true)
+	ver=""
+	for v in $(echo "$vers" | grep -- '-amd64$' || true) $vers; do
+		[ -f "$kdir/vmlinuz-$v" ] && [ -f "$kdir/initrd.img-$v" ] && { ver=$v; break; }
+	done
+	[ -n "$ver" ] || continue
 
 	datum=$(echo "$n" | sed 's/^\(....\)-\(..\)-\(..\)_\(..\)-\(..\)-.*/\3.\2.\1 \4:\5/')
 	text=$(sed -n 's/^ *"comments" *: *"\(.*\)".*/\1/p' "$tmp/$base/$n/info.json" 2>/dev/null | head -n 1 || true)
-	text=$(printf '%s' "$text" | sed -e 's/ä/ae/g; s/ö/oe/g; s/ü/ue/g; s/Ä/Ae/g; s/Ö/Oe/g; s/Ü/Ue/g; s/ß/ss/g' | tr -cd 'A-Za-z0-9 ._:()/-')
-	titel="Schnappschuss $datum"
+	# kurz halten (das Menü ist bei 800 x 600 nur gut 55 Zeichen breit); Timeshifts eigenen Text übersetzen
+	text=$(printf '%s' "$text" | sed -e 's/^vela-auto: \(.*\)/\1 (automatisch)/' \
+		-e "s/^Before restoring '\(....\)-\(..\)-\(..\) \(..:..\):..'\$/vor Zuruecksetzen auf \3.\2.\1 \4/" \
+		-e 's/ä/ae/g; s/ö/oe/g; s/ü/ue/g; s/Ä/Ae/g; s/Ö/Oe/g; s/Ü/Ue/g; s/ß/ss/g' | tr -cd 'A-Za-z0-9 ._:()/-')
+	titel=$datum
 	[ -n "$text" ] && titel="$titel - $text"
 
 	eintraege="$eintraege
@@ -43,11 +62,10 @@ for n in $namen; do
 		load_video
 		set gfxpayload=keep
 		insmod gzio
-		insmod part_gpt
-		insmod btrfs
-		search --no-floppy --fs-uuid --set=root $uuid
-		linux	/$snap/boot/vmlinuz-$ver root=UUID=$uuid ro rootflags=subvol=$snap $cmdline
-		initrd	/$snap/boot/initrd.img-$ver
+$zugriff
+		echo 'Schnappschuss $datum, Kernel $ver ...'
+		linux	$kpfad/vmlinuz-$ver root=UUID=$uuid ro rootflags=subvol=$snap $cmdline
+		initrd	$kpfad/initrd.img-$ver
 	}"
 done
 
