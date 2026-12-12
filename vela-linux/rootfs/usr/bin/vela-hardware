@@ -109,13 +109,13 @@ anwenden() {   # anwenden [--still] [--ohne-initramfs]
 	  basename "$pf" > "$STAND"
 	  [ $still = 1 ] || echo "Profil »$NAME« angewendet. Die Moduloptionen gelten nach dem nächsten Neustart." )
 	# Moduloptionen müssen auch ins Initramfs (nicht im Live-System)
-	if [ $initramfs = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=casper /proc/cmdline; then
+	if [ $initramfs = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=live /proc/cmdline; then
 		update-initramfs -u >/dev/null 2>&1 || true
 	fi
 }
 entfernen_intern() {
 	rm -f "${DATEIEN[@]}" "$STAND"
-	[ "${1:-1}" = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=casper /proc/cmdline && update-initramfs -u >/dev/null 2>&1
+	[ "${1:-1}" = 1 ] && [ -z "$ZIEL" ] && ! grep -qw boot=live /proc/cmdline && update-initramfs -u >/dev/null 2>&1
 	return 0
 }
 

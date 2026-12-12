@@ -1,8 +1,11 @@
 [Unit]
 Description=Vela Linux: Energieprofil passend zur Stromquelle
+# power-profiles-daemon startet bei Debian erst nach multi-user.target (für graphical.target)
 After=power-profiles-daemon.service vela-hardware.service
+
 [Service]
 Type=oneshot
 ExecStart=/usr/bin/vela-energie auto
+
 [Install]
-WantedBy=multi-user.target
+WantedBy=graphical.target

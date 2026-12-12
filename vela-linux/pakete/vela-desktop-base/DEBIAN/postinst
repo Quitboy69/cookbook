@@ -1,0 +1,10 @@
+#!/bin/sh
+# Vela-Segel als Herstellerlogo: Debians GNOME-Einstellungen (System → Info) zeigen fest
+# /usr/share/icons/vendor/scalable/emblems/emblem-vendor.svg – sonst Aufgabe von desktop-base.
+set -e
+case "$1" in
+	configure)
+		update-alternatives --install /usr/share/icons/vendor vendor-logos /usr/share/vela/vendor-logos 60
+		;;
+esac
+exit 0

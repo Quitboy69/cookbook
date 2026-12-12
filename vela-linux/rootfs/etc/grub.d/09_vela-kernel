@@ -1,18 +1,21 @@
 #!/bin/sh
 # Vela Linux: Wann startet welcher Kernel?
-#  - CPU älter als x86-64-v3 (vor Intel Haswell / AMD Excavator): immer der Ubuntu-Kernel,
+#  - CPU älter als x86-64-v3 (vor Intel Haswell / AMD Excavator): immer der Debian-Kernel,
 #    denn der Vela-Kernel ist für AVX2/BMI2/MOVBE übersetzt.
-#  - Secure Boot an, Vela-Schlüssel (MOK) nicht eingetragen: der von Ubuntu signierte Kernel.
+#  - Secure Boot an, Vela-Schlüssel (MOK) nicht eingetragen: der von Debian signierte Kernel.
 #  - Sonst: der Vela-Kernel.
+# Wer GRUB_DEFAULT selbst setzt (z. B. saved), behält seine Wahl.
 set -e
 cert=/usr/share/vela/vela-mok.der
 [ -f "$cert" ] || exit 0
-ls /boot/vmlinuz-*-vela >/dev/null 2>&1 || exit 0
-gen=$(ls /boot/vmlinuz-*-generic 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
-[ -n "$gen" ] || exit 0
+[ "${GRUB_DEFAULT:-0}" = 0 ] || exit 0
+vela=$(ls /boot/vmlinuz-*-vela 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+deb=$(ls /boot/vmlinuz-*-amd64 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+[ -n "$vela" ] && [ -n "$deb" ] || exit 0
 . "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
 id=$(grub_get_device_id "${GRUB_DEVICE}")
-ziel="gnulinux-advanced-$id>gnulinux-$gen-advanced-$id"
+ziel_deb="gnulinux-advanced-$id>gnulinux-$deb-advanced-$id"
+ziel_vela="gnulinux-advanced-$id>gnulinux-$vela-advanced-$id"
 
 flags=" $(grep -m1 '^flags' /proc/cpuinfo 2>/dev/null | cut -d: -f2) "
 v3=ja
@@ -22,14 +25,19 @@ if [ "$flags" != "  " ]; then          # ohne /proc (z. B. beim Bau im chroot) n
 	done
 fi
 if [ $v3 = nein ]; then
-	echo "Vela-Kernel: CPU unterstützt x86-64-v3 nicht – Ubuntu-Kernel $gen startet." >&2
-	echo "set default=\"$ziel\""
+	echo "Vela-Kernel: CPU unterstützt x86-64-v3 nicht – Debian-Kernel $deb startet." >&2
+	echo "set default=\"$ziel_deb\""
 	exit 0
 fi
 
-if mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled'; then exit 0; fi
+if mokutil --test-key "$cert" 2>/dev/null | grep -q 'already enrolled'; then
+	echo "set default=\"$ziel_vela\""
+	exit 0
+fi
 cat <<EOG
 if [ "\$lockdown" = "y" ]; then
-	set default="$ziel"
+	set default="$ziel_deb"
+else
+	set default="$ziel_vela"
 fi
 EOG

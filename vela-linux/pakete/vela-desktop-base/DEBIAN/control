@@ -1,0 +1,13 @@
+Package: vela-desktop-base
+Version: 27.04.0
+Architecture: all
+Maintainer: Vela Linux <paketquelle@vela-linux.invalid>
+Section: misc
+Priority: optional
+Provides: desktop-base (= 27.04)
+Conflicts: desktop-base
+Replaces: desktop-base
+Description: Vela Linux – Erscheinungsbild an Stelle des Debian-Designs
+ Erfüllt die Abhängigkeit von GNOME-Einstellungen und GDM auf das
+ Debian-Design-Paket desktop-base. Hintergründe, Logos, Bootmenü und
+ Startbild bringt Vela Linux selbst mit („Nordwind“).

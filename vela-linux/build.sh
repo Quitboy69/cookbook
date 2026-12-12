@@ -1,27 +1,32 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-#  Vela Linux – ISO-Builder
+#  Vela Linux 27.04 LTS „Nordwind“ – ISO-Builder
 #
-#  Baut aus echten Paketen der Ubuntu-24.04-Archive ein bootfähiges
-#  Hybrid-ISO (BIOS + UEFI mit Secure Boot), Live-System mit Installer.
+#  Baut aus Paketen von Debian 13 „trixie“ ein bootfähiges Hybrid-ISO
+#  (BIOS + UEFI mit Secure Boot): Live-System (live-boot) mit Installer.
+#  Kernel, Firmware und Mesa kommen aus trixie-backports, dazu der eigene
+#  Vela-Kernel und die Vela-Pakete aus pakete/.
 #
 #  Aufruf (als root):   sudo ./build.sh [--fast] [--profiles "gaming office security"]
-#                                       [--clean] [--keep-going]
+#                                       [--clean] [--ohne-kernel] [--bis SCHRITT]
 #
-#  Umgebungsvariablen:  WORK=…  OUT=…  MIRROR=http://…/ubuntu
+#  Umgebungsvariablen:  WORK=…  OUT=…  MIRROR=http://…/debian  VELA_KERNEL=0
 # ---------------------------------------------------------------------------
 set -Eeuo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 WORK=${WORK:-$HERE/work}
 OUT=${OUT:-$HERE/out}
-MIRROR=${MIRROR:-http://archive.ubuntu.com/ubuntu}
-TARGET_MIRROR=${TARGET_MIRROR:-http://archive.ubuntu.com/ubuntu}
-SECURITY_MIRROR=${SECURITY_MIRROR:-http://security.ubuntu.com/ubuntu}
+MIRROR=${MIRROR:-http://deb.debian.org/debian}
+TARGET_MIRROR=${TARGET_MIRROR:-http://deb.debian.org/debian}
+SECURITY_MIRROR=${SECURITY_MIRROR:-http://security.debian.org/debian-security}
 PROFILES=${PROFILES:-"gaming office security"}
-SUITE=noble
-VERSION=24.04
+SUITE=trixie
+VERSION=27.04
 CODENAME_PRETTY=Nordwind
+VELA_KERNEL=${VELA_KERNEL:-1}   # 0: nur der signierte Debian-Kernel (schneller Bau)
+BIS=""                          # nach diesem Schritt aufhören (zum Entwickeln)
+KEYRING=/usr/share/keyrings/debian-archive-keyring.gpg
 FAST=0
 
 C=$WORK/chroot      # Wurzeldateisystem des Live-Systems
@@ -32,7 +37,7 @@ warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
-	sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'
 	exit 0
 }
 
@@ -42,6 +47,9 @@ while [ $# -gt 0 ]; do
 		--profiles) PROFILES=$2; shift ;;
 		--profiles=*) PROFILES=${1#*=} ;;
 		--clean) CLEAN=1 ;;
+		--ohne-kernel) VELA_KERNEL=0 ;;
+		--bis) BIS=$2; shift ;;
+		--bis=*) BIS=${1#*=} ;;
 		-h|--help) usage ;;
 		*) die "Unbekannte Option: $1" ;;
 	esac
@@ -49,9 +57,10 @@ while [ $# -gt 0 ]; do
 done
 
 [ "$(id -u)" = 0 ] || die "Bitte als root starten (sudo ./build.sh)."
-for t in debootstrap mksquashfs xorriso mkfs.vfat mcopy mmd; do
+for t in debootstrap mksquashfs xorriso mkfs.vfat mcopy mmd dpkg-deb; do
 	command -v "$t" >/dev/null || die "Werkzeug fehlt: $t  (apt install debootstrap squashfs-tools xorriso dosfstools mtools)"
 done
+[ -s "$KEYRING" ] || die "Debian-Schlüssel fehlen: $KEYRING  (apt install debian-archive-keyring)"
 for p in $PROFILES; do
 	[ -f "$HERE/config/packages/$p.list" ] || die "Unbekanntes Profil: $p"
 done
@@ -59,26 +68,30 @@ done
 
 # --- Hilfsfunktionen ---------------------------------------------------------
 
-mount_chroot() {
-	mountpoint -q "$C/proc"    || mount -t proc proc "$C/proc"
-	mountpoint -q "$C/sys"     || mount -t sysfs sysfs "$C/sys"
-	mountpoint -q "$C/dev"     || mount --bind /dev "$C/dev"
-	mountpoint -q "$C/dev/pts" || mount -t devpts devpts "$C/dev/pts" -o gid=5,mode=620,ptmxmode=666 2>/dev/null \
-		|| mount --bind /dev/pts "$C/dev/pts"
-	mountpoint -q "$C/run"     || mount -t tmpfs tmpfs "$C/run"
-	mkdir -p "$C/run/lock"
+mount_root() {   # mount_root VERZEICHNIS – proc, sys, dev, run und Namensauflösung für ein Chroot
+	local r=$1
+	mountpoint -q "$r/proc"    || mount -t proc proc "$r/proc"
+	mountpoint -q "$r/sys"     || mount -t sysfs sysfs "$r/sys"
+	mountpoint -q "$r/dev"     || mount --bind /dev "$r/dev"
+	mountpoint -q "$r/dev/pts" || mount -t devpts devpts "$r/dev/pts" -o gid=5,mode=620,ptmxmode=666 2>/dev/null \
+		|| mount --bind /dev/pts "$r/dev/pts"
+	mountpoint -q "$r/run"     || mount -t tmpfs tmpfs "$r/run"
+	mkdir -p "$r/run/lock"
 	# Namensauflösung während des Baus
-	rm -f "$C/etc/resolv.conf"
-	cp -L /etc/resolv.conf "$C/etc/resolv.conf" 2>/dev/null || echo "nameserver 8.8.8.8" > "$C/etc/resolv.conf"
-	grep -q '^nameserver' "$C/etc/resolv.conf" || echo "nameserver 8.8.8.8" >> "$C/etc/resolv.conf"
+	rm -f "$r/etc/resolv.conf"
+	cp -L /etc/resolv.conf "$r/etc/resolv.conf" 2>/dev/null || echo "nameserver 8.8.8.8" > "$r/etc/resolv.conf"
+	grep -q '^nameserver' "$r/etc/resolv.conf" || echo "nameserver 8.8.8.8" >> "$r/etc/resolv.conf"
 }
 
-umount_chroot() {
+umount_root() {
 	local m
 	for m in run dev/pts dev sys proc; do
-		mountpoint -q "$C/$m" 2>/dev/null && umount -l "$C/$m" || true
+		mountpoint -q "$1/$m" 2>/dev/null && umount -l "$1/$m" || true
 	done
 }
+
+mount_chroot() { mount_root "$C"; }
+umount_chroot() { umount_root "$C"; umount_root "$WORK/kernel-chroot"; }
 trap umount_chroot EXIT
 
 in_chroot() {
@@ -96,10 +109,16 @@ first_of() { local f; for f; do [ -e "$f" ] && { echo "$f"; return 0; }; done; r
 read_list() { sed -e 's/#.*//' "$@" | tr -s ' \t' '\n\n' | sed '/^$/d' | sort -u; }
 
 # Nur Pakete behalten, die es im Archiv wirklich gibt
-available() {
-	in_chroot bash -c 'for p in "$@"; do
-		if apt-cache policy "$p" 2>/dev/null | grep -q "Candidate: [^(]"; then echo "$p"; else echo "   nicht im Archiv, übersprungen: $p" >&2; fi
-	done' _ "$@"
+available() {   # ein einziger apt-cache-Aufruf für die ganze Liste
+	in_chroot apt-cache policy "$@" 2>/dev/null | awk -v liste="$*" '
+		/^[^ ].*:$/      { p = substr($0, 1, length($0) - 1); next }
+		/^  Candidate: / { if ($2 != "(none)") { da[p] = 1; sub(/:[^:]*$/, "", p); da[p] = 1 } }
+		END {
+			n = split(liste, a, " ")
+			for (i = 1; i <= n; i++)
+				if (a[i] in da) print a[i]
+				else print "   nicht im Archiv, übersprungen: " a[i] > "/dev/stderr"
+		}'
 }
 
 apt_install() {
@@ -118,6 +137,10 @@ stage() {   # stage NAME FUNKTION – überspringt bereits erledigte Schritte
 	say "Schritt »$name«"
 	"$fn"
 	touch "$WORK/.done-$name"
+	if [ "$BIS" = "$name" ]; then
+		say "Angehalten nach Schritt »$name« (--bis)"
+		exit 0
+	fi
 }
 
 # --- Schritte ----------------------------------------------------------------
@@ -125,32 +148,48 @@ stage() {   # stage NAME FUNKTION – überspringt bereits erledigte Schritte
 s_bootstrap() {
 	rm -rf "$C"
 	debootstrap --arch=amd64 --variant=minbase \
-		--components=main,restricted,universe,multiverse \
+		--components=main,contrib,non-free,non-free-firmware \
+		--keyring="$KEYRING" \
 		--include=ca-certificates,gpg,apt-utils,whiptail \
 		"$SUITE" "$C" "$MIRROR"
 }
 
 write_sources() {   # write_sources MIRROR SECURITY_MIRROR
-	rm -f "$C/etc/apt/sources.list"
+	rm -f "$C/etc/apt/sources.list" "$C/etc/apt/sources.list.d/debian.sources"
 	mkdir -p "$C/etc/apt/sources.list.d"
 	cat > "$C/etc/apt/sources.list.d/vela.sources" <<-EOF
-	# Paketquellen von Vela Linux (Basis: Ubuntu 24.04 LTS)
+	# Paketquellen von Vela Linux 27.04 LTS (Basis: Debian 13 „trixie“).
+	# Aus trixie-backports kommen nur Kernel, Firmware und Grafiktreiber (preferences.d/vela-backports.pref).
 	Types: deb
 	URIs: $1
 	Suites: $SUITE $SUITE-updates $SUITE-backports
-	Components: main restricted universe multiverse
-	Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+	Components: main contrib non-free non-free-firmware
+	Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 
 	Types: deb
 	URIs: $2
 	Suites: $SUITE-security
-	Components: main restricted universe multiverse
-	Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+	Components: main contrib non-free non-free-firmware
+	Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 	EOF
 }
 
-# Firefox: Das Ubuntu-Paket »firefox« ist nur ein Platzhalter für den Snap-Store (snapd ist bei uns gesperrt).
-# Deshalb kommt Firefox direkt von Mozilla als echtes deb-Paket – gleiche Quelle, gleiche Updates wie bei Mozilla.
+# Eigene Pakete aus pakete/ bauen (Anfang der Vela-Paketquelle): $WORK/vela-pakete/*.deb
+vela_pakete_bauen() {
+	local d name ver arch
+	rm -rf "$WORK/vela-pakete"; mkdir -p "$WORK/vela-pakete"
+	for d in "$HERE"/pakete/*/; do
+		[ -f "$d/DEBIAN/control" ] || continue
+		name=$(sed -n 's/^Package: //p' "$d/DEBIAN/control")
+		ver=$(sed -n 's/^Version: //p' "$d/DEBIAN/control")
+		arch=$(sed -n 's/^Architecture: //p' "$d/DEBIAN/control")
+		dpkg-deb --root-owner-group -Zxz --build "$d" "$WORK/vela-pakete/${name}_${ver}_${arch}.deb" >/dev/null
+		echo "   Vela-Paket: $name $ver"
+	done
+}
+
+# Firefox: Debian liefert nur Firefox ESR. Vela nimmt den aktuellen Firefox direkt von Mozilla als
+# deb-Paket – gleiche Quelle, gleiche Updates wie bei Mozilla.
 install_mozilla_repo() {
 	install -Dm644 "$HERE/config/mozilla-archive-keyring.gpg" "$C/usr/share/keyrings/mozilla-archive-keyring.gpg"
 	install -Dm644 "$HERE/config/mozilla.sources" "$C/etc/apt/sources.list.d/mozilla.sources"
@@ -177,11 +216,11 @@ lokaler_proxy_aus() {
 
 s_apt() {
 	mount_chroot
-	write_sources "$MIRROR" "$MIRROR"
+	write_sources "$MIRROR" "$SECURITY_MIRROR"
 	lokaler_proxy_ein
 	install -Dm644 "$HERE/config/apt-pins.pref" "$C/etc/apt/preferences.d/vela-pins.pref"
+	install -Dm644 "$HERE/config/apt-backports.pref" "$C/etc/apt/preferences.d/vela-backports.pref"
 	install_mozilla_repo
-	install -Dm644 "$HERE/rootfs/etc/dpkg/dpkg.cfg.d/vela-excludes" "$C/etc/dpkg/dpkg.cfg.d/vela-excludes"
 	cat > "$C/etc/apt/apt.conf.d/99vela-build" <<-'EOF'
 	APT::Install-Suggests "false";
 	Acquire::Retries "5";
@@ -189,7 +228,7 @@ s_apt() {
 	Dpkg::Options { "--force-confdef"; "--force-confold"; };
 	EOF
 	cat > "$C/etc/apt/apt.conf.d/20vela" <<-'EOF'
-	// Vela: empfohlene Pakete mitinstallieren (wie bei Ubuntu)
+	// Vela: empfohlene Pakete mitinstallieren (Debian-Standard, hier ausdrücklich)
 	APT::Install-Recommends "true";
 	EOF
 	# Während des Baus keine Dienste starten
@@ -221,14 +260,23 @@ s_apt() {
 
 s_base() {
 	mount_chroot
+	# Vela-Pakete zuerst: vela-desktop-base ersetzt das Debian-Design (desktop-base), das sonst
+	# mit den GNOME-Einstellungen käme
+	vela_pakete_bauen
+	mkdir -p "$C/tmp/vela-pakete"
+	cp "$WORK"/vela-pakete/*.deb "$C/tmp/vela-pakete/"
+	in_chroot sh -c 'apt-get install -y /tmp/vela-pakete/*.deb'
+	rm -r "$C/tmp/vela-pakete"
 	mapfile -t pkgs < <(read_list "$HERE/config/packages/base.list")
 	apt_install "${pkgs[@]}"
-	# Bootloader-Pakete für den Installer (BIOS bzw. UEFI) bereitlegen,
-	# sie schließen sich gegenseitig aus und kommen deshalb nicht ins Live-System.
-	rm -rf "$WORK/pool"; mkdir -p "$WORK/pool" "$C/tmp/pool"
-	in_chroot sh -c 'cd /tmp/pool && apt-get download grub-pc grub-efi-amd64'
-	mv "$C"/tmp/pool/*.deb "$WORK/pool/"
-	rmdir "$C/tmp/pool"
+	# Bootloader-Pakete für den Installer (BIOS bzw. UEFI): Sie schließen sich gegenseitig aus und werden
+	# erst bei der Installation eingespielt. Sie liegen im Live-System selbst (und damit nach dem Entpacken
+	# im Zielsystem), so findet der Installer sie auch beim Start aus dem Arbeitsspeicher (toram).
+	mkdir -p "$C/usr/share/vela/pool"
+	rm -f "$C"/usr/share/vela/pool/*.deb
+	in_chroot sh -c 'cd /usr/share/vela/pool && apt-get download grub-pc grub-efi-amd64 2>&1 | grep -v "unsandboxed" || true'
+	ls "$C"/usr/share/vela/pool/grub-pc_*.deb "$C"/usr/share/vela/pool/grub-efi-amd64_*.deb >/dev/null \
+		|| die "Bootloader-Pakete für den Installer fehlen"
 }
 
 s_profiles() {
@@ -241,15 +289,54 @@ s_profiles() {
 	done
 }
 
+# Debian-Kernel im System (neueste Version aus trixie-backports), z. B. 7.3.4+deb13-amd64
+debian_kernel() {
+	ls "$C"/boot/vmlinuz-*-amd64 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1 || true
+}
+
+# Vela-Kernel in einem eigenen, schlanken Debian-Chroot übersetzen: gleicher Compiler wie im System,
+# und die Bauwerkzeuge landen nicht im Live-System
+kernel_bauen() {   # kernel_bauen BASISKONFIG QUELLPAKET QUELLVERSION AUSGABE
+	local kc=$WORK/kernel-chroot
+	if [ ! -e "$kc/.vela-bereit" ]; then
+		say "  Bauumgebung für den Kernel (Debian $SUITE)"
+		rm -rf "$kc"
+		debootstrap --arch=amd64 --variant=minbase --keyring="$KEYRING" \
+			--include=ca-certificates,build-essential,bc,bison,flex,libelf-dev,libssl-dev,gawk,kmod,cpio,rsync,zstd,xz-utils,sbsigntool,openssl,dpkg-dev,debhelper,python3,debian-archive-keyring \
+			"$SUITE" "$kc" "$MIRROR"
+		touch "$kc/.vela-bereit"
+	fi
+	mount_root "$kc"
+	rm -rf "$kc/tmp/vela-kernel"
+	mkdir -p "$kc/tmp/vela-kernel/aus"
+	cp "$HERE"/kernel/* "$kc/tmp/vela-kernel/"
+	cp "$1" "$kc/tmp/vela-kernel/config-basis"
+	chroot "$kc" /usr/bin/env -i HOME=/root LANG=C.UTF-8 PATH=/usr/sbin:/usr/bin:/sbin:/bin \
+		JOBS="${JOBS:-$(nproc)}" VELA_KCFLAGS="${VELA_KCFLAGS:-}" SUITE="$SUITE" \
+		KMIRROR="$MIRROR" KSECMIRROR="$SECURITY_MIRROR" \
+		/tmp/vela-kernel/build-kernel.sh /tmp/vela-kernel/config-basis "$2" "$3" /tmp/vela-kernel/aus /var/tmp/vela-kernelbau
+	rm -rf "$4"
+	mkdir -p "$4"
+	cp "$kc"/tmp/vela-kernel/aus/* "$4/"
+	rm -rf "$kc/tmp/vela-kernel"
+	umount_root "$kc"
+}
+
 s_kernel() {
-	# Eigener Kernel (kernel/vela.config). Fertige Pakete in $KERNEL_OUT werden wiederverwendet,
-	# solange sich kernel/ nicht geändert hat (Stempel = Prüfsumme der Dateien, wie der CI-Cache).
-	local ko=${KERNEL_OUT:-$WORK/kernel-out} base srcver stempel
-	base=$(ls "$C"/boot/config-*-generic | sort -V | tail -1)
-	stempel=$( { cat "$HERE"/kernel/*; echo "${VELA_KCFLAGS:-}"; } | sha256sum | cut -c1-16)
+	# Eigener Kernel (kernel/vela.config) aus dem Quellcode des Debian-Kernels. Fertige Pakete in $KERNEL_OUT
+	# werden wiederverwendet, solange sich weder kernel/ noch die Debian-Version geändert haben (Stempel).
+	if [ "$VELA_KERNEL" != 1 ]; then
+		say "  Vela-Kernel ausgelassen (--ohne-kernel): nur der signierte Debian-Kernel"
+		return 0
+	fi
+	local ko=${KERNEL_OUT:-$WORK/kernel-out} kver quelle stempel
+	kver=$(debian_kernel)
+	[ -n "$kver" ] || die "Kein Debian-Kernel im System (linux-image-amd64)"
+	# Quellpaket und Version, aus denen Debian diesen Kernel gebaut hat (z. B. »linux 7.3.4-1~bpo13+1«)
+	quelle=$(chroot "$C" dpkg-query -W -f='${source:Package} ${source:Version}' "linux-modules-$kver")
+	stempel=$( { cat "$HERE"/kernel/*; echo "${VELA_KCFLAGS:-}"; echo "$quelle"; } | sha256sum | cut -c1-16)
 	if [ "$(cat "$ko/stempel" 2>/dev/null)" != "$stempel" ] || ! ls "$ko"/linux-image-*-vela_*.deb >/dev/null 2>&1; then
-		srcver=$(chroot "$C" dpkg-query -W -f='${Version}' "linux-modules-${base##*/config-}")
-		"$HERE/kernel/build-kernel.sh" "$base" "$srcver" "$ko" "$WORK/kernel-build"
+		kernel_bauen "$C/boot/config-$kver" ${quelle% *} ${quelle#* } "$ko"
 		echo "$stempel" > "$ko/stempel"
 	fi
 	mount_chroot
@@ -276,23 +363,25 @@ s_overlay() {
 s_configure() {
 	mount_chroot
 	in_chroot bash -euo pipefail -s <<-'EOF'
-	# --- Branding: Systemkennung über dpkg-divert, damit Updates sie nicht überschreiben
-	for f in /usr/lib/os-release /etc/lsb-release /etc/issue /etc/issue.net; do
+	# --- Branding: Systemkennung über dpkg-divert, damit Updates von base-files sie nicht überschreiben
+	#     (/etc/debian_version bleibt: Programme von Drittanbietern erkennen daran die Debian-Basis)
+	for f in /usr/lib/os-release /etc/issue /etc/issue.net; do
 		if [ -z "$(dpkg-divert --list "$f")" ]; then
-			cp -a "$f" "$f.ubuntu"
-			dpkg-divert --local --no-rename --divert "$f.ubuntu" --add "$f"
+			cp -a "$f" "$f.debian"
+			dpkg-divert --local --no-rename --divert "$f.debian" --add "$f"
 		fi
 		install -m644 "/usr/share/vela/branding/$(basename "$f")" "$f"
 	done
 	ln -sf ../usr/lib/os-release /etc/os-release
-	: > /etc/legal
-	rm -f /etc/update-motd.d/00-header /etc/update-motd.d/10-help-text \
-	      /etc/update-motd.d/50-motd-news /etc/update-motd.d/50-landscape-sysinfo \
-	      /etc/update-motd.d/91-release-upgrade /etc/update-motd.d/91-contract-ua-esm-status \
-	      /etc/update-motd.d/95-hwe-eol
+	# Begrüßung im Terminal: Vela-Text aus /etc/update-motd.d/00-vela (zeigt auch den Kernel), darunter der
+	# Lizenzhinweis; Debians zusätzliche uname-Zeile entfällt
+	rm -f /etc/update-motd.d/10-uname
+	printf '%s\n' 'Vela Linux beruht auf Debian 13. Die Programme sind freie Software; die Lizenz steht jeweils in' \
+		'/usr/share/doc/*/copyright. Vela Linux kommt OHNE JEDE GEWÄHRLEISTUNG, soweit das Gesetz es zulässt.' > /etc/motd
 
 	# --- Sprache, Tastatur, Zeitzone
-	locale-gen de_DE.UTF-8 en_US.UTF-8 >/dev/null
+	sed -i -E 's/^# *((de_DE|en_US)\.UTF-8 UTF-8)$/\1/' /etc/locale.gen
+	locale-gen >/dev/null
 	update-locale LANG=de_DE.UTF-8 LANGUAGE=de_DE:de
 	cat > /etc/default/keyboard <<-K
 	XKBMODEL="pc105"
@@ -305,13 +394,11 @@ s_configure() {
 	echo Europe/Berlin > /etc/timezone
 	printf '127.0.0.1\tlocalhost\n127.0.1.1\tvela\n::1\tlocalhost ip6-localhost ip6-loopback\nff02::1\tip6-allnodes\nff02::2\tip6-allrouters\n' > /etc/hosts
 
-	# --- Startbild (Plymouth) mit Vela-Logo
+	# --- Startbild (Plymouth) mit Vela-Logo; fehlende Hilfsbilder (Passwortabfrage) vom Spinner-Thema
 	if [ -d /usr/share/plymouth/themes/spinner ]; then
 		cp --update=none /usr/share/plymouth/themes/spinner/*.png /usr/share/plymouth/themes/vela/
-		update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth \
-			/usr/share/plymouth/themes/vela/vela.plymouth 200
-		update-alternatives --set default.plymouth /usr/share/plymouth/themes/vela/vela.plymouth
 	fi
+	plymouth-set-default-theme vela
 
 	# --- Bootmenü-Thema „Nordwind“: GRUB-Schriften aus Inter und JetBrains Mono (Liste: tools/marke.py)
 	while read -r datei familie quelle groesse; do
@@ -321,43 +408,19 @@ s_configure() {
 	done < /usr/share/grub/themes/vela/schriften.txt
 	rm -f /tmp/grub-mkfont.log
 
-	# --- Einstellungen → Info: dort sind die Ubuntu-Logos fest eingebaut – Vela-Logos an ihre Stelle
-	for f in ubuntu-logo-text ubuntu-logo-text-dark; do
-		if [ -z "$(dpkg-divert --list "/usr/share/pixmaps/$f.png")" ]; then
-			dpkg-divert --local --rename --divert "/usr/share/pixmaps/$f.png.ubuntu" --add "/usr/share/pixmaps/$f.png"
-		fi
-		install -m644 "/usr/share/vela/branding/vela-${f#ubuntu-}.png" "/usr/share/pixmaps/$f.png"
-	done
-
-	# --- Einstellungen: eigener Name für das Dock-Panel
-	if [ -f /usr/share/applications/gnome-ubuntu-panel.desktop ]; then
-		mkdir -p /usr/local/share/applications
-		sed -e '/^Name\[/d' -e '/^Comment\[/d' -e '/^Keywords\[/d' \
-		    -e 's/^Name=.*/Name=Dock und Schreibtisch/' \
-		    -e 's/^Comment=.*/Comment=Dock, Schreibtischsymbole und Arbeitsflächen anpassen/' \
-		    /usr/share/applications/gnome-ubuntu-panel.desktop \
-		    > /usr/local/share/applications/gnome-ubuntu-panel.desktop
-	fi
-
-	# --- Programme der Basisdistribution ausblenden, die nur deren Dienste bewerben
+	# --- Der Installer erscheint nicht als eigenes Programm im Menü (Start über »Vela Linux installieren«)
 	mkdir -p /usr/local/share/applications
-	for d in software-properties-gtk software-properties-livepatch software-properties-drivers \
-	         ubuntu-advantage-desktop-daemon update-manager; do
-		[ -f "/usr/share/applications/$d.desktop" ] || continue
-		sed -e '/^NoDisplay=/d' -e 's/^\[Desktop Entry\]$/[Desktop Entry]\nNoDisplay=true/' \
-			"/usr/share/applications/$d.desktop" > "/usr/local/share/applications/$d.desktop"
-	done
 	printf '[Desktop Entry]\nType=Application\nName=Vela Linux installieren\nExec=vela-install\nIcon=vela-logo\nNoDisplay=true\n' \
 		> /usr/local/share/applications/calamares.desktop
-	rm -f /etc/apt/apt.conf.d/20apt-esm-hook.conf
-	for u in ua-timer.timer ua-reboot-cmds.service ubuntu-advantage.service apt-news.service esm-cache.service \
-	         motd-news.timer motd-news.service; do   # MOTD-Neuigkeiten von Canonical: Skript ist entfernt, Dienst würde sonst bei jedem Start fehlschlagen
-		systemctl mask "$u" 2>/dev/null || true
-	done
 
 	# --- Anmeldung über GDM (der Paket-Postinst setzt den Link im Chroot nicht)
 	echo /usr/sbin/gdm3 > /etc/X11/default-display-manager
-	ln -sf /usr/lib/systemd/system/gdm3.service /etc/systemd/system/display-manager.service
+	dm=
+	for d in /usr/lib/systemd/system/gdm3.service /usr/lib/systemd/system/gdm.service; do
+		[ -e "$d" ] && { dm=$d; break; }
+	done
+	[ -n "$dm" ] || { echo "GDM-Dienst nicht gefunden" >&2; exit 1; }
+	ln -sf "$dm" /etc/systemd/system/display-manager.service
 
 	# --- Desktop-Voreinstellungen und Dienste
 	dconf update
@@ -379,11 +442,17 @@ s_configure() {
 	systemctl --global disable fluidsynth.service 2>/dev/null || true
 	# Leiste und Meldungsdienst gehören zu Vela Desktop, der sie selbst startet; in GNOME scheiterten sie bei jeder Anmeldung
 	systemctl --global disable waybar.service mako.service 2>/dev/null || true
+	# Kein Mailserver: Debians cron empfiehlt einen (exim4), auf dem Desktop wird er nicht gebraucht und lauschte
+	# sonst als Dienst auf localhost:25. Wer Mails vom System braucht: sudo apt install exim4-daemon-light
+	mta=$(dpkg-query -W -f='${db:Status-Abbrev} ${Package}\n' exim4-base exim4-config exim4-daemon-light bsd-mailx 2>/dev/null | awk '/^ii/ {print $2}')
+	[ -z "$mta" ] || apt-get purge --autoremove -y $mta >/dev/null
 	# --- Schneller Start: nicht auf das Netzwerk warten, Hintergrund-Updates erst nach dem Hochfahren
 	systemctl disable NetworkManager-wait-online.service 2>/dev/null || true
 	systemctl mask systemd-networkd-wait-online.service 2>/dev/null || true
 	mkdir -p /usr/local/share/applications /etc/xdg/autostart
-	for a in org.gnome.Software org.gnome.Evolution-alarm-notify; do   # starten erst bei Bedarf
+	# Starten erst bei Bedarf. KDE Connect (kommt mit Okulars Teilen-Menü) kündigte den Rechner sonst nach jeder
+	# Anmeldung im ganzen Netz an (UDP 1716, mDNS) und wartete auf Verbindungen; geöffnet startet es weiterhin.
+	for a in org.gnome.Software org.gnome.Evolution-alarm-notify org.kde.kdeconnect.daemon; do
 		[ -f "/etc/xdg/autostart/$a.desktop" ] && dpkg-divert --local --rename --divert "/etc/xdg/autostart/$a.desktop.aus" --add "/etc/xdg/autostart/$a.desktop" >/dev/null || true
 	done
 	update-desktop-database -q /usr/share/applications || true
@@ -393,7 +462,7 @@ s_configure() {
 
 s_cleanup() {
 	mount_chroot
-	# Initramfs mit Casper (Live-Start) und Vela-Startbild neu erzeugen
+	# Initramfs mit live-boot (Live-Start) und Vela-Startbild neu erzeugen
 	in_chroot update-initramfs -u -k all
 	in_chroot apt-get clean
 	lokaler_proxy_aus
@@ -412,37 +481,36 @@ s_cleanup() {
 s_iso() {
 	umount_chroot
 	rm -rf "$ISO"
-	mkdir -p "$ISO"/{casper,.disk,EFI/boot,boot/grub/i386-pc,boot/grub/fonts,vela/pool}
+	mkdir -p "$ISO"/{live,.disk,EFI/boot,boot/grub/i386-pc,boot/grub/fonts}
 
 	say "  Kernel und Initramfs"
-	# Ubuntu-signierter Kernel (startet immer, auch mit Secure Boot) und der Vela-Kernel
+	# Von Debian signierter Kernel (startet immer, auch mit Secure Boot) und der Vela-Kernel
 	local kver vver
-	kver=$(ls "$C"/boot/vmlinuz-*-generic | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
-	cp "$C/boot/vmlinuz-$kver" "$ISO/casper/vmlinuz"
-	cp "$C/boot/initrd.img-$kver" "$ISO/casper/initrd"
-	vver=$(ls "$C"/boot/vmlinuz-*-vela 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1)
+	kver=$(debian_kernel)
+	[ -n "$kver" ] || die "Kein Debian-Kernel im System"
+	cp "$C/boot/vmlinuz-$kver" "$ISO/live/vmlinuz"
+	cp "$C/boot/initrd.img-$kver" "$ISO/live/initrd.img"
+	vver=$(ls "$C"/boot/vmlinuz-*-vela 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -1 || true)   # ohne Vela-Kernel leer
 	if [ -n "$vver" ]; then
-		cp "$C/boot/vmlinuz-$vver" "$ISO/casper/vmlinuz-vela"
-		cp "$C/boot/initrd.img-$vver" "$ISO/casper/initrd-vela"
+		cp "$C/boot/vmlinuz-$vver" "$ISO/live/vmlinuz-vela"
+		cp "$C/boot/initrd.img-$vver" "$ISO/live/initrd-vela.img"
 	fi
-	echo "   Kernel: ${vver:-–} (Vela), $kver (signierter Ersatz)"
+	echo "   Kernel: ${vver:-–} (Vela), $kver (Debian, signiert)"
 
 	say "  Paketliste und Größe"
-	chroot "$C" dpkg-query -W --showformat='${binary:Package}\t${Version}\n' > "$ISO/casper/filesystem.manifest"
-	du -sx --block-size=1 "$C" | cut -f1 > "$ISO/casper/filesystem.size"
-	cp "$WORK"/pool/*.deb "$ISO/vela/pool/"
+	chroot "$C" dpkg-query -W --showformat='${binary:Package}\t${Version}\n' > "$ISO/live/filesystem.packages"
+	du -sx --block-size=1 "$C" | cut -f1 > "$ISO/live/filesystem.size"
 
 	say "  SquashFS komprimieren (dauert)"
 	# zstd entpackt um ein Vielfaches schneller als xz → Live-System und Installation laufen flüssiger
 	local comp=(-comp zstd -Xcompression-level 19 -b 1M)
 	[ "$FAST" = 1 ] && comp=(-comp zstd -Xcompression-level 6 -b 1M)
-	mksquashfs "$C" "$ISO/casper/filesystem.squashfs" -noappend "${comp[@]}" \
+	mksquashfs "$C" "$ISO/live/filesystem.squashfs" -noappend "${comp[@]}" \
 		-wildcards -e 'proc/*' 'sys/*' 'dev/*' 'run/*' 'tmp/*' 'var/tmp/*'
 
 	say "  Datenträgerkennung"
+	# /.disk/info: daran erkennt GRUB (BIOS und UEFI) das Startmedium
 	echo "Vela Linux $VERSION LTS \"$CODENAME_PRETTY\" - Release amd64 ($(date +%Y%m%d))" > "$ISO/.disk/info"
-	touch "$ISO/.disk/base_installable"
-	echo "full_cd/single" > "$ISO/.disk/cd_type"
 
 	say "  Bootmenü (GRUB)"
 	cp "$C/usr/share/grub/unicode.pf2" "$ISO/boot/grub/fonts/"
@@ -451,6 +519,13 @@ s_iso() {
 	cp -r "$C/usr/share/grub/themes/vela" "$ISO/boot/grub/themes/vela"
 	ls "$ISO"/boot/grub/themes/vela/*.pf2 >/dev/null || die "GRUB-Schriften fehlen (Schritt configure)"
 	cat > "$ISO/boot/grub/grub.cfg" <<-'EOF'
+	# Startet ein installiertes Vela, während der Startstick noch steckt, findet der von Debian signierte
+	# GRUB dieses Menü über /.disk/info. Dann sofort das Menü des installierten Systems laden.
+	if [ "$grub_platform" = "efi" -a -n "$cmdpath" -a -z "$iso_path" ]; then
+		if [ -e "$cmdpath/grub.cfg" ]; then
+			configfile "$cmdpath/grub.cfg"
+		fi
+	fi
 	set default=0
 	set timeout=8
 	set timeout_style=menu
@@ -483,38 +558,38 @@ s_iso() {
 	set menu_color_normal=light-gray/black
 	set menu_color_highlight=black/light-gray
 
-	# Vela-Kernel; mit aktivem Secure Boot der von Ubuntu signierte Ersatzkernel
-	set vk=/casper/vmlinuz
-	set vi=/casper/initrd
-	if [ -e /casper/vmlinuz-vela -a "$lockdown" != "y" ]; then
-		set vk=/casper/vmlinuz-vela
-		set vi=/casper/initrd-vela
+	# Vela-Kernel; mit aktivem Secure Boot der von Debian signierte Ersatzkernel
+	set vk=/live/vmlinuz
+	set vi=/live/initrd.img
+	if [ -e /live/vmlinuz-vela -a "$lockdown" != "y" ]; then
+		set vk=/live/vmlinuz-vela
+		set vi=/live/initrd-vela.img
 	fi
 
 	menuentry "Vela Linux ausprobieren oder installieren" {
 		set gfxpayload=keep
-		linux	$vk boot=casper locale=de_DE.UTF-8 quiet splash ---
+		linux	$vk boot=live components quiet splash
 		initrd	$vi
 	}
 	menuentry "Vela Linux im Arbeitsspeicher (schneller, ab 8 GB RAM)" {
 		set gfxpayload=keep
-		linux	$vk boot=casper toram locale=de_DE.UTF-8 quiet splash ---
+		linux	$vk boot=live components toram quiet splash
 		initrd	$vi
 	}
 	menuentry "Vela Linux (sichere Grafik)" {
 		set gfxpayload=keep
-		linux	$vk boot=casper locale=de_DE.UTF-8 nomodeset quiet splash ---
+		linux	$vk boot=live components nomodeset quiet splash
 		initrd	$vi
 	}
 	menuentry "Vela Linux (English)" {
 		set gfxpayload=keep
-		linux	$vk boot=casper locale=en_US.UTF-8 keyboard-configuration/layoutcode=us quiet splash ---
+		linux	$vk boot=live components locales=en_US.UTF-8 keyboard-layouts=us quiet splash
 		initrd	$vi
 	}
 	menuentry "Vela Linux (Ersatzkernel: ältere Prozessoren, Secure Boot)" {
 		set gfxpayload=keep
-		linux	/casper/vmlinuz boot=casper locale=de_DE.UTF-8 quiet splash ---
-		initrd	/casper/initrd
+		linux	/live/vmlinuz boot=live components quiet splash
+		initrd	/live/initrd.img
 	}
 	if [ "$grub_platform" = "efi" ]; then
 		menuentry "Vom nächsten Laufwerk starten" {
@@ -588,7 +663,7 @@ if [ "${CLEAN:-0}" = 1 ]; then
 	rm -rf "$WORK"
 fi
 mkdir -p "$WORK" "$OUT"
-say "Vela Linux $VERSION – Profile: $PROFILES$( [ $FAST = 1 ] && echo ' (schnell)')"
+say "Vela Linux $VERSION LTS (Debian $SUITE) – Profile: $PROFILES$( [ $FAST = 1 ] && echo ' (schnell)')$( [ "$VELA_KERNEL" = 1 ] || echo ', ohne Vela-Kernel')"
 stage bootstrap s_bootstrap
 stage apt       s_apt
 stage base      s_base

@@ -35,6 +35,7 @@ HG = os.path.join(R, 'usr/share/backgrounds/vela')
 PIX = os.path.join(R, 'usr/share/pixmaps')
 ICONS = os.path.join(R, 'usr/share/icons/hicolor')
 MARKE = os.path.join(R, 'usr/share/vela/branding')
+VENDOR = os.path.join(BASIS, 'pakete/vela-desktop-base/usr/share/vela/vendor-logos')
 PLY = os.path.join(R, 'usr/share/plymouth/themes/vela')
 GRUB = os.path.join(R, 'usr/share/grub/themes/vela')
 CALA = os.path.join(BASIS, 'config/calamares/branding/vela')
@@ -126,6 +127,8 @@ FOCK = 'M29 11C23 25 15 40 7 54L29 54Z'
 SEGEL_ART = {   # Hauptsegel-Verlauf, Fock-Verlauf
     'dunkel': ([('0', '#8FE9FF'), ('.55', IRIS), ('1', ORCHIDEE)], [('0', '#E9EEFF'), ('1', '#AFC3FF')]),
     'hell': ([('0', '#2FB5E6'), ('.55', '#6A4DF5'), ('1', '#AC4CF0')], [('0', '#4C5BA8'), ('1', '#262F69')]),
+    # für Flächen, die hell oder dunkel sein können (ein Bild für beide, z. B. Einstellungen → Info)
+    'neutral': ([('0', '#2FB5E6'), ('.55', '#6A4DF5'), ('1', '#AC4CF0')], [('0', '#7F8FE6'), ('1', '#5160C0')]),
 }
 
 
@@ -252,9 +255,10 @@ def logos():
     png_speichern(raster(zeichen_svg('dunkel', 0), hoehe=64), os.path.join(PIX, 'vela-segel.png'))   # Vela Desktop: Leiste
     # Anmeldebildschirm (GNOME zeigt das Logo 48 px hoch, doppelt für HiDPI)
     png_speichern(raster(wortmarke_svg('dunkel', '#F2F4FF'), hoehe=96), os.path.join(PIX, 'vela-gdm-logo.png'))
-    # Einstellungen → Info (ersetzt dort per dpkg-divert die Ubuntu-Logos, siehe build.sh)
-    png_speichern(raster(wortmarke_svg('hell', NACHT), hoehe=88), os.path.join(MARKE, 'vela-logo-text.png'))
-    png_speichern(raster(wortmarke_svg('dunkel', '#F2F4FF'), hoehe=88), os.path.join(MARKE, 'vela-logo-text-dark.png'))
+    # Einstellungen → System → Info: Debians GNOME zeigt fest /usr/share/icons/vendor/…/emblem-vendor.svg
+    # (Alternative »vendor-logos«, gesetzt vom Paket vela-desktop-base); ein Bild für hell und dunkel
+    schreiben(os.path.join(VENDOR, 'scalable/emblems/emblem-vendor.svg'), zeichen_svg('neutral', 3).replace(
+        'width="56" height="56"', 'width="128" height="128"'))
 
 
 # --- Startbild (Plymouth) ---------------------------------------------------------
@@ -410,7 +414,7 @@ def installer(nordwind):
     oben = (bild.height - h) // 2
     karte = bild.crop((0, oben, w, oben + h)).convert('RGBA')
     pfad, breite, versal = schriftzug('Vela Linux', DISPLAY_HALBFETT, -0.01)
-    pfad2, breite2, versal2 = schriftzug('24.04 LTS  ·  Nordwind', TEXT_MITTEL)
+    pfad2, breite2, versal2 = schriftzug('27.04 LTS  ·  Nordwind', TEXT_MITTEL)
     s, s2 = 58.0 / versal, 19.0 / versal2
     defs, segel_inhalt = segel('dunkel')
     ueber = svg((0, 0, w, h),

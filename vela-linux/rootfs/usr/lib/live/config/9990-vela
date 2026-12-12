@@ -1,0 +1,48 @@
+#!/bin/sh
+
+. /usr/lib/live/config.sh
+
+## live-config-Komponente von Vela Linux (läuft nach 0030-user-setup, das den Live-Benutzer anlegt):
+##  - Live-Benutzer ohne Passwort, wie bisher: Anmeldung an der Konsole und am Sperrbildschirm mit leerem Passwort
+##    (live-config setzt sonst »live«). Die Anmeldung in GNOME erfolgt automatisch (Komponente gdm3).
+
+#set -e
+
+Cmdline ()
+{
+	# Reading kernel command line
+	for _PARAMETER in ${LIVE_CONFIG_CMDLINE}
+	do
+		case "${_PARAMETER}" in
+			live-config.username=*|username=*)
+				LIVE_USERNAME="${_PARAMETER#*username=}"
+				;;
+		esac
+	done
+}
+
+Init ()
+{
+	# Checking if already configured
+	if component_was_executed "vela"
+	then
+		exit 0
+	fi
+
+	echo -n " vela"
+}
+
+Config ()
+{
+	if grep -q "^${LIVE_USERNAME}:" /etc/passwd
+	then
+		passwd -d "${LIVE_USERNAME}" > /dev/null 2>&1 || true
+	fi
+
+	# Creating state file
+	touch /var/lib/live/config/vela
+}
+
+Cmdline
+Init
+Config

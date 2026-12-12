@@ -1,4 +1,4 @@
-# Mozilla-Paketquelle: Firefox als echtes deb-Paket (Ubuntus »firefox« ist nur ein Snap-Platzhalter)
+# Mozilla-Paketquelle: aktueller Firefox als deb-Paket (Debian selbst liefert nur Firefox ESR)
 Types: deb
 URIs: https://packages.mozilla.org/apt
 Suites: mozilla

@@ -1,0 +1,30 @@
+// Vela Linux: Systemübersicht im Terminal (fastfetch). Eigene Einstellungen: ~/.config/fastfetch/config.jsonc
+{
+  "logo": {
+    "type": "file",
+    "source": "/usr/share/vela/vela.ascii",
+    "color": { "1": "cyan", "2": "magenta" }
+  },
+  "display": {
+    "color": { "keys": "cyan" }
+  },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "key": "System" },
+    { "type": "host", "key": "Gerät" },
+    { "type": "kernel", "key": "Kernel" },
+    { "type": "uptime", "key": "Laufzeit" },
+    { "type": "packages", "key": "Pakete" },
+    { "type": "shell", "key": "Shell" },
+    { "type": "display", "key": "Bildschirm" },
+    { "type": "de", "key": "Desktop" },
+    { "type": "terminal", "key": "Terminal" },
+    { "type": "cpu", "key": "CPU" },
+    { "type": "gpu", "key": "Grafik" },
+    { "type": "memory", "key": "Speicher" },
+    { "type": "disk", "key": "Datenträger" },
+    "break",
+    "colors"
+  ]
+}

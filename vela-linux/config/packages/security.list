@@ -1,8 +1,8 @@
-#@ Werkzeuge | Netzwerk- und Sicherheitsanalyse: Wireshark, Nmap, Hashcat, John, Radare2 u. a. | security werkzeuge tools
+#@ Werkzeuge | Netzwerk- und Sicherheitsanalyse: Wireshark, Nmap, Hashcat, John, Hydra, sqlmap u. a. | security werkzeuge tools
 nmap ncat ndiff wireshark tshark tcpdump netcat-openbsd socat
 aircrack-ng reaver macchanger
 john hashcat hydra medusa ncrack crunch
 sqlmap nikto gobuster ffuf dirb wfuzz whatweb
-masscan arp-scan nbtscan smbclient ldap-utils dnsutils whois traceroute mtr-tiny
-binwalk radare2 gdb strace ltrace hexedit
+masscan arp-scan nbtscan smbclient ldap-utils bind9-dnsutils whois traceroute mtr-tiny
+binwalk gdb strace ltrace hexedit
 proxychains4 tor

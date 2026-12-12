@@ -16,7 +16,7 @@
     "on-click": "activate", "on-click-middle": "close"
   },
   "clock": {
-    "format": "{:%a %d. %b  %H:%M}",
+    "format": "{:L%a %d. %b  %H:%M}",
     "tooltip-format": "<tt>{calendar}</tt>",
     "calendar": { "mode": "month", "weeks-pos": "left", "format": { "today": "<b><span color='#9C8CFF'>{}</span></b>" } }
   },

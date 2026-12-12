@@ -15,8 +15,10 @@ Presentation
     function onActivate() { presentation.currentSlide = 0; }
     function onLeave() { }
 
+    // Hintergrund über die ganze Fläche: Folien belegen nur den Inhaltsbereich (90 × 70 %), der Rand blieb sonst weiß
+    Rectangle { anchors.fill: parent; z: -1; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
+
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo0; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel0; text: "Vela Linux wird installiert"; color: "#ffffff"; font.pixelSize: 28; font.bold: true
@@ -27,18 +29,16 @@ Presentation
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo1; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel1; text: "Spielen"; color: "#ffffff"; font.pixelSize: 28; font.bold: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: logo1.bottom; anchors.topMargin: 24 }
-        Text { text: "Steam, Lutris, GameMode und MangoHud sind schon dabei. Mit »vela-kernel xanmod« bekommst du einen Kernel, der zu deiner CPU passt, mit »vela-treiber« die passenden Grafiktreiber."; color: "#B4BCD8"; font.pixelSize: 16; wrapMode: Text.WordWrap
+        Text { text: "Steam, Lutris, GameMode und MangoHud sind schon dabei. Der Vela-Kernel ist für neuere Prozessoren optimiert und bringt NTSync für Windows-Spiele mit, »vela-treiber« findet die passenden Grafiktreiber."; color: "#B4BCD8"; font.pixelSize: 16; wrapMode: Text.WordWrap
                 horizontalAlignment: Text.AlignHCenter; width: parent.width * 0.72; lineHeight: 1.25
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: titel1.bottom; anchors.topMargin: 16 }
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo2; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel2; text: "Arbeiten"; color: "#ffffff"; font.pixelSize: 28; font.bold: true
@@ -49,7 +49,6 @@ Presentation
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo3; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel3; text: "Werkzeuge"; color: "#ffffff"; font.pixelSize: 28; font.bold: true
@@ -60,7 +59,6 @@ Presentation
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo4; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel4; text: "Windows-Programme"; color: "#ffffff"; font.pixelSize: 28; font.bold: true
@@ -71,7 +69,6 @@ Presentation
     }
 
     Slide {
-        Rectangle { anchors.fill: parent; gradient: Gradient { GradientStop { position: 0.0; color: "#0B0F22" } GradientStop { position: 1.0; color: "#04060D" } } }
         Image { id: logo5; source: "logo.png"; width: 88; height: 88; fillMode: Image.PreserveAspectFit; smooth: true
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.top: parent.top; anchors.topMargin: parent.height * 0.14 }
         Text { id: titel5; text: "Deine Wahl"; color: "#ffffff"; font.pixelSize: 28; font.bold: true

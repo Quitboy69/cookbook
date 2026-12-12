@@ -39,13 +39,24 @@ jobs:
       - name: Bauwerkzeuge installieren
         run: |
           sudo apt-get update
-          sudo apt-get install -y debootstrap squashfs-tools xorriso dosfstools mtools
+          sudo apt-get install -y debootstrap debian-archive-keyring squashfs-tools xorriso dosfstools mtools
+
+      # Der Vela-Kernel baut auf dem Debian-Kernel aus trixie-backports auf: neu bauen, sobald Debian ihn
+      # aktualisiert (Sicherheitskorrekturen) oder sich kernel/ ändert. Die Version dient nur als Schlüssel
+      # für den Zwischenspeicher – geprüft wird beim Bau selbst (apt, signierte Paketquelle).
+      - name: Version des Debian-Kernels ermitteln
+        id: dkernel
+        run: |
+          v=$(curl -fsSL --retry 3 http://deb.debian.org/debian/dists/trixie-backports/main/binary-amd64/Packages.xz | xz -dc \
+            | awk '/^Package: linux-image-amd64$/ {f=1; next} /^Package:/ {f=0} f && /^Version:/ {print $2}' | sort -V | tail -1)
+          echo "Debian-Kernel: ${v:-unbekannt}"
+          echo "version=${v:-unbekannt}" >> "$GITHUB_OUTPUT"
 
       - name: Kernel-Pakete aus dem Zwischenspeicher
         uses: actions/cache@v4
         with:
           path: kernel-out
-          key: vela-kernel-${{ hashFiles('vela-linux/kernel/**') }}
+          key: vela-kernel-debian-${{ steps.dkernel.outputs.version }}-${{ hashFiles('vela-linux/kernel/**') }}
 
       - name: ISO bauen
         env:
@@ -60,7 +71,7 @@ jobs:
       - name: ISO hochladen
         uses: actions/upload-artifact@v4
         with:
-          name: vela-linux-24.04-amd64
+          name: vela-linux-27.04-amd64
           path: |
             vela-linux/out/*.iso
             vela-linux/out/*.sha256

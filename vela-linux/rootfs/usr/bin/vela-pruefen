@@ -29,11 +29,11 @@ echo "Läuft lokal. Es wird nichts gesendet."
 # --- Meldungen an Hersteller -------------------------------------------------
 kopf "Meldungen an Hersteller"
 vorhanden=()
-for p in whoopsie apport ubuntu-report popularity-contest snapd; do
+for p in popularity-contest apport whoopsie snapd; do
 	installiert "$p" && vorhanden+=("$p")
 done
 if [ ${#vorhanden[@]} -eq 0 ]; then
-	ok "Keine Absturzberichte, keine Nutzungsstatistik, kein Snap-Store (whoopsie, apport, ubuntu-report, popularity-contest, snapd fehlen)"
+	ok "Keine Absturzberichte, keine Nutzungsstatistik, kein Snap-Store (popularity-contest, apport, snapd fehlen)"
 else
 	warn "Installiert: ${vorhanden[*]}"
 fi
@@ -51,10 +51,10 @@ if gibt gsettings; then
 		warn "GNOME: Problemberichte=$z, Nutzungsstatistik=$s"
 	fi
 fi
-if installiert network-manager-config-connectivity-ubuntu; then
-	warn "Netzwerk-Verbindungsprüfung bei Canonical ist eingerichtet"
+if installiert network-manager-config-connectivity-debian || grep -qs '^uri=' /etc/NetworkManager/conf.d/*.conf; then
+	warn "NetworkManager prüft regelmäßig die Verbindung bei einem fremden Server"
 else
-	ok "Keine regelmäßige Verbindungsprüfung bei Canonical"
+	ok "Keine regelmäßige Verbindungsprüfung bei fremden Servern"
 fi
 
 # --- Netz --------------------------------------------------------------------

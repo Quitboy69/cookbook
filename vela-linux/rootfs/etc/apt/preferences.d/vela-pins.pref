@@ -1,4 +1,7 @@
-# Vela Linux: Diese Pakete werden nie installiert (Snap, Telemetrie, Fremd-Branding)
-Package: snapd ubuntu-session ubuntu-settings ubuntu-report apport whoopsie popularity-contest plymouth-theme-ubuntu-text plymouth-theme-ubuntu-logo ubuntu-docs update-manager-core update-manager ubuntu-release-upgrader-core ubuntu-release-upgrader-gtk update-notifier motd-news-config gnome-initial-setup
+# Vela Linux: Diese Pakete werden nie installiert
+#  - Snap und Nutzungsstatistik
+#  - Debian-Design (desktop-base): Vela bringt mit vela-desktop-base ein eigenes Erscheinungsbild mit
+#  - Firefox ESR: Firefox kommt aktuell direkt von Mozilla (siehe mozilla.pref)
+Package: snapd popularity-contest apport whoopsie desktop-base gnome-initial-setup network-manager-config-connectivity-debian
 Pin: release *
 Pin-Priority: -10

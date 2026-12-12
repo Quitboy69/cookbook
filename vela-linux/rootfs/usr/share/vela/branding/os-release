@@ -1,9 +1,12 @@
-PRETTY_NAME="Vela Linux 24.04 LTS"
+# Vela Linux 27.04 LTS „Nordwind“ – Basis Debian 13 (trixie). VERSION_CODENAME bleibt trixie,
+# damit Installationsskripte fremder Paketquellen (z. B. Docker, Node.js) funktionieren.
+PRETTY_NAME="Vela Linux 27.04 LTS"
 NAME="Vela Linux"
-VERSION_ID="24.04"
-VERSION="24.04 LTS (Nordwind)"
-VERSION_CODENAME=noble
+VERSION_ID="27.04"
+VERSION="27.04 LTS (Nordwind)"
+VERSION_CODENAME=trixie
+DEBIAN_CODENAME=trixie
 ID=vela
-ID_LIKE="ubuntu debian"
-UBUNTU_CODENAME=noble
+ID_LIKE=debian
 LOGO=vela-logo
+SUPPORT_END="2030-06-30"

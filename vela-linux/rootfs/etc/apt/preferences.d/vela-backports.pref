@@ -1,0 +1,8 @@
+# Vela Linux: Kernel, Firmware und Grafiktreiber (Mesa, NVIDIA) aus trixie-backports.
+# Die Basis bleibt Debian 13 (stable); nur diese Pakete kommen neuer, damit aktuelle Hardware läuft.
+# Gleiche Priorität wie stable: apt nimmt dann die neuere Version aus den Backports und
+# aktualisiert sie dort weiter. »src:mesa« erfasst alle Pakete aus dem Mesa-Quellpaket, »:any« auch die
+# 32-Bit-Pakete (Steam, Wine), die sonst auf dem älteren Stand blieben und mit 64 Bit kollidierten.
+Package: linux-image-amd64:any linux-headers-amd64:any linux-base:any linux-base-amd64:any linux-modules-amd64:any /^linux-(image|headers|modules|base|binary|kbuild)-[0-9]/:any /^firmware-/:any src:mesa:any /nvidia/:any
+Pin: release n=trixie-backports
+Pin-Priority: 500

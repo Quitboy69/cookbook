@@ -1,30 +1,33 @@
-# Vela Linux – Basissystem und Desktop (immer enthalten)
+# Vela Linux – Basissystem und Desktop (immer enthalten), Paketnamen aus Debian 13 „trixie“
 # System
 adduser apt apt-utils console-setup debconf-i18n dhcpcd-base e2fsprogs eject init iproute2 iputils-ping kbd kmod less
-lsb-release netbase netplan.io passwd procps sensible-utils tzdata ubuntu-keyring udev whiptail rsyslog
-bind9-dnsutils cpio cron dmidecode dosfstools file hdparm logrotate lshw lsof man-db manpages parted pciutils psmisc
+lsb-release netbase passwd procps sensible-utils tzdata debian-archive-keyring udev whiptail rsyslog
+bind9-dnsutils cpio cron dmidecode dosfstools file hdparm logrotate lshw lsof man-db manpages manpages-de parted pciutils psmisc
 strace usbutils xz-utils apparmor bash-completion ethtool ntfs-3g openssh-client ufw uuid-runtime
-casper discover laptop-detect os-prober
-linux-generic-hwe-24.04 linux-firmware intel-microcode amd64-microcode
-grub-common grub2-common grub-gfxpayload-lists grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr mtools ucf
+# Live-System (wird bei der Installation entfernt)
+live-boot live-boot-initramfs-tools live-config live-config-systemd live-tools user-setup
+discover laptop-detect os-prober
+# Kernel und Firmware (aus trixie-backports, siehe config/apt-backports.pref)
+linux-image-amd64 linux-headers-amd64 firmware-linux intel-microcode amd64-microcode
+firmware-iwlwifi firmware-realtek firmware-atheros firmware-brcm80211 firmware-mediatek firmware-intel-sound firmware-sof-signed
+firmware-cirrus firmware-intel-graphics firmware-nvidia-graphics firmware-libertas firmware-ti-connectivity
+grub-common grub2-common grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed efibootmgr mtools ucf
 systemd-resolved systemd-timesyncd systemd-oomd dbus-user-session libpam-systemd libnss-systemd polkitd pkexec spice-vdagent
 network-manager network-manager-gnome wpasupplicant modemmanager bluez
-locales language-pack-de language-pack-gnome-de hunspell-de-de wngerman
-plymouth plymouth-theme-spinner plymouth-label
+locales hunspell-de-de wngerman
+plymouth plymouth-themes plymouth-label
 zram-tools power-profiles-daemon fwupd
 # Schnappschüsse (Btrfs) und automatische Sicherheitsupdates
 btrfs-progs timeshift unattended-upgrades
 # Notebook-Hardware: Temperatur, Thunderbolt, Fingerabdruck, Sensoren, Video-Beschleunigung, zweite Grafikkarte
 thermald bolt fprintd libpam-fprintd iio-sensor-proxy switcheroo-control powertop
-intel-media-va-driver i965-va-driver vainfo gstreamer1.0-vaapi intel-gpu-tools
-# Überwachung (Temperatur, Takt, Leistungsaufnahme, Grafik) und Treiberverwaltung für Fremdtreiber
-lm-sensors nvtop s-tui ubuntu-drivers-common
-sudo curl wget ca-certificates gnupg apt-transport-https software-properties-common
-nano vim-tiny htop btop neofetch tree bc unzip p7zip-full git rsync
-# Desktop
-gdm3 gnome-shell gnome-session gnome-shell-extension-ubuntu-dock gnome-shell-extension-desktop-icons-ng gnome-shell-extension-appindicator
-# Yaru-Themen: Akzentfarbe für Programme und Symbole (Einstellungen → Darstellung)
-yaru-theme-gtk yaru-theme-icon yaru-theme-gnome-shell
+intel-media-va-driver-non-free i965-va-driver-shaders mesa-va-drivers vainfo gstreamer1.0-vaapi intel-gpu-tools
+# Überwachung (Temperatur, Takt, Leistungsaufnahme, Grafik) und Erkennung von Fremdtreibern
+lm-sensors nvtop s-tui nvidia-detect
+sudo curl wget ca-certificates gnupg apt-transport-https
+nano vim-tiny htop btop fastfetch tree bc unzip 7zip git rsync
+# Desktop (Adwaita mit Akzentfarbe – keine Fremd-Themen)
+gdm3 gnome-shell gnome-session gnome-shell-extension-dashtodock gnome-shell-extension-desktop-icons-ng gnome-shell-extension-appindicator
 gnome-control-center gnome-terminal nautilus nautilus-extension-gnome-terminal gnome-text-editor gnome-system-monitor
 gnome-calculator gnome-disk-utility gnome-software gnome-software-plugin-flatpak flatpak gnome-tweaks gnome-shell-extension-prefs
 gnome-keyring seahorse eog evince file-roller gnome-characters gnome-font-viewer gnome-logs gnome-clocks gnome-weather
@@ -34,9 +37,9 @@ firefox firefox-l10n-de
 epiphany-browser
 # Vela Desktop (schlanke Wayland-Sitzung) und Vela-Anmeldung
 wayfire waybar fuzzel mako-notifier foot swaybg swayidle swaylock grim slurp wl-clipboard cliphist wlr-randr kanshi
-brightnessctl lxqt-policykit thunar xdg-desktop-portal-wlr greetd cage libnotify-bin pavucontrol network-manager-gnome python3-gi gir1.2-gtk-4.0
+brightnessctl lxpolkit thunar xdg-desktop-portal-wlr greetd cage libnotify-bin pavucontrol python3-gi gir1.2-gtk-4.0
 # Virtualisierung (Boxen) und Windows-Programme
 gnome-boxes wine wine64 wine32:i386 winetricks
-# Grafik (X11-Sitzung für ältere/NVIDIA-Treiber) und Installer
+# Grafik (X11-Sitzung für ältere/NVIDIA-Treiber) und Installer (Calamares mit Qt 6)
 xserver-xorg xserver-xorg-video-all xserver-xorg-input-all x11-xserver-utils xdg-utils gvfs-backends gvfs-fuse librsvg2-common fonts-dejavu-core
-calamares zenity qml-module-qtquick2 qml-module-qtquick-window2
+calamares zenity qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-layouts qml6-module-qtqml-workerscript

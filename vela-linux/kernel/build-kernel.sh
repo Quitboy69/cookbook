@@ -1,55 +1,69 @@
 #!/bin/bash
-# Baut den Vela-Kernel aus dem Ubuntu-HWE-Quellcode mit eigener Konfiguration (kernel/vela.config).
+# Baut den Vela-Kernel aus dem Debian-Quellcode mit eigener Konfiguration (kernel/vela.config).
 #
-#   build-kernel.sh BASISKONFIG QUELLVERSION AUSGABE [ARBEITSVERZEICHNIS]
-#     BASISKONFIG   /boot/config-… des Ubuntu-Kernels, auf dem aufgebaut wird
-#     QUELLVERSION  Version des Quellpakets linux-hwe-…, z. B. 7.0.0-44.44~24.04.1
+#   build-kernel.sh BASISKONFIG QUELLPAKET QUELLVERSION AUSGABE [ARBEITSVERZEICHNIS]
+#     BASISKONFIG   /boot/config-… des Debian-Kernels, auf dem aufgebaut wird
+#     QUELLPAKET    Debian-Quellpaket des Kernels, normalerweise »linux«
+#     QUELLVERSION  dessen Version, z. B. 7.3.4-1~bpo13+1 (trixie-backports)
 #     AUSGABE       Verzeichnis für linux-image-/linux-headers-Pakete und vela-mok.der
 #
+# Läuft in einer Debian-13-Umgebung: build.sh legt dafür ein eigenes Chroot an, damit Kernel und
+# Systemcompiler zusammenpassen (DKMS-Module wie der NVIDIA-Treiber bauen später mit demselben gcc).
+#
 # Übersetzt wird für x86-64-v3 (AVX2/BMI2/FMA/MOVBE: Intel ab Haswell 2013, AMD ab Excavator/Zen),
-# abgestimmt auf Skylake/Kaby Lake (EliteBook 850 G5). Ältere CPUs starten den Ersatzkernel.
+# abgestimmt auf Skylake/Kaby Lake (EliteBook 850 G5). Ältere CPUs starten den Debian-Kernel.
 # Anders einstellen mit z. B.  VELA_KCFLAGS="-march=x86-64-v2 -mtune=generic"
 #
 # Der Kernel wird für Secure Boot mit einem Schlüssel signiert, der nur für diesen Bau existiert;
 # der private Teil wird danach gelöscht. Das Zertifikat (vela-mok.der) lässt sich als MOK eintragen.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-BASE=$1; SRCVER=$2; OUT=$3; W=${4:-$OUT/../kernel-build}
-SRCPKG=${SRCPKG:-linux-hwe-7.0}
+BASE=$1; SRCPKG=$2; SRCVER=$3; OUT=$4; W=${5:-$OUT/../kernel-build}
 JOBS=${JOBS:-$(nproc)}
+SUITE=${SUITE:-trixie}
+M=${KMIRROR:-http://deb.debian.org/debian}
+S=${KSECMIRROR:-http://security.debian.org/debian-security}
 say() { printf '\033[1;36m==>\033[0m \033[1m%s\033[0m\n' "$*"; }
 mkdir -p "$OUT" "$W"; OUT=$(cd "$OUT" && pwd); W=$(cd "$W" && pwd)
 
-need=(); for t in gcc make gawk bc bison flex sbsign openssl dpkg-source rsync cpio zstd; do command -v $t >/dev/null || need+=($t); done
+# dh_listpackages & Co. (debhelper): »make bindeb-pkg« braucht sie seit Linux 6.x zum Paketieren
+need=(); for t in gcc make gawk bc bison flex sbsign openssl dpkg-source rsync cpio zstd xz dh_listpackages; do command -v $t >/dev/null || need+=($t); done
 [ -e /usr/include/libelf.h ] || need+=(libelf-dev); [ -e /usr/include/openssl/ssl.h ] || need+=(libssl-dev)
-command -v dh >/dev/null || need+=(debhelper)
 if [ ${#need[@]} -gt 0 ]; then
-	say "Bauwerkzeuge installieren"
+	say "Bauwerkzeuge installieren (${need[*]})"
+	apt-get update >/dev/null
 	DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential bc bison flex libelf-dev libssl-dev \
-		debhelper gawk kmod cpio rsync zstd sbsigntool openssl dpkg-dev python3 >/dev/null
+		gawk kmod cpio rsync zstd xz-utils sbsigntool openssl dpkg-dev debhelper python3 ca-certificates >/dev/null
 fi
 
-if [ ! -d "$W/linux" ]; then
-	say "Quellcode $SRCPKG $SRCVER holen"
+# Quellcode holen – erneut, sobald sich die Debian-Version geändert hat
+if [ "$(cat "$W/linux/.vela-quelle" 2>/dev/null)" != "$SRCPKG $SRCVER" ]; then
+	say "Quellcode $SRCPKG $SRCVER holen (Debian, mit dessen Patches)"
+	rm -rf "$W/linux" "$W/dl" "$W/apt"
 	mkdir -p "$W/apt/lists/partial" "$W/apt/archives/partial" "$W/dl"
-	M=${KMIRROR:-https://mirrors.edge.kernel.org/ubuntu}
-	printf 'deb-src %s noble-updates main\ndeb-src %s noble-security main\n' "$M" "$M" > "$W/apt/sources.list"
+	K=/usr/share/keyrings/debian-archive-keyring.gpg
+	{
+		for s in "$SUITE" "$SUITE-updates" "$SUITE-backports"; do echo "deb-src [signed-by=$K] $M $s main"; done
+		echo "deb-src [signed-by=$K] $S $SUITE-security main"
+	} > "$W/apt/sources.list"
 	O=(-o Dir::Etc::sourcelist="$W/apt/sources.list" -o Dir::Etc::sourceparts=/dev/null -o Dir::State::lists="$W/apt/lists"
 	   -o Dir::Cache::archives="$W/apt/archives" -o APT::Sandbox::User=root)
 	apt-get "${O[@]}" update >/dev/null
+	# apt prüft die Signatur der Paketquelle und die Prüfsummen aller Dateien des Quellpakets
 	( cd "$W/dl" && apt-get "${O[@]}" source --download-only "$SRCPKG=$SRCVER" >/dev/null )
 	dpkg-source --no-check -x "$W"/dl/*.dsc "$W/linux" >/dev/null
-	# Die Ubuntu-Paketierung wird nicht gebraucht; »make bindeb-pkg« erzeugt eine eigene
-	( cd "$W/linux" && find . -maxdepth 1 -name 'debian*' -exec rm -r {} + )
+	# Die Debian-Paketierung wird nicht gebraucht; »make bindeb-pkg« erzeugt eine eigene
+	rm -r "$W/linux/debian" "$W/dl"
+	echo "$SRCPKG $SRCVER" > "$W/linux/.vela-quelle"
 fi
 cd "$W/linux"
 
-say "Konfiguration: Ubuntu-Basis + kernel/vela.config"
+say "Konfiguration: Debian-Basis + kernel/vela.config"
 cp "$BASE" .config
 grep -v '^\s*#' "$HERE/vela.config" | sed '/^\s*$/d' | while read -r zeile; do eval "scripts/config $zeile"; done
 make olddefconfig >/dev/null
 for pruef in CONFIG_PREEMPT=y CONFIG_DEFAULT_TCP_CONG=\"bbr\" CONFIG_BTRFS_FS=y CONFIG_BLK_DEV_NVME=y CONFIG_MODULE_SIG_ALL=y \
-	'CONFIG_LOCALVERSION="-vela"' CONFIG_NR_CPUS=256 CONFIG_NTSYNC=y; do
+	'CONFIG_LOCALVERSION="-vela"' CONFIG_NR_CPUS=256 CONFIG_NTSYNC=y 'CONFIG_SYSTEM_TRUSTED_KEYS=""'; do
 	grep -qxF "$pruef" .config || { echo "Konfiguration nicht übernommen: $pruef" >&2; exit 1; }
 done
 grep -q '^CONFIG_X86_NATIVE_CPU=y' .config && { echo "X86_NATIVE_CPU würde für den Baurechner optimieren" >&2; exit 1; }
@@ -75,10 +89,12 @@ rm -f "$OUT"/linux-image-*.deb "$OUT"/linux-headers-*.deb   # Pakete älterer Ba
 dpkg-deb -R "$img" "$K/img"
 sbsign --key "$K/mok.key" --cert "$K/mok.pem" --output "$K/img/boot/vmlinuz-$REL" "$K/img/boot/vmlinuz-$REL" 2>/dev/null
 sbverify --cert "$K/mok.pem" "$K/img/boot/vmlinuz-$REL" >/dev/null
-dpkg-deb -b "$K/img" "$OUT/$(basename "$img")" >/dev/null
+dpkg-deb --root-owner-group -b "$K/img" "$OUT/$(basename "$img")" >/dev/null
 cp ../linux-headers-"$REL"_*.deb "$OUT/"
 rm -r "$K"                       # privater Schlüssel ist damit gelöscht
+rm -f certs/signing_key.pem      # ebenso der Schlüssel, mit dem die Module signiert wurden
 echo "$REL" > "$OUT/kernelrelease"
+echo "$SRCPKG $SRCVER" > "$OUT/quelle"
 echo "$KCFLAGS" | sed 's/-march=/CPU-Stufe /; s/ -mtune=/, abgestimmt auf /' > "$OUT/optimierung"
 say "Fertig: $REL → $OUT"
 ls -la "$OUT"

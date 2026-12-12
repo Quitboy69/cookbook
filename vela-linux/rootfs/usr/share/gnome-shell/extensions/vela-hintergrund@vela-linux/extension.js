@@ -1,4 +1,5 @@
-// Vela Live-Hintergrund: animierte Hintergründe hinter dem Desktop und auf dem Sperrbildschirm.
+// Vela Live-Hintergrund: animierte Hintergründe hinter dem Desktop, auf dem Sperrbildschirm und in der
+// Anmeldung (GDM).
 //
 // Welche Szene läuft, folgt dem Hintergrundbild aus den Einstellungen: Zu jedem Vela-Hintergrund
 // /usr/share/backgrounds/vela/NAME.jpg gehört ein Shader NAME.glsl in diesem Ordner (nordwind, glut,
@@ -14,6 +15,7 @@
 // (z. B. in virtuellen Maschinen) und bei abgeschalteten Animationen bleibt er ein Standbild.
 
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
@@ -30,6 +32,9 @@ const STANDBILD_ZEIT = 12.3;   // derselbe Augenblick wie im mitgelieferten Stan
 const PRUEF_INTERVALL = 500;   // ms zwischen Prüfungen, solange nichts sichtbar ist
 
 const VELA_BILD = /^file:\/\/\/usr\/share\/backgrounds\/vela\/([a-z-]+)\.jpg$/;
+
+// Seit GNOME 47 kommen Snippet-Stellen und Farben aus Cogl (vorher Shell.SnippetHook und Clutter.Color)
+const FRAGMENT = (Shell.SnippetHook ?? Cogl.SnippetHook).FRAGMENT;
 
 // GNOME baut die Shader-Pipeline einmal pro Effekt-Klasse – deshalb eine Klasse je Szene.
 const klassen = new Map();
@@ -49,7 +54,7 @@ function effektKlasse(ordner, szene) {
         }
 
         vfunc_build_pipeline() {
-            this.add_glsl_snippet(Shell.SnippetHook.FRAGMENT,
+            this.add_glsl_snippet(FRAGMENT,
                 `uniform float zeit;\nuniform float seite;\nuniform float pixel;\nuniform float helligkeit;\nuniform float mitte;\n${quelle}`,
                 // mitte > 0 dunkelt die Bildmitte ab (Sperrbildschirm: Uhr und Text bleiben lesbar)
                 `vec2 p = cogl_tex_coord_in[0].xy;
@@ -169,7 +174,7 @@ export default class VelaHintergrund extends Extension {
         const actor = new Clutter.Actor({
             x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
             reactive: false,
-            background_color: new Clutter.Color({red: 0, green: 0, blue: 0, alpha: 255}),
+            background_color: new Cogl.Color({red: 0, green: 0, blue: 0, alpha: 255}),
         });
         const Effekt = effektKlasse(this.dir, this._szene);
         const effekt = new Effekt();
@@ -188,17 +193,31 @@ export default class VelaHintergrund extends Extension {
 
     _desktopAufbauen() {
         for (const f of [...this._flaechen]) {
-            if (!f.sperre)
+            if (!f.sperre || f.anmeldung)
                 f.actor.destroy();
         }
-        // Über den Hintergrundbildern, unter Desktop-Symbolen und Fenstern
-        const gruppe = Main.layoutManager._backgroundGroup;
-        if (this._szene)
+        if (this._szene && Main.sessionMode.isGreeter) {
+            // Anmeldung (GDM): unter dem Anmeldedialog, Mitte abgedunkelt wie auf dem Sperrbildschirm
+            const gruppe = Main.screenShield?._lockDialogGroup;
+            Main.layoutManager.monitors.forEach((m, i) => {
+                if (!gruppe)
+                    return;
+                const f = this._neueFlaeche(gruppe, m, i, true);
+                f.anmeldung = true;
+                gruppe.set_child_below_sibling(f.actor, null);
+            });
+        } else if (this._szene) {
+            // Über den Hintergrundbildern, unter Desktop-Symbolen und Fenstern
+            const gruppe = Main.layoutManager._backgroundGroup;
             Main.layoutManager.monitors.forEach((m, i) => this._neueFlaeche(gruppe, m, i, false));
+        }
         this._planen();
     }
 
     _sperreAusstatten(dialog) {
+        // In der Anmeldung ist der Dialog ein Anmeldedialog ohne eigene Hintergründe (siehe _desktopAufbauen)
+        if (Main.sessionMode.isGreeter || !dialog._backgroundGroup)
+            return;
         if (!this._szene || !this._einstellungen.get_boolean('sperrbildschirm'))
             return;
         // Über den unscharfen Hintergründen, unter Uhr und Anmeldefeld
@@ -285,7 +304,9 @@ export default class VelaHintergrund extends Extension {
                 continue;
             if (w.get_monitor() !== index || !w.located_on_workspace(arbeitsflaeche))
                 continue;
-            if (w.is_fullscreen() || w.get_maximized() === Meta.MaximizeFlags.BOTH)
+            // GNOME 49 ersetzt get_maximized() durch is_maximized()
+            const maximiert = w.is_maximized ? w.is_maximized() : w.get_maximized() === Meta.MaximizeFlags.BOTH;
+            if (w.is_fullscreen() || maximiert)
                 return true;
         }
         return false;

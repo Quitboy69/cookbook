@@ -81,7 +81,7 @@ case ${1:-liste} in
 	zurueck) zuruecksetzen; exit $? ;;
 	auto)
 		moeglich >/dev/null 2>&1 || exit 0
-		grep -qw boot=casper /proc/cmdline && exit 0
+		grep -qw boot=live /proc/cmdline && exit 0
 		[ -e "$MARKE" ] && [ -n "$(find "$MARKE" -mmin -60 2>/dev/null)" ] && exit 0
 		shift
 		# Zeitstempel nur setzen, wenn der Schnappschuss wirklich angelegt wurde

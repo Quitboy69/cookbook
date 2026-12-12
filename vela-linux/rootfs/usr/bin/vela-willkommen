@@ -3,7 +3,7 @@
 #   vela-willkommen          nur beim ersten Anmelden
 #   vela-willkommen --immer  jederzeit erneut öffnen
 set -o pipefail   # Fehler von pkexec/vela-profile nicht hinter zenity verschlucken
-grep -qw 'boot=casper' /proc/cmdline && exit 0
+grep -qw 'boot=live' /proc/cmdline && exit 0
 marke="${XDG_CONFIG_HOME:-$HOME/.config}/vela/willkommen-erledigt"
 [ "${1:-}" = "--immer" ] || [ ! -e "$marke" ] || exit 0
 command -v zenity >/dev/null || exit 0

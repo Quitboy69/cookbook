@@ -13,10 +13,12 @@ picture-uri='file:///usr/share/backgrounds/vela/nordwind.jpg'
 picture-options='zoom'
 
 [org/gnome/desktop/interface]
-# Akzentfarbe Violett in Leiste, Menüs und Programmen (Yaru-Akzent; änderbar unter Einstellungen → Darstellung)
+# Dunkles Adwaita mit Akzentfarbe Violett in Leiste, Menüs und Programmen (GNOME-eigene Akzentfarben,
+# änderbar unter Einstellungen → Darstellung). Adwaita-dark nur für ältere GTK-3-Programme.
 color-scheme='prefer-dark'
-gtk-theme='Yaru-purple-dark'
-icon-theme='Yaru-purple-dark'
+accent-color='purple'
+gtk-theme='Adwaita-dark'
+icon-theme='Adwaita'
 cursor-theme='Adwaita'
 font-name='Inter 11'
 document-font-name='Inter 11'
@@ -39,7 +41,7 @@ center-new-windows=true
 dynamic-workspaces=true
 
 [org/gnome/shell]
-enabled-extensions=['ubuntu-dock@ubuntu.com', 'ding@rastersoft.com', 'ubuntu-appindicators@ubuntu.com', 'vela-hintergrund@vela-linux']
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com', 'appindicatorsupport@rgcjonas.gmail.com', 'vela-hintergrund@vela-linux']
 favorite-apps=['org.gnome.Nautilus.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
 welcome-dialog-last-shown-version='999'
 

@@ -108,7 +108,7 @@ T
 		printf '# Von »vela-kernel schutz« erzeugt – nicht von Hand ändern.\n# Stufe: %s\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT %s"\n' \
 			"$s" "$parm" > "$SCHUTZ"
 	fi
-	if [ $grub = 1 ] && [ -z "${VELA_ZIEL:-}" ] && ! grep -qw boot=casper /proc/cmdline; then
+	if [ $grub = 1 ] && [ -z "${VELA_ZIEL:-}" ] && ! grep -qw boot=live /proc/cmdline; then
 		grub_neu || { echo "update-grub ist fehlgeschlagen." >&2; return 1; }
 	fi
 	echo "Schutzstufe »$s« eingestellt. Sie gilt nach dem nächsten Neustart."
@@ -116,7 +116,7 @@ T
 
 abgleich() {
 	[ "$(id -u)" = 0 ] || exec sudo "$0" abgleich
-	grep -qw boot=casper /proc/cmdline && return 0
+	grep -qw boot=live /proc/cmdline && return 0
 	vela_da || return 0
 	local jetzt=nein; eingetragen && jetzt=ja
 	[ "$(cat "$MARKE" 2>/dev/null)" = "$jetzt" ] && return 0

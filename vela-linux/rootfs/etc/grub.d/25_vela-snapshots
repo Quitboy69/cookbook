@@ -27,8 +27,8 @@ eintraege=""
 for n in $namen; do
 	snap="$base/$n/@"
 	[ -d "$tmp/$snap/boot" ] || continue
-	# Ubuntu-Kernel bevorzugen (laeuft ueberall, auch mit Secure Boot), sonst den neuesten
-	ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-*-generic 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
+	# Debian-Kernel bevorzugen (laeuft ueberall, auch mit Secure Boot), sonst den neuesten
+	ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-*-amd64 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
 	[ -n "$ver" ] || ver=$(ls -1 "$tmp/$snap"/boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1 || true)
 	[ -n "$ver" ] && [ -f "$tmp/$snap/boot/initrd.img-$ver" ] || continue
 
@@ -40,9 +40,8 @@ for n in $namen; do
 
 	eintraege="$eintraege
 	menuentry '$titel' --class vela --class gnu-linux --class gnu --class os \$menuentry_id_option 'vela-snap-$n' {
-		recordfail
 		load_video
-		gfxmode \$linux_gfx_mode
+		set gfxpayload=keep
 		insmod gzio
 		insmod part_gpt
 		insmod btrfs
