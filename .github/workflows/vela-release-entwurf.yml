@@ -4,7 +4,7 @@ name: Vela Release-Entwurf
 # Ein Entwurf ist nicht öffentlich: Ihn sehen nur Leute mit Schreibrechten an diesem Repository.
 # Hier wird nie etwas veröffentlicht. Das geschieht von Hand: Releases, Entwurf öffnen, "Publish release".
 #
-# Start: Actions, "Vela Release-Entwurf", "Run workflow". Die Vorgaben passen zum geprüften ISO (Lauf 48859006068).
+# Start: Actions, "Vela Release-Entwurf", "Run workflow". Die Vorgaben passen zum geprüften ISO (Vela 27.04, Lauf 49086620245).
 # Nach dem Anlegen werden (auf Wunsch) alle ISO-Artefakte des Repositories gelöscht, damit das ISO
 # nur noch im Entwurf liegt. Gelöscht wird erst, wenn der Entwurf vollständig hochgeladen und nachgeprüft ist.
 
@@ -14,15 +14,15 @@ on:
       lauf:
         description: "Nummer des ISO-Baus (Actions-Lauf), aus dem das ISO stammt"
         required: true
-        default: "48859006068"
+        default: "49086620245"
       sha256:
         description: "Erwartete SHA-256 des ISOs (stimmt sie nicht, bricht alles ab)"
         required: true
-        default: "f33fbb74734a2d6b9bdb1f53236e98731cd4e8a173e7582358c34dd79d57abef"
+        default: "94dd973c35ed36a6e299649360344f75536ce4d23bae02d48e74079763442b7a"
       tag:
         description: "Tag des Releases (wird erst beim Veröffentlichen angelegt)"
         required: true
-        default: "v24.04-nordwind"
+        default: "v27.04-nordwind"
       quelle:
         description: "Branch oder Commit, aus dem vela-linux/RELEASE.md (der Release-Text) stammt"
         required: true
@@ -50,6 +50,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      VERSION: "27.04" # muss zum Artefaktnamen des ISO-Baus passen (vela-linux-VERSION-amd64)
     steps:
       - name: Eingaben prüfen
         env:
@@ -84,14 +85,14 @@ jobs:
           WORK="$RUNNER_TEMP/release"
           mkdir -p "$WORK"
           cd "$WORK"
-          gh run download "$LAUF" --name vela-linux-24.04-amd64 --dir "$WORK"
+          gh run download "$LAUF" --name vela-linux-${VERSION}-amd64 --dir "$WORK"
           ls -l
           # Je nach gh-Fassung liegt das ISO direkt im Ordner oder in einem Unterordner mit dem Artefaktnamen.
-          if [ ! -f vela-linux-24.04-amd64.iso ] && [ -f vela-linux-24.04-amd64/vela-linux-24.04-amd64.iso ]; then
-            mv vela-linux-24.04-amd64/vela-linux-24.04-amd64.iso .
+          if [ ! -f vela-linux-${VERSION}-amd64.iso ] && [ -f vela-linux-${VERSION}-amd64/vela-linux-${VERSION}-amd64.iso ]; then
+            mv vela-linux-${VERSION}-amd64/vela-linux-${VERSION}-amd64.iso .
           fi
-          [ -f vela-linux-24.04-amd64.iso ] || { echo "::error::Im Artefakt fehlt vela-linux-24.04-amd64.iso."; exit 1; }
-          echo "$SHA  vela-linux-24.04-amd64.iso" | sha256sum -c - \
+          [ -f vela-linux-${VERSION}-amd64.iso ] || { echo "::error::Im Artefakt fehlt vela-linux-${VERSION}-amd64.iso."; exit 1; }
+          echo "$SHA  vela-linux-${VERSION}-amd64.iso" | sha256sum -c - \
             || { echo "::error::Die SHA-256 des geladenen ISOs weicht von der erwarteten ab. Falscher Lauf?"; exit 1; }
           echo "WORK=$WORK" >> "$GITHUB_ENV"
 
@@ -100,7 +101,7 @@ jobs:
           SHA: ${{ inputs.sha256 }}
         run: |
           cd "$WORK"
-          N=vela-linux-24.04-amd64.iso
+          N=vela-linux-${VERSION}-amd64.iso
           split -n 2 --numeric-suffixes=1 -a 1 "$N" "$N.part"
           for t in "$N.part1" "$N.part2"; do
             s=$(stat -c %s "$t")
@@ -141,7 +142,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           cd "$WORK"
-          N=vela-linux-24.04-amd64.iso
+          N=vela-linux-${VERSION}-amd64.iso
           if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
             echo "::error::Den Tag $TAG gibt es schon. Nichts wurde verändert."; exit 1
           fi
@@ -171,7 +172,7 @@ jobs:
       - name: ISO-Artefakte löschen, damit niemand das ISO laden kann
         if: ${{ inputs.artefakte_loeschen }}
         run: |
-          ids=$(gh api "repos/$GH_REPO/actions/artifacts?name=vela-linux-24.04-amd64&per_page=100" --paginate --jq '.artifacts[].id')
+          ids=$(gh api "repos/$GH_REPO/actions/artifacts?name=vela-linux-${VERSION}-amd64&per_page=100" --paginate --jq '.artifacts[].id')
           n=0
           for id in $ids; do
             gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id" > /dev/null
