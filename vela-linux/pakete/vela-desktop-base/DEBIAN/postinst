@@ -4,6 +4,8 @@
 set -e
 case "$1" in
 	configure)
+		# im frischen Bau-System gibt es /usr/share/icons noch nicht (kommt erst mit den Symbolthemen)
+		mkdir -p /usr/share/icons
 		update-alternatives --install /usr/share/icons/vendor vendor-logos /usr/share/vela/vendor-logos 60
 		;;
 esac
