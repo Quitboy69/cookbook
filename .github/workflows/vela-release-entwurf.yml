@@ -1,0 +1,182 @@
+name: Vela Release-Entwurf
+
+# Legt aus einem fertigen ISO-Bau einen ENTWURF für ein GitHub-Release an.
+# Ein Entwurf ist nicht öffentlich: Ihn sehen nur Leute mit Schreibrechten an diesem Repository.
+# Hier wird nie etwas veröffentlicht. Das geschieht von Hand: Releases, Entwurf öffnen, "Publish release".
+#
+# Start: Actions, "Vela Release-Entwurf", "Run workflow". Die Vorgaben passen zum geprüften ISO (Lauf 48859006068).
+# Nach dem Anlegen werden (auf Wunsch) alle ISO-Artefakte des Repositories gelöscht, damit das ISO
+# nur noch im Entwurf liegt. Gelöscht wird erst, wenn der Entwurf vollständig hochgeladen und nachgeprüft ist.
+
+on:
+  workflow_dispatch:
+    inputs:
+      lauf:
+        description: "Nummer des ISO-Baus (Actions-Lauf), aus dem das ISO stammt"
+        required: true
+        default: "48859006068"
+      sha256:
+        description: "Erwartete SHA-256 des ISOs (stimmt sie nicht, bricht alles ab)"
+        required: true
+        default: "f33fbb74734a2d6b9bdb1f53236e98731cd4e8a173e7582358c34dd79d57abef"
+      tag:
+        description: "Tag des Releases (wird erst beim Veröffentlichen angelegt)"
+        required: true
+        default: "v24.04-nordwind"
+      quelle:
+        description: "Branch oder Commit, aus dem vela-linux/RELEASE.md (der Release-Text) stammt"
+        required: true
+        default: "ccr-fe7cd144-16vmlz"
+      artefakte_loeschen:
+        description: "Danach alle ISO-Artefakte dieses Repositories löschen (das ISO liegt dann nur noch im Entwurf)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write # Entwurf anlegen
+  actions: write # ISO-Artefakt lesen und auf Wunsch löschen
+
+concurrency:
+  group: vela-release-entwurf
+  cancel-in-progress: false
+
+jobs:
+  entwurf:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Eingaben prüfen
+        env:
+          LAUF: ${{ inputs.lauf }}
+          SHA: ${{ inputs.sha256 }}
+          TAG: ${{ inputs.tag }}
+          QUELLE: ${{ inputs.quelle }}
+        run: |
+          [[ "$LAUF" =~ ^[0-9]+$ ]] || { echo "::error::Die Lauf-Nummer muss eine Zahl sein."; exit 1; }
+          [[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "::error::Die SHA-256 muss aus 64 Kleinbuchstaben/Ziffern bestehen."; exit 1; }
+          [[ "$TAG" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "::error::Der Tag enthält unerlaubte Zeichen."; exit 1; }
+          [[ "$QUELLE" =~ ^[A-Za-z0-9._/-]+$ ]] || { echo "::error::Die Quelle enthält unerlaubte Zeichen."; exit 1; }
+
+      - name: Release-Text holen
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.quelle }}
+          sparse-checkout: vela-linux/RELEASE.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Speicherplatz freigeben
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache /usr/local/share/boost
+          df -h /
+
+      - name: ISO aus dem Bau-Lauf laden und prüfen
+        env:
+          LAUF: ${{ inputs.lauf }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          WORK="$RUNNER_TEMP/release"
+          mkdir -p "$WORK"
+          cd "$WORK"
+          gh run download "$LAUF" --name vela-linux-24.04-amd64 --dir "$WORK"
+          ls -l
+          # Je nach gh-Fassung liegt das ISO direkt im Ordner oder in einem Unterordner mit dem Artefaktnamen.
+          if [ ! -f vela-linux-24.04-amd64.iso ] && [ -f vela-linux-24.04-amd64/vela-linux-24.04-amd64.iso ]; then
+            mv vela-linux-24.04-amd64/vela-linux-24.04-amd64.iso .
+          fi
+          [ -f vela-linux-24.04-amd64.iso ] || { echo "::error::Im Artefakt fehlt vela-linux-24.04-amd64.iso."; exit 1; }
+          echo "$SHA  vela-linux-24.04-amd64.iso" | sha256sum -c - \
+            || { echo "::error::Die SHA-256 des geladenen ISOs weicht von der erwarteten ab. Falscher Lauf?"; exit 1; }
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+
+      - name: In zwei Teile teilen und Prüfsummen schreiben
+        env:
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          cd "$WORK"
+          N=vela-linux-24.04-amd64.iso
+          split -n 2 --numeric-suffixes=1 -a 1 "$N" "$N.part"
+          for t in "$N.part1" "$N.part2"; do
+            s=$(stat -c %s "$t")
+            echo "$t: $s Bytes"
+            [ "$s" -lt 2147483648 ] || { echo "::error::$t hat $s Bytes, GitHub erlaubt weniger als 2 GiB pro Datei."; exit 1; }
+          done
+          [ "$(cat "$N.part1" "$N.part2" | sha256sum | cut -d' ' -f1)" = "$SHA" ] \
+            || { echo "::error::Beide Teile zusammen ergeben nicht das geprüfte ISO."; exit 1; }
+          sha256sum "$N" "$N.part1" "$N.part2" | tee SHA256SUMS
+          rm -f "$N"
+
+      - name: Release-Text vorbereiten und gegen die Dateien prüfen
+        env:
+          LAUF: ${{ inputs.lauf }}
+        run: |
+          F="$GITHUB_WORKSPACE/vela-linux/RELEASE.md"
+          [ -f "$F" ] || { echo "::error::vela-linux/RELEASE.md fehlt in der gewählten Quelle."; exit 1; }
+          # Der Text für die Veröffentlichung steht zwischen den ersten beiden Trennstrichen, die Anleitung dahinter gehört nicht dazu.
+          awk '/^---$/ {n++; next} n==1' "$F" > "$WORK/notes.md"
+          TITLE=$(sed -n '1s/^# //p' "$F")
+          { [ -n "$TITLE" ] && [ -s "$WORK/notes.md" ]; } || { echo "::error::Titel oder Text in RELEASE.md nicht gefunden."; exit 1; }
+          if grep -q 'Anleitung: Release anlegen' "$WORK/notes.md"; then
+            echo "::error::Die Anleitung ist im Release-Text gelandet."; exit 1
+          fi
+          # Der Text nennt Prüfsummen und Herkunft. Sie müssen zu dem passen, was gleich hochgeladen wird.
+          while read -r h n; do
+            grep -q "$h" "$WORK/notes.md" || { echo "::error::Die Prüfsumme von $n steht nicht im Release-Text. Erst vela-linux/RELEASE.md anpassen."; exit 1; }
+          done < "$WORK/SHA256SUMS"
+          COMMIT=$(gh run view "$LAUF" --json headSha --jq .headSha)
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Der Commit des Laufs konnte nicht ermittelt werden."; exit 1; }
+          for v in "$COMMIT" "$LAUF"; do
+            grep -q "$v" "$WORK/notes.md" || { echo "::error::Der Release-Text nennt $v nicht (Herkunft). Erst vela-linux/RELEASE.md anpassen."; exit 1; }
+          done
+          { echo "TITLE=$TITLE"; echo "COMMIT=$COMMIT"; } >> "$GITHUB_ENV"
+
+      - name: Entwurf anlegen (nicht öffentlich)
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          cd "$WORK"
+          N=vela-linux-24.04-amd64.iso
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Den Tag $TAG gibt es schon. Nichts wurde verändert."; exit 1
+          fi
+          vorhanden=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq '.[].tag_name')
+          if grep -qx -- "$TAG" <<< "$vorhanden"; then
+            echo "::error::Zu $TAG gibt es schon ein Release oder einen Entwurf. Nichts wurde verändert."; exit 1
+          fi
+          URL=$(gh release create "$TAG" "$N.part1" "$N.part2" SHA256SUMS \
+            --draft --target "$COMMIT" --title "$TITLE" --notes-file notes.md)
+          echo "Entwurf: $URL"
+          # Nachprüfen: wirklich ein Entwurf, alle drei Dateien vollständig hochgeladen.
+          ID=$(gh api "repos/$GH_REPO/releases?per_page=100" --paginate --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id")
+          [[ "$ID" =~ ^[0-9]+$ ]] || { echo "::error::Der Entwurf wurde nicht (eindeutig) gefunden."; exit 1; }
+          gh api "repos/$GH_REPO/releases/$ID" --jq '.assets[] | "\(.name) \(.size) \(.state)"' | sort > assets.txt
+          for f in "$N.part1" "$N.part2" SHA256SUMS; do
+            grep -qx "$f $(stat -c %s "$f") uploaded" assets.txt \
+              || { echo "::error::$f ist im Entwurf nicht vollständig."; cat assets.txt; exit 1; }
+          done
+          {
+            echo "### Entwurf angelegt (nicht öffentlich)"
+            echo
+            echo "$URL"
+            echo
+            echo "Zum Veröffentlichen: Entwurf öffnen und „Publish release“ drücken."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: ISO-Artefakte löschen, damit niemand das ISO laden kann
+        if: ${{ inputs.artefakte_loeschen }}
+        run: |
+          ids=$(gh api "repos/$GH_REPO/actions/artifacts?name=vela-linux-24.04-amd64&per_page=100" --paginate --jq '.artifacts[].id')
+          n=0
+          for id in $ids; do
+            gh api -X DELETE "repos/$GH_REPO/actions/artifacts/$id" > /dev/null
+            echo "Artefakt $id gelöscht"
+            n=$((n + 1))
+          done
+          echo "$n ISO-Artefakt(e) gelöscht."
+          echo "Gelöscht: $n ISO-Artefakt(e)." >> "$GITHUB_STEP_SUMMARY"
