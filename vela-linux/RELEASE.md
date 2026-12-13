@@ -3,10 +3,6 @@
 Text für das GitHub-Release (zum Einfügen). Dateien dazu: `vela-linux-27.04-amd64.iso.part1`,
 `vela-linux-27.04-amd64.iso.part2` und `SHA256SUMS`. Anleitung zum Anlegen ganz unten.
 
-> **Noch nicht fertig:** Lauf, Commit, Größe und Prüfsummen stehen erst nach einem CI-Bau von 27.04 fest und sind
-> unten mit „…“ markiert. Der Workflow „Vela Release-Entwurf“ zeigt noch auf das alte ISO 24.04; mit diesem Text bricht
-> er bewusst ab, weil die Prüfsummen fehlen.
-
 ---
 
 Vela Linux 27.04 LTS ist eine eigenständige Distribution auf der Basis von Debian 13 „trixie“: eigener Kernel, GNOME 48
@@ -29,7 +25,7 @@ Sicherheitsupdates kommen von Debian, bis etwa Mitte 2028 vom Sicherheitsteam un
 
 ## Herunterladen
 
-GitHub erlaubt pro Datei höchstens 2 GiB, das ISO hat … GiB. Deshalb gibt es zwei Teile. Beide laden und zu einer
+GitHub erlaubt pro Datei höchstens 2 GiB, das ISO hat 3,6 GiB. Deshalb gibt es zwei Teile. Beide laden und zu einer
 Datei zusammenfügen:
 
 ```text
@@ -41,9 +37,9 @@ Prüfsumme (SHA-256) des fertigen ISOs, dazu `sha256sum -c SHA256SUMS` (Linux), 
 `certutil -hashfile vela-linux-27.04-amd64.iso SHA256` (Windows):
 
 ```text
-…  vela-linux-27.04-amd64.iso
-…  vela-linux-27.04-amd64.iso.part1
-…  vela-linux-27.04-amd64.iso.part2
+94dd973c35ed36a6e299649360344f75536ce4d23bae02d48e74079763442b7a  vela-linux-27.04-amd64.iso
+7d31853d86a8c3f067c8d689a5d9920d5fec79319ea6a915404272c47e620bb1  vela-linux-27.04-amd64.iso.part1
+3733040c6817cf928ce92a8f4ad34a8e42995b0624c8d840e6eac0a9ca9233f7  vela-linux-27.04-amd64.iso.part2
 ```
 
 Danach auf einen USB-Stick schreiben (Rufus im DD-Modus, balenaEtcher oder `dd`) oder in einer VM starten.
@@ -64,11 +60,20 @@ Das ISO startet per UEFI und BIOS.
 
 ## Stand der Tests
 
-Wird eingetragen, sobald das ISO aus dem CI-Lauf selbst getestet ist.
+Getestet in virtuellen Maschinen (QEMU), nicht auf echter Hardware:
+
+- **Dieses ISO aus dem CI-Lauf:** Live-System per UEFI mit Secure Boot (der von Debian signierte Ersatzkernel startet
+  automatisch) und per BIOS mit dem Ersatzkernel, jeweils bis zum GNOME-Desktop.
+- **Ein lokal gebautes ISO desselben Stands:** Installation per UEFI auf Btrfs, Neustart, automatische und manuelle
+  Schnappschüsse, Start eines Schnappschusses aus dem Startmenü und `vela-snapshot zurueck`.
+- **Offen:** der eigene Vela-Kernel mit GNOME. In der VM (emulierte CPU mit AVX2, nur Software-Grafik) startet er,
+  die Software-Grafik stürzt dort aber ab und GNOME zeigt „Leider ist ein Problem aufgetreten“. Ob das an der
+  Emulation liegt oder auch echte Rechner betrifft, ist nicht geklärt. Ausweg: im Startmenü den Ersatzkernel wählen.
+  Ebenfalls nicht getestet: Verschlüsselung und echte Hardware.
 
 ## Herkunft
 
-Gebaut von GitHub Actions (Lauf …, Commit …, …), das Protokoll des Laufs ist einsehbar. Die Pakete stammen aus den
+Gebaut von GitHub Actions (Lauf 49086620245, Commit eec67f240b44382da9bd0f809f400c05d9dd776e, 13.12.2026), das Protokoll des Laufs ist einsehbar. Die Pakete stammen aus den
 Debian-Archiven (trixie, trixie-updates, trixie-security und für Kernel, Firmware und Mesa trixie-backports), Firefox
 aus Mozillas APT-Quelle. Build-Skripte, Kernel-Bau und alle Vela-Anpassungen liegen im Ordner `vela-linux` dieses
 Repositories.
@@ -78,9 +83,8 @@ Repositories.
 ## Anleitung: Release anlegen (nicht Teil des Release-Texts)
 
 **Vorher:** Das ISO aus dem CI-Lauf selbst in einer VM starten (Live-System, Installation), dann Lauf, Commit, Datum,
-Größe und die drei Prüfsummen oben eintragen. Der Workflow „Vela Release-Entwurf“ (`.github/workflows/vela-release-entwurf.yml`,
-Pull Request 1) ist noch auf 24.04 eingestellt: Artefaktname, Dateinamen, Tag und Vorgaben müssen auf
-`vela-linux-27.04-amd64` bzw. `v27.04-nordwind` umgestellt werden.
+Größe und die drei Prüfsummen oben eintragen (für Lauf 49086620245 erledigt). Der Workflow „Vela Release-Entwurf“
+ist auf 27.04 eingestellt, sobald die Fassung vom Branch `ccr-fe7cd144-16vmlz-release-workflow` auf `main` liegt.
 
 **Weg 1, mit dem Workflow „Vela Release-Entwurf“ (nichts herunterzuladen):**
 
