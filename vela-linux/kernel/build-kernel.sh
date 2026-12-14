@@ -63,11 +63,13 @@ cp "$BASE" .config
 grep -v '^\s*#' "$HERE/vela.config" | sed '/^\s*$/d' | while read -r zeile; do eval "scripts/config $zeile"; done
 make olddefconfig >/dev/null
 for pruef in CONFIG_PREEMPT=y CONFIG_DEFAULT_TCP_CONG=\"bbr\" CONFIG_BTRFS_FS=y CONFIG_BLK_DEV_NVME=y CONFIG_MODULE_SIG_ALL=y \
-	'CONFIG_LOCALVERSION="-vela"' CONFIG_NR_CPUS=256 CONFIG_NTSYNC=y 'CONFIG_SYSTEM_TRUSTED_KEYS=""'; do
+	'CONFIG_LOCALVERSION="-vela"' CONFIG_HZ=1000 CONFIG_RCU_LAZY=y CONFIG_NR_CPUS=256 CONFIG_NTSYNC=y 'CONFIG_SYSTEM_TRUSTED_KEYS=""'; do
 	grep -qxF "$pruef" .config || { echo "Konfiguration nicht übernommen: $pruef" >&2; exit 1; }
 done
 grep -q '^CONFIG_X86_NATIVE_CPU=y' .config && { echo "X86_NATIVE_CPU würde für den Baurechner optimieren" >&2; exit 1; }
 cp .config "$OUT/config-vela"
+# Nur die Konfiguration prüfen (Minuten statt Stunden): VELA_NUR_KONFIG=1 build-kernel.sh …
+[ -z "${VELA_NUR_KONFIG:-}" ] || { say "Konfiguration geprüft, kein Bau (VELA_NUR_KONFIG)"; exit 0; }
 
 # Compiler-Optimierung: KCFLAGS steht in KBUILD_CFLAGS hinter -march=x86-64 und gewinnt damit.
 # Vektorbefehle bleiben im Kernel aus (-mno-sse/-mno-avx), es geht um BMI1/2, LZCNT, MOVBE, POPCNT.
