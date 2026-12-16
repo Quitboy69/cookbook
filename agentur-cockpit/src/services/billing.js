@@ -5,7 +5,7 @@ import { getSettings, saveSettings } from '../settings.js';
 export const PAYMENT_METHODS = { ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' };
 
 export const STATUS_LABELS = {
-  test: 'Testphase',
+  test: 'Probezeit',
   aktiv: 'Aktiv',
   ueberfaellig: 'Zahlung überfällig',
   pausiert: 'Pausiert',

@@ -250,3 +250,52 @@ test('CSV-Export: Excel-sicher (Formeln, Trennzeichen, Anfuehrungszeichen)', () 
   assert.equal(r2, '"Mo ""Bart""",,0');
   assert.equal(toCsv([]), '');
 });
+
+test('Workflows je Firma: Regel laeuft bei passender Anfrage, Entwurf aus einem Satz', async () => {
+  const rules = await import('../src/services/rules.js');
+  const cid = createClient({ name: 'Elektro Regel', category: 'elektriker', email: 'chef@example.org' });
+  const c = get('SELECT * FROM clients WHERE id = ?', cid);
+  assert.throws(() => rules.saveRule(cid, { event: 'anfrage', steps: [] }), /Mindestens einen Schritt/);
+  assert.throws(() => rules.saveRule(cid, { event: 'anfrage', steps: [{ type: 'webhook', text: 'http://unsicher' }] }), /https/);
+  const id = rules.saveRule(cid, { name: 'Notfall', event: 'anfrage', cond_urgent: 1, steps: [{ type: 'aufgabe', text: 'NOTFALL: {name} anrufen ({telefon})' }, { type: 'mail_betrieb', text: '{nachricht}' }] });
+  const tasksOf = () => all('SELECT * FROM tasks WHERE client_id = ?', cid);
+  assert.equal(await rules.runRules(c, 'anfrage', { name: 'Eva', phone: '0664 1', message: 'Frage', urgent: false, category: 'frage' }), 0);
+  assert.equal(await rules.runRules(c, 'anfrage', { name: 'Eva', phone: '0664 1', message: 'Kein Strom!', urgent: true, category: 'notfall' }), 1);
+  assert.equal(tasksOf().length, 1);
+  assert.equal(tasksOf()[0].title, 'NOTFALL: Eva anrufen (0664 1)');
+  assert.equal(tasksOf()[0].priority, 'hoch');
+  assert.ok(get("SELECT 1 AS x FROM outbox WHERE recipient = 'chef@example.org' AND body = 'Kein Strom!'"));
+  assert.equal(get("SELECT status FROM executions WHERE workflow = 'regel' AND client_id = ?", cid).status, 'ok');
+  // ausgeschaltet -> laeuft nicht
+  run('UPDATE rules SET active = 0 WHERE id = ?', id);
+  assert.equal(await rules.runRules(c, 'anfrage', { name: 'Eva', message: 'x', urgent: true }), 0);
+  const d = rules.draftFromText('Wenn ein Termin storniert wird, dem Betrieb Bescheid geben und Aufgabe anlegen');
+  assert.equal(d.event, 'storno');
+  assert.deepEqual(d.steps.map((s) => s.type), ['mail_betrieb', 'aufgabe']);
+});
+
+test('Workflows: ohne Verbindung geht nichts verloren, ein Fehler stoppt die anderen Schritte nicht', async () => {
+  const rules = await import('../src/services/rules.js');
+  const cid = createClient({ name: 'Ohne Mail GmbH', category: 'installateur' });
+  run('UPDATE clients SET email = NULL, notify_email = NULL WHERE id = ?', cid);
+  const c = get('SELECT * FROM clients WHERE id = ?', cid);
+  const id = rules.saveRule(cid, { name: 'Melden', event: 'buchung', steps: [{ type: 'mail_betrieb', text: 'x' }, { type: 'telegram', text: 'Neue Buchung von {name}' }] });
+  assert.equal(await rules.runRules(c, 'buchung', { name: 'Tom', service: 'Wartung', date: '2026-12-20', start: '09:00' }), 1);
+  const ex = get("SELECT * FROM executions WHERE workflow = 'regel' AND client_id = ? ORDER BY id DESC", cid);
+  assert.equal(ex.status, 'fehler'); // der Betrieb hat keine E-Mail-Adresse ...
+  assert.match(ex.detail, /keine E-Mail-Adresse/);
+  assert.equal(ex.mode, 'buchung');
+  const tasks = all('SELECT * FROM tasks WHERE client_id = ?', cid);
+  assert.equal(tasks.length, 1); // ... die Nachricht kommt trotzdem an: ohne Telegram als Aufgabe im Cockpit
+  assert.match(tasks[0].title, /Neue Buchung von Tom/);
+  assert.equal(tasks[0].priority, 'hoch');
+  // Manuell ausfuehren: markiert, Modus "manuell", Hinweis statt Fehler
+  await rules.runRules(c, 'buchung', rules.sampleData(rules.getRule(id)), { only: rules.getRule(id) });
+  const manual = get("SELECT * FROM executions WHERE workflow = 'regel' AND client_id = ? ORDER BY id DESC", cid);
+  assert.equal(manual.mode, 'manuell');
+  assert.equal(manual.status, 'ok');
+  assert.match(manual.detail, /Telegram nicht verbunden/);
+  assert.match(all('SELECT * FROM tasks WHERE client_id = ? ORDER BY id DESC', cid)[0].title, /^\[Probelauf\]/);
+  // Entwurf aus einem Satz bekommt einen kurzen Namen
+  assert.equal(rules.draftFromText('Wenn jemand ein Angebot will, dem Kunden bestätigen, Aufgabe anlegen und mir sofort Bescheid geben').name, 'Angebot / Preis: Antwort + Aufgabe + Meldung');
+});

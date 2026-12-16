@@ -218,6 +218,12 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
+NEU IN 0.5 (Automations-Dashboard: ein Dashboard, in jede Firma einsteigen)
+   Automationen → Firma wählen → Workflows als verbundene Bausteine bauen: selbst, per
+   Vorlage oder in einem Satz mit dem KI-Assistenten. Dazu Ausführungsverlauf, Status,
+   Verbindungen, Webhooks und Statistik je Firma. Eingeschaltete Workflows laufen von
+   selbst bei jeder Anfrage, jeder Buchung und jedem Storno.
+
 NEU IN 0.4 (alles aus dem Businessplan, neues dunkles Design – umschaltbar mit ◐ unten links)
    Leistungen & Preise, Angebote, Kunden-Websites und Demo-Websites, Anfragen-Automation,
    Automationen mit Webhooks, Social Media, Kalender, Aufgaben & IT-Service, Kunden-Portal,

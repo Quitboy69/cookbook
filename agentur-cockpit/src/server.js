@@ -18,6 +18,7 @@ import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBo
 import { registerBusiness } from './routes/admin-business.js';
 import { registerCalendar } from './routes/admin-calendar.js';
 import { registerClientExtras } from './routes/admin-client-extras.js';
+import { registerAutomations } from './routes/admin-automations.js';
 import { registerClients } from './routes/admin-clients.js';
 import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
@@ -43,6 +44,7 @@ export function buildRouter() {
   registerCalendar(r);
   registerSocial(r);
   registerClientExtras(r);
+  registerAutomations(r);
 
   r.get('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');

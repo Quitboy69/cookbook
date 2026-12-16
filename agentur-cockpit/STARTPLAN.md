@@ -75,7 +75,7 @@ Der ChatGPT-Plan rechnet mit **3.000–4.000 €** (Budget 200 / 300 / 300 / 500
 
 **Woche 2 – Besuche**
 * Pro Tag 5–10 Betriebe besuchen, **vormittags unter der Woche** (nicht zur Stoßzeit).
-* Ablauf: Website-Check überreichen, eine Frage stellen („Wie oft klingelt das Telefon, während Sie schneiden?“), die Demo am Handy zeigen und die Testphase anbieten.
+* Ablauf: Website-Check überreichen, eine Frage stellen („Wie oft klingelt das Telefon, während Sie schneiden?“), die Demo am Handy zeigen und die Probezeit anbieten.
 * Gesprächsleitfaden: Lead öffnen → „Ansprache vorbereiten“ → „Besuch“.
 * Ziel: **3 Pilotkunden**. Dafür gibt es 1 Monat gratis, im Gegenzug ein Foto und ein Zitat als Referenz.
 
@@ -85,7 +85,7 @@ Der ChatGPT-Plan rechnet mit **3.000–4.000 €** (Budget 200 / 300 / 300 / 500
 * Kalender-Abo auf dem Handy des Betriebs einrichten.
 
 **Woche 4 – Umwandeln & weiterempfehlen lassen**
-* Kurz vor Ende der Testphase zeigen, wie viele Buchungen online kamen. Danach die erste Zahlung erfassen.
+* Kurz vor Ende der Probezeit zeigen, wie viele Buchungen online kamen. Danach die erste Zahlung erfassen.
 * Nach Empfehlungen fragen: „Kennen Sie jemanden, dem das auch Zeit sparen würde?“ Biete dafür einen Gratismonat pro geworbenem Kunden an.
 * Nächste Stadt oder Branche durchsuchen.
 

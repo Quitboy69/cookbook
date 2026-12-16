@@ -79,7 +79,7 @@ export const TASK_TEMPLATES = {
       'Woche 3: 100 Unternehmen in der Umgebung mit der Lead-Suche finden',
       'Woche 3: Schwache Websites / fehlende Online-Buchung markieren und Verbesserungsvorschläge erstellen',
       'Woche 3: Betriebe telefonisch oder persönlich ansprechen (Report + Demo-Website zeigen)',
-      'Woche 4: Demos und Testphasen starten',
+      'Woche 4: Demos und Probezeiten starten',
       'Woche 4: Angebote nachfassen',
       'Ziel: 3 zahlende Kunden',
     ],

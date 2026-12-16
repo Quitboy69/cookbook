@@ -33,7 +33,7 @@ export function registerBusiness(r) {
   r.post('/admin/aufgaben/:id', taskUpdate);
   r.post('/admin/it-inventar', assetCreate);
   r.post('/admin/it-inventar/:id/loeschen', assetDelete);
-  r.get('/admin/automationen', automationsPage);
+  r.get('/admin/automationen/system', automationsPage);
   r.get('/admin/export/:what', exportCsv);
 }
 

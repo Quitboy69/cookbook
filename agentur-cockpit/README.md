@@ -18,7 +18,7 @@ Deine eigene Software für eine **KI- & Digitalagentur**: Du findest lokale Betr
 | **Vergleich & Verkauf** | Ist-Zustand und Verbesserung nebeneinander, ein **druckbarer Website-Check** zum Mitnehmen, Gesprächsleitfaden, Brief und Telefon-Leitfaden. Mit KI werden die Texte persönlicher. |
 | **Buchungs-Assistent** | Chat-Widget für die Kunden-Website (eine Zeile Code) plus fertige **Buchungsseite** für Firmen ohne Website. Es gibt keine Doppelbuchungen. Öffnungszeiten, Urlaub, Vorlaufzeit und parallele Termine (Stühle) werden berücksichtigt. |
 | **Für deine Kunden** | Alle Termine landen automatisch im Handy-Kalender des Betriebs (Kalender-Abo). Dazu kommen E-Mail-Benachrichtigungen, Bestätigungen und Erinnerungen an Endkunden sowie ein Storno-Link. |
-| **Abos & Geld** | Testphase, Monatspreis, „bezahlt bis“, Kulanzfrist und **automatische Pause bei Nichtzahlung**. Dazu Rechnungen als PDF (Kleinunternehmer DE/AT), Umsatz-Übersicht (MRR) und optional Stripe. |
+| **Abos & Geld** | Probezeit, Monatspreis, „bezahlt bis“, Kulanzfrist und **automatische Pause bei Nichtzahlung**. Dazu Rechnungen als PDF (Kleinunternehmer DE/AT), Umsatz-Übersicht (MRR) und optional Stripe. |
 | **DSGVO** | Buchungs- und Anfragedaten werden nach X Tagen automatisch anonymisiert. Es gibt kein Tracking und eine Muster-Datenschutzseite je Kunde. Buchungsdaten gehen nie an die KI. |
 
 ### Alles aus dem Businessplan (die fünf Geschäftsmodelle)
@@ -73,6 +73,18 @@ npm start
 
 ---
 
+## Automations-Dashboard: Workflows für jede Firma
+
+Unter **Automationen** gibt es ein einziges Dashboard für alle Firmen. Oben wählst du die Firma und steigst ein. Dann siehst du nur ihre Daten:
+
+* **Workflows als verbundene Bausteine**: Auslöser (neue Anfrage, neue Buchung, Storno) → Bedingung (Kategorie, dringend, Stichwort) → bis zu fünf Schritte (Antwort an die Person, E-Mail an den Betrieb, Aufgabe, Nachricht an dich, Weitergabe an ein anderes System per https).
+* **Drei Wege zum Workflow**: selbst zusammenklicken, eine fertige Vorlage einschalten oder dem KI-Assistenten in einem Satz sagen, was passieren soll. Der Entwurf des Assistenten ist zuerst ausgeschaltet. Du prüfst ihn und schaltest ihn ein.
+* **Ausführungsverlauf** mit Status, Startzeit, Dauer und Modus. Dazu kommen Erfolgsquote, Webhook-Auslöser und Statistik der Firma.
+* **Ehrlicher Status**: Jeder Schritt meldet, ob er wirklich rausging. Ist E-Mail oder Telegram noch nicht verbunden, steht im Verlauf ein gelber Hinweis. Die Mail liegt dann im Protokoll und die Nachricht als Aufgabe im Cockpit, es geht also nichts verloren. Ein Fehler in einem Schritt stoppt die anderen Schritte nicht.
+* **Nur solange bezahlt wird**: Ist eine Firma pausiert, sind Formular und Buchung gesperrt. Dann läuft auch kein Workflow.
+
+Eingeschaltete Workflows laufen von selbst bei jedem passenden Ereignis. „Jetzt ausführen“ startet einen Workflow sofort mit Beispieldaten. Aufgaben und Nachrichten daraus sind mit `[Probelauf]` markiert, eine E-Mail an Kund:innen geht dabei nicht raus.
+
 ## Dein Ablauf im Alltag
 
 1. **Leads → Leads suchen**: z. B. „Friseur / Barbier“ in deiner Stadt, Umkreis 5 km.
@@ -81,7 +93,7 @@ npm start
    * Oben stehen die besten Chancen: keine Website, schlechte Website oder Buchung nur per Telefon/WhatsApp.
 3. Lead öffnen und **„Website-Check drucken“** klicken. Das ist deine Eintrittskarte für den Besuch.
 4. Auf **„Demo/Kunde anlegen“** klicken. Leistungen und Öffnungszeiten werden übernommen und Standard-Leistungen der Branche eingetragen. Jetzt kannst du die **Buchungsseite auf dem Handy zeigen**.
-5. Gefällt es dem Betrieb, laufen 14 Tage Testphase. Danach **Zahlung erfassen**, dann läuft der Assistent weiter.
+5. Gefällt es dem Betrieb, laufen 14 Tage Probezeit. Danach **Zahlung erfassen**, dann läuft der Assistent weiter.
 6. Zahlt jemand nicht, folgt nach der Kulanzfrist die automatische Pause. Bereits gebuchte Termine bleiben im Kalender des Betriebs sichtbar.
 
 **Mehr verkaufen als nur den Buchungsbot:**

@@ -3,6 +3,9 @@ import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
 import { forwardEvent, logExecution } from './automations.js';
+import { runRules } from './rules.js';
+
+const ruleData = (b) => ({ name: b.customer_name, email: b.customer_email, phone: b.customer_phone, message: b.note || '', service: b.service_name, date: b.date, start: b.start });
 import { serviceState } from './billing.js';
 import { notifyAdmin, sendMail } from './notify.js';
 import { availableSlots } from './slots.js';
@@ -78,6 +81,7 @@ export function createBooking(client, input, { source = 'widget', force = false 
 
   logEvent('buchung', `${client.name}: ${service.name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
   logExecution('buchung', source, 'ok', performance.now() - t0, null, client.id);
+  runRules(client, 'buchung', ruleData(booking));
   // Benachrichtigungen laufen im Hintergrund – die Buchung ist bereits gespeichert.
   notifyBooking(client, booking).catch(() => {});
   const forwardUrl = get("SELECT value FROM client_meta WHERE client_id = ? AND key = 'forward_url'", client.id)?.value;
@@ -134,6 +138,7 @@ export function cancelBooking(bookingId, { by = 'admin' } = {}) {
   run("UPDATE bookings SET status = 'storniert' WHERE id = ?", bookingId);
   const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);
   logEvent('buchung', `${client?.name}: Termin ${formatDateDE(b.date)} ${b.start} storniert (${by})`, { clientId: b.client_id });
+  if (client) runRules(client, 'storno', ruleData(b));
   if (by === 'kunde' && client?.notify_email) {
     sendMail({
       to: client.notify_email,

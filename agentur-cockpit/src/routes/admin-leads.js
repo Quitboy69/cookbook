@@ -357,7 +357,7 @@ function toClient(ctx) {
   const id = Number(ctx.params.id);
   try {
     const clientId = convertLead(id);
-    redirectMsg(ctx.res, `/admin/kunden/${clientId}`, 'Kunde in Testphase angelegt. Leistungen, Preise und Öffnungszeiten prüfen – dann Demo zeigen!');
+    redirectMsg(ctx.res, `/admin/kunden/${clientId}`, 'Kunde in Probezeit angelegt. Leistungen, Preise und Öffnungszeiten prüfen – dann Demo zeigen!');
   } catch (err) {
     redirectMsg(ctx.res, `/admin/leads/${id}`, err.message, 'err');
   }

@@ -12,7 +12,8 @@ import { forwardEvent, logExecution, track, webhookToken } from '../services/aut
 import { serviceState } from '../services/billing.js';
 import { AREAS, BILLING, clientMeta, products } from '../services/catalog.js';
 import { clientServices, hoursSummary } from '../services/clients.js';
-import { INQUIRY_CATEGORIES, INQUIRY_STATUS, InquiryError, receiveInquiry, validateInquiry } from '../services/inquiries.js';
+import { INQUIRY_CATEGORIES, INQUIRY_STATUS, InquiryError, receiveInquiry, validateInquiry, categorize } from '../services/inquiries.js';
+import { runRules } from '../services/rules.js';
 import { CATEGORIES } from '../services/leadfinder.js';
 import { analyzeLead } from '../services/leads.js';
 import { notifyAdmin } from '../services/notify.js';
@@ -83,6 +84,7 @@ export async function handleInquiry(client, input, source) {
     }
   }
   const id = await track('anfrage', source, () => receiveInquiry(client, clean, { source, autoAnswer }), { clientId: client.id });
+  runRules(client, 'anfrage', { ...clean, ...categorize(clean.message) });
   if (meta.forward_url) {
     const inq = get('SELECT * FROM inquiries WHERE id = ?', id);
     forwardEvent(

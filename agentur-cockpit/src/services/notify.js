@@ -54,9 +54,13 @@ export async function sendMail({ to, subject, text, replyTo }) {
   }
 }
 
+export function telegramConfigured() {
+  return Boolean(config.telegram.token && config.telegram.chatId);
+}
+
 /** Kurze Nachricht an dich (Telegram), falls eingerichtet. */
 export async function notifyAdmin(text) {
-  if (!config.telegram.token || !config.telegram.chatId) return false;
+  if (!telegramConfigured()) return false;
   try {
     const res = await fetch(`https://api.telegram.org/bot${config.telegram.token}/sendMessage`, {
       method: 'POST',

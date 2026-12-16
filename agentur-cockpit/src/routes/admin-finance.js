@@ -144,7 +144,7 @@ function finance(ctx) {
           <td>${p.invoice_no ? html`<a href="/admin/rechnung/${p.id}" target="_blank">${p.invoice_no}</a>` : '–'}</td></tr>`)}
       </tbody></table></div>`
       : empty('Noch keine Zahlungen erfasst.')}
-    <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).join(' · ')}. Der Bot läuft nur bei Testphase, Aktiv oder Überfällig (Kulanzfrist).</p>
+    <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).join(' · ')}. Der Bot läuft nur bei Probezeit, Aktiv oder Überfällig (Kulanzfrist).</p>
   </section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Finanzen', active: 'finanzen', body }));
 }
@@ -265,7 +265,7 @@ function settingsPage(ctx) {
     <section class="card">
       <h2>Abo-Standards</h2>
       <div class="row">${input('Standard-Paket', 'default_plan_name', s.default_plan_name)}${input('Standard-Monatspreis (€)', 'default_price', money(s.default_price_cents, { withSymbol: false }))}</div>
-      <div class="row">${input('Testphase (Tage)', 'trial_days', s.trial_days, { type: 'number' })}${input('Kulanzfrist bei Zahlungsverzug (Tage)', 'grace_days', s.grace_days, { type: 'number', help: 'Danach pausiert der Bot automatisch.' })}</div>
+      <div class="row">${input('Probezeit (Tage)', 'trial_days', s.trial_days, { type: 'number' })}${input('Kulanzfrist bei Zahlungsverzug (Tage)', 'grace_days', s.grace_days, { type: 'number', help: 'Danach pausiert der Bot automatisch.' })}</div>
     </section>
     <section class="card">
       <h2>Sonstiges</h2>

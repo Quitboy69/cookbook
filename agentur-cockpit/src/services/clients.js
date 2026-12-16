@@ -91,7 +91,7 @@ export function hoursSummary(client) {
   return WEEKDAY_ORDER.map((k) => `${WEEKDAY_LABELS[k]}: ${hours[k] || 'geschlossen'}`).join('\n');
 }
 
-/** Neuen Kunden anlegen (startet in der Testphase). */
+/** Neuen Kunden anlegen (startet in der Probezeit). */
 export function createClient(data, { withTemplates = true } = {}) {
   const s = getSettings();
   const tz = data.timezone || s.default_timezone || 'Europe/Berlin';
@@ -124,12 +124,12 @@ export function createClient(data, { withTemplates = true } = {}) {
         insertRow('services', { client_id: id, name, duration_min: duration, price_cents: price, sort: i });
       });
     }
-    logEvent('kunde', `Kunde "${data.name}" angelegt (Testphase)`, { clientId: id });
+    logEvent('kunde', `Kunde "${data.name}" angelegt (Probezeit)`, { clientId: id });
     return id;
   });
 }
 
-/** Lead in einen Kunden (Testphase) umwandeln – Daten werden uebernommen. */
+/** Lead in einen Kunden (Probezeit) umwandeln – Daten werden uebernommen. */
 export function convertLead(leadId) {
   const lead = get('SELECT * FROM leads WHERE id = ?', leadId);
   if (!lead) throw new Error('Lead nicht gefunden');

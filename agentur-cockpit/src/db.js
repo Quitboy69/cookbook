@@ -264,6 +264,18 @@ CREATE TABLE IF NOT EXISTS expenses (
   amount_cents INTEGER NOT NULL,
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS rules (
+  id            INTEGER PRIMARY KEY,
+  client_id     INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  name          TEXT NOT NULL,
+  event         TEXT NOT NULL,
+  cond_category TEXT,
+  cond_urgent   INTEGER NOT NULL DEFAULT 0,
+  cond_keyword  TEXT,
+  steps_json    TEXT NOT NULL DEFAULT '[]',
+  active        INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS executions (
   id          INTEGER PRIMARY KEY,
   workflow    TEXT NOT NULL,

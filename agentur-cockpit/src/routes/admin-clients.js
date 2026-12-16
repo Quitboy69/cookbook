@@ -70,7 +70,7 @@ function newForm(ctx) {
     <div class="row">${input('Telefon', 'phone', '', { type: 'tel' })}${input('E-Mail (für Buchungs-Benachrichtigungen)', 'email', '', { type: 'email' })}</div>
     ${input('Straße & Nr.', 'street')}
     <div class="row">${input('PLZ', 'postcode')}${input('Ort', 'city')}</div>
-    <button class="btn primary">Anlegen (startet mit ${getSettings().trial_days} Tagen Testphase)</button>
+    <button class="btn primary">Anlegen (startet mit ${getSettings().trial_days} Tagen Probezeit)</button>
   </form></section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Kunde anlegen', active: 'kunden', body }));
 }
@@ -111,7 +111,7 @@ function detail(ctx) {
   const back = `/admin/kunden/${c.id}`;
 
   const actions = html`<a class="btn" href="/b/${c.slug}" target="_blank">Buchungsseite ansehen ↗</a>
-    <a class="btn" href="/admin/kalender?kunde=${c.id}">Kalender</a><a class="btn" href="/admin/social?kunde=${c.id}">Social Media</a>`;
+    <a class="btn primary" href="/admin/automationen?kunde=${c.id}">⚡ Automationen</a><a class="btn" href="/admin/kalender?kunde=${c.id}">Kalender</a><a class="btn" href="/admin/social?kunde=${c.id}">Social Media</a>`;
 
   const body = html`
   <section class="card status-card ${st.running ? 'running' : 'stopped'}">
@@ -147,7 +147,7 @@ function detail(ctx) {
       </form>
       <div class="btn-row">
         ${st.status !== 'pausiert' && st.status !== 'gekuendigt' ? postButton(ctx, `/admin/kunden/${c.id}/status`, 'Pausieren', { cls: 'btn small', fields: { status: 'pausiert' }, confirm: 'Bot pausieren? Online-Buchung wird sofort deaktiviert.' }) : ''}
-        ${postButton(ctx, `/admin/kunden/${c.id}/status`, st.status === 'test' ? 'Test +' + s.trial_days + ' Tage' : 'Testphase starten', { cls: 'btn small', fields: { status: 'test', verlaengern: '1' } })}
+        ${postButton(ctx, `/admin/kunden/${c.id}/status`, st.status === 'test' ? 'Probezeit +' + s.trial_days + ' Tage' : 'Probezeit starten', { cls: 'btn small', fields: { status: 'test', verlaengern: '1' } })}
         ${st.status !== 'gekuendigt' ? postButton(ctx, `/admin/kunden/${c.id}/status`, 'Gekündigt', { cls: 'btn small danger', fields: { status: 'gekuendigt' }, confirm: 'Kunde als gekündigt markieren? Der Bot wird abgeschaltet.' }) : ''}
       </div>
       <h3>Zahlungsverlauf</h3>
@@ -410,7 +410,7 @@ function changeStatus(ctx) {
     const t = today(c.timezone);
     const base = c.status === 'test' && c.paid_until && c.paid_until > t ? c.paid_until : t;
     run("UPDATE clients SET status = 'test', paid_until = ?, auto_paused = 0, updated_at = datetime('now') WHERE id = ?", addDays(base, days), c.id);
-    return redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, `Testphase bis ${formatDateDE(addDays(base, days))}`);
+    return redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, `Probezeit bis ${formatDateDE(addDays(base, days))}`);
   }
   setClientStatus(c.id, status);
   redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, `Status: ${STATUS_LABELS[status]}`);

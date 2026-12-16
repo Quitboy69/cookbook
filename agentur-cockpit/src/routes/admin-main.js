@@ -56,7 +56,7 @@ function dashboard(ctx) {
 
   const todo = [
     ...fin.overdue.map((c) => html`<li><a href="/admin/kunden/${c.id}#abo">${c.name}</a> – Zahlung überfällig seit ${formatDateDE(c.paid_until)} ${statusBadge('ueberfaellig')}</li>`),
-    ...trialsEnding.map((c) => html`<li><a href="/admin/kunden/${c.id}#abo">${c.name}</a> – Testphase endet ${diffDays(c.paid_until, t) < 0 ? 'abgelaufen' : `am ${formatDateDE(c.paid_until)}`}: jetzt nachfassen!</li>`),
+    ...trialsEnding.map((c) => html`<li><a href="/admin/kunden/${c.id}#abo">${c.name}</a> – Probezeit endet ${diffDays(c.paid_until, t) < 0 ? 'abgelaufen' : `am ${formatDateDE(c.paid_until)}`}: jetzt nachfassen!</li>`),
     ...followUps.map((l) => html`<li><a href="/admin/leads/${l.id}">${l.name}</a> – Wiedervorlage ${formatDateDE(l.next_action_at)}</li>`),
     ...(inq.dringend ? [html`<li><a href="/admin/anfragen?status=neu">${inq.dringend} dringende Anfrage(n)</a> bei deinen Kunden</li>`] : []),
     ...due.map((x) => html`<li><a href="/admin/aufgaben${x.client_id ? `?kunde=${x.client_id}` : ''}">${x.title}</a>${x.client_name ? ` – ${x.client_name}` : ''} <small class="muted">fällig ${formatDateDE(x.due_date)}</small></li>`),
@@ -84,7 +84,7 @@ function dashboard(ctx) {
   </section>
   <section class="kpis">
     <div class="kpi"><span>Monatlicher Umsatz (MRR)</span><strong>${money(fin.mrr)}</strong><small>${fin.byStatus.aktiv + fin.byStatus.ueberfaellig} zahlende Kunden</small></div>
-    <div class="kpi"><span>In Testphase</span><strong>${fin.byStatus.test}</strong><small>Potenzial +${money(fin.potential)}/Monat</small></div>
+    <div class="kpi"><span>In Probezeit</span><strong>${fin.byStatus.test}</strong><small>Potenzial +${money(fin.potential)}/Monat</small></div>
     <div class="kpi ${fin.overdue.length ? 'warn' : ''}"><span>Zahlung überfällig</span><strong>${fin.overdue.length}</strong><small>${fin.byStatus.pausiert} pausiert</small></div>
     <div class="kpi"><span>Offene Leads</span><strong>${leadsOpen}</strong><small>${queue ? `${queue} Analysen laufen` : 'bereit zum Kontaktieren'}</small></div>
     <div class="kpi"><span>Buchungen (7 Tage)</span><strong>${upcomingCount}</strong><small>über alle Kunden</small></div>

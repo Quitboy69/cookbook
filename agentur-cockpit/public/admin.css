@@ -267,6 +267,53 @@ tr.own td { background: var(--accent-soft); }
 .cal-card { overflow-x: auto; }
 
 
+
+/* ---- Automations-Dashboard (Stil n8n) mit Firmenauswahl ---- */
+.co-switch { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.co-chip { display: inline-flex; gap: .45rem; align-items: center; padding: .42rem .9rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--text); font-size: .88rem; transition: all .15s; }
+.co-chip:hover { border-color: var(--accent); text-decoration: none; }
+.co-chip.on { background: var(--grad); color: #fff; border-color: transparent; box-shadow: 0 8px 20px var(--glow); }
+.co-chip b { font-size: .72rem; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 0 .45rem; }
+.co-chip.on b { background: rgba(255, 255, 255, .25); color: #fff; }
+.co-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+a.co-card { display: flex; flex-direction: column; gap: .15rem; color: var(--text); margin: 0; transition: transform .15s, border-color .15s; }
+a.co-card:hover { text-decoration: none; transform: translateY(-3px); border-color: var(--accent-line); }
+.n8n { display: grid; grid-template-columns: 236px minmax(0, 1fr) 270px; gap: 1rem; align-items: start; }
+.n8n .card { margin-bottom: 1rem; padding: 1rem 1.1rem; }
+.n8n .btn.wide { margin-bottom: .35rem; white-space: normal; text-align: left; justify-content: flex-start; }
+.wf-item { display: flex; justify-content: space-between; gap: .5rem; padding: .5rem .65rem; border-radius: 10px; color: var(--text); font-size: .88rem; border: 1px solid transparent; }
+.wf-item:hover { background: var(--soft); text-decoration: none; }
+.wf-item.on { background: var(--accent-soft); border-color: var(--accent-line); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 8px var(--good); margin-right: .25rem; }
+.dot.off { background: var(--line-strong); box-shadow: none; }
+.wf-head { display: flex; justify-content: space-between; gap: .8rem; flex-wrap: wrap; align-items: center; margin-bottom: .8rem; }
+.wf-canvas { border: 1px solid var(--line); border-radius: 12px; background-color: var(--soft); background-image: radial-gradient(var(--line-strong) 1px, transparent 1px); background-size: 18px 18px; overflow-x: auto; padding: .6rem; margin-bottom: .8rem; }
+.wf-canvas svg { display: block; max-width: none; }
+.nb { fill: var(--card); stroke: var(--line-strong); stroke-width: 1.5; }
+.nb.t { stroke: #f59e0b; }
+.ne { fill: none; stroke: var(--good); stroke-width: 2; }
+.nd { fill: var(--good); }
+.ni { font-size: 26px; text-anchor: middle; }
+.nt { fill: var(--text); font-size: 11px; font-weight: 600; text-anchor: middle; }
+.ns { fill: var(--muted); font-size: 9.5px; text-anchor: middle; }
+.wf-edit { margin-bottom: .6rem; }
+.wf-edit > summary { list-style: none; display: inline-flex; margin-bottom: .8rem; }
+.wf-edit > summary::-webkit-details-marker { display: none; }
+.wf-step { display: grid; grid-template-columns: 240px 1fr; gap: .8rem; }
+.stat-row { display: flex; justify-content: space-between; gap: .5rem; padding: .38rem 0; border-bottom: 1px solid var(--line); font-size: .88rem; }
+.stat-row:last-child { border-bottom: 0; }
+.stat-big { font-size: 1.6rem; font-weight: 750; color: var(--good); letter-spacing: -.02em; margin-bottom: .5rem; }
+.stat-big.neg { color: var(--bad); }
+.hook { display: flex; justify-content: space-between; align-items: flex-start; gap: .4rem; padding: .45rem 0; border-bottom: 1px solid var(--line); font-size: .76rem; }
+.hook code { word-break: break-all; background: none; padding: 0; font-size: .7rem; }
+.stat-row > * { white-space: nowrap; }
+.n8n td.nw { white-space: nowrap; }
+.n8n .field textarea { font-size: .88rem; }
+
+.warn, a.warn { color: #f5a524; }
+.stat-row a.warn { font-size: .82rem; text-decoration: none; }
+.stat-row a.warn:hover { text-decoration: underline; }
+
 /* ==== Design 0.4: dunkles Dashboard (Standard) + helles Design, umschaltbar ==== */
 :root {
   --radius: 16px;
@@ -347,7 +394,9 @@ input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 @media print { :root[data-theme='dark'] { color-scheme: light; } }
 
+@media (max-width: 1250px) { .n8n { grid-template-columns: 220px minmax(0, 1fr); } .n8n > aside:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; } }
 @media (max-width: 900px) {
+  .n8n, .n8n > aside:last-child, .wf-step { grid-template-columns: 1fr; }
   .nav-links .grp { display: none; }
   .nav-links { overflow: visible; }
   .side-foot { border: 0; margin: 0 0 0 auto; padding: 0; }
