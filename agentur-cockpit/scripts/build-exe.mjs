@@ -218,11 +218,18 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
+NEU IN 0.3 (alles aus dem Businessplan)
+   Leistungen & Preise, Angebote, Kunden-Websites und Demo-Websites, Anfragen-Automation,
+   Automationen mit Webhooks, Social Media, Kalender, Aufgaben & IT-Service, Kunden-Portal,
+   Finanzen mit Budget und Planrechner, Agentur-Landingpage mit Gratis-Website-Check.
+
 WICHTIG
-   Lead-Suche, Website-Check, Kunden, Abos und Rechnungen laufen komplett auf deinem PC.
-   Die Buchungsbots deiner Kunden sind aber nur erreichbar, solange dieser PC läuft
-   und das Cockpit online erreichbar ist. Für echte zahlende Kunden: siehe README,
-   Abschnitt "Online stellen".
+   Lead-Suche, Website-Check, Angebote, Kunden, Abos, Rechnungen, Aufgaben und alle
+   Auswertungen laufen komplett auf deinem PC.
+   Alles, was deine Kunden und deren Kundschaft aufrufen (Buchungsbots, Kunden-Websites,
+   Kontaktformulare, Kunden-Portal, Webhooks, Agentur-Landingpage), ist aber nur erreichbar,
+   solange das Cockpit online läuft. Für echte zahlende Kunden: siehe README,
+   Abschnitt "Kostenlos oder sehr günstig online bringen".
 
 Einstellungen (KI-Schlüssel, E-Mail, Online-Adresse) findest du im Cockpit unter "Einstellungen".
 Enthält Node.js ${NODE_VERSION} (MIT-Lizenz, https://nodejs.org).

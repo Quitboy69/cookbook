@@ -52,7 +52,7 @@ Deine eigene Software für eine **KI- & Digitalagentur**: Du findest lokale Betr
 - KI-Schlüssel, E-Mail, Telegram und die Online-Adresse trägst du im Cockpit unter **Einstellungen → Verbindungen** ein. Eine `.env` brauchst du nicht.
 - Die exe selbst bauen (Entwickler): `npm install && npm run build:exe` → `dist/Agentur-Cockpit-Windows.zip`. Bei jedem Push baut und testet GitHub Actions die exe auf Windows und stellt sie als Download bereit („Agentur-Cockpit Windows-exe“).
 
-> Auf dem PC laufen Lead-Suche, Website-Check, Kunden, Abos und Rechnungen vollständig. Die Buchungsbots deiner Kunden sind aber nur erreichbar, solange das Cockpit online erreichbar ist – siehe „Kostenlos oder sehr günstig online bringen“. Das lohnt sich ab dem ersten zahlenden Kunden.
+> Auf dem PC laufen Lead-Suche, Website-Check, Angebote, Kunden, Abos, Rechnungen, Aufgaben und alle Auswertungen vollständig. Alles, was deine Kunden und deren Kundschaft aufrufen (Buchungsbots, Kunden-Websites, Kontaktformulare, Kunden-Portal, Webhooks, Agentur-Landingpage), ist aber nur erreichbar, solange das Cockpit online läuft – siehe „Kostenlos oder sehr günstig online bringen“. Das lohnt sich ab dem ersten zahlenden Kunden.
 
 ---
 
@@ -102,7 +102,7 @@ npm start
 
 ## Kostenlos oder sehr günstig online bringen
 
-Damit die Assistenten deiner Kunden rund um die Uhr laufen, muss das Cockpit auf einem Server laufen.
+Damit die Assistenten, Websites und Formulare deiner Kunden rund um die Uhr laufen, muss das Cockpit auf einem Server laufen.
 
 | Variante | Kosten | Geeignet |
 |---|---|---|
