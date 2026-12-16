@@ -1,3 +1,4 @@
+import { SETTING_ENV, setSettingsLookup } from './config.js';
 import { all, run } from './db.js';
 
 /** Einstellungen, die du im Cockpit unter "Einstellungen" pflegst. */
@@ -63,6 +64,24 @@ export function saveSettings(values) {
 export function clearSettingsCache() {
   cache = null;
 }
+
+/** Zugangsdaten (KI-Schluessel, E-Mail, Telegram, Stripe), die im Cockpit gepflegt werden. */
+export const CONNECTION_KEYS = Object.keys(SETTING_ENV);
+/** Diese Werte werden nie wieder im Formular angezeigt. */
+export const SECRET_KEYS = ['gemini_api_key', 'smtp_pass', 'telegram_bot_token', 'stripe_webhook_secret'];
+const INTERNAL_KEYS = new Set([...CONNECTION_KEYS, 'admin_password_hash']);
+
+/** Speichert Zugangsdaten und interne Werte (nicht ueber das allgemeine Einstellungsformular erreichbar). */
+export function saveInternalSettings(values) {
+  for (const [key, value] of Object.entries(values)) {
+    if (!INTERNAL_KEYS.has(key)) continue;
+    if (value === null) run('DELETE FROM settings WHERE key = ?', key);
+    else run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, String(value));
+  }
+  cache = null;
+}
+
+setSettingsLookup((key) => getSettings()[key]);
 
 export function smallBusinessNote(s = getSettings()) {
   return s.small_business_note || SMALL_BUSINESS_NOTES[s.country] || SMALL_BUSINESS_NOTES.DE;

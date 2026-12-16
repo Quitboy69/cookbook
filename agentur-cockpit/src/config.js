@@ -1,13 +1,32 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-
 const env = process.env;
-const port = Number(env.PORT || 3000);
-const dataDir = path.resolve(ROOT, env.DATA_DIR || 'data');
+
+/** Laeuft das Cockpit als Desktop-Programm (Agentur-Cockpit.exe)? */
+export const DESKTOP = env.COCKPIT_DESKTOP === '1';
+
+function findRoot() {
+  try {
+    return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  } catch {
+    // Als Einzeldatei (exe) gebuendelt: es gibt keinen Quellordner.
+    return path.dirname(process.execPath);
+  }
+}
+export const ROOT = findRoot();
+
+function defaultDataDir() {
+  if (env.DATA_DIR) return path.resolve(ROOT, env.DATA_DIR);
+  // Desktop: Daten im Benutzerordner, damit sie Updates der exe ueberleben.
+  if (DESKTOP) return path.join(os.homedir(), 'Agentur-Cockpit', 'daten');
+  return path.join(ROOT, 'data');
+}
+
+const dataDir = defaultDataDir();
 if (!existsSync(dataDir)) mkdirSync(dataDir, { recursive: true });
 
 function sessionSecret() {
@@ -21,36 +40,101 @@ function sessionSecret() {
   return secret;
 }
 
-const baseUrl = (env.BASE_URL || `http://localhost:${port}`).replace(/\/+$/, '');
+/**
+ * Zugangsdaten, die du entweder in der .env (Server) oder bequem im Cockpit
+ * unter Einstellungen -> Verbindungen pflegst. Die .env hat immer Vorrang.
+ */
+export const SETTING_ENV = {
+  base_url: 'BASE_URL',
+  gemini_api_key: 'GEMINI_API_KEY',
+  gemini_model: 'GEMINI_MODEL',
+  smtp_host: 'SMTP_HOST',
+  smtp_port: 'SMTP_PORT',
+  smtp_secure: 'SMTP_SECURE',
+  smtp_user: 'SMTP_USER',
+  smtp_pass: 'SMTP_PASS',
+  smtp_from: 'SMTP_FROM',
+  telegram_bot_token: 'TELEGRAM_BOT_TOKEN',
+  telegram_chat_id: 'TELEGRAM_CHAT_ID',
+  stripe_webhook_secret: 'STRIPE_WEBHOOK_SECRET',
+};
+
+let settingsLookup = () => '';
+/** settings.js meldet hier, wie gespeicherte Einstellungen gelesen werden. */
+export function setSettingsLookup(fn) {
+  settingsLookup = fn;
+}
+
+/** Ist dieser Wert fest in der .env gesetzt (und damit im Cockpit nicht aenderbar)? */
+export function setByEnv(settingKey) {
+  const name = SETTING_ENV[settingKey];
+  return Boolean(name && env[name] !== undefined && env[name] !== '');
+}
+
+function value(settingKey, fallback = '') {
+  if (setByEnv(settingKey)) return env[SETTING_ENV[settingKey]];
+  let v = '';
+  try {
+    v = settingsLookup(settingKey);
+  } catch {
+    v = '';
+  }
+  return v !== undefined && v !== null && v !== '' ? String(v) : fallback;
+}
+
+const isFalse = (v) => v === '0' || v === 'false';
 
 export const config = {
-  port,
+  port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',
-  baseUrl,
-  secureCookies: baseUrl.startsWith('https://'),
+  get baseUrl() {
+    return value('base_url', `http://localhost:${this.port}`).trim().replace(/\/+$/, '');
+  },
   trustProxy: env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true',
   dataDir,
   dbFile: path.join(dataDir, 'cockpit.db'),
   adminPassword: env.ADMIN_PASSWORD || '',
   sessionSecret: sessionSecret(),
   gemini: {
-    apiKey: env.GEMINI_API_KEY || '',
-    model: env.GEMINI_MODEL || 'gemini-flash-lite-latest',
+    get apiKey() {
+      return value('gemini_api_key');
+    },
+    get model() {
+      return value('gemini_model', 'gemini-flash-lite-latest');
+    },
     baseUrl: env.GEMINI_BASE_URL || 'https://generativelanguage.googleapis.com',
   },
   smtp: {
-    host: env.SMTP_HOST || '',
-    port: Number(env.SMTP_PORT || 465),
-    secure: env.SMTP_SECURE !== '0' && env.SMTP_SECURE !== 'false',
-    user: env.SMTP_USER || '',
-    pass: env.SMTP_PASS || '',
-    from: env.SMTP_FROM || env.SMTP_USER || '',
+    get host() {
+      return value('smtp_host');
+    },
+    get port() {
+      return Number(value('smtp_port', '465')) || 465;
+    },
+    get secure() {
+      return !isFalse(value('smtp_secure', '1'));
+    },
+    get user() {
+      return value('smtp_user');
+    },
+    get pass() {
+      return value('smtp_pass');
+    },
+    get from() {
+      return value('smtp_from') || value('smtp_user');
+    },
   },
   telegram: {
-    token: env.TELEGRAM_BOT_TOKEN || '',
-    chatId: env.TELEGRAM_CHAT_ID || '',
+    get token() {
+      return value('telegram_bot_token');
+    },
+    get chatId() {
+      return value('telegram_chat_id');
+    },
   },
-  stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
+  get stripeWebhookSecret() {
+    return value('stripe_webhook_secret');
+  },
   overpassUrls: (env.OVERPASS_URLS ||
     'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter')
     .split(',').map((s) => s.trim()).filter(Boolean),
@@ -59,3 +143,13 @@ export const config = {
   userAgent: env.HTTP_USER_AGENT || 'Agentur-Cockpit/0.1 (self-hosted)',
   jobsEnabled: env.JOBS !== '0',
 };
+
+/** Zeigt die oeffentliche Adresse nur auf diesen PC (Kunden-Bots dann nicht erreichbar)? */
+export function baseUrlIsLocal() {
+  try {
+    const host = new URL(config.baseUrl).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.local');
+  } catch {
+    return true;
+  }
+}

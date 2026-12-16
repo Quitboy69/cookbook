@@ -1,0 +1,61 @@
+name: Agentur-Cockpit Windows-exe
+
+# Baut die Desktop-Version auf einem echten Windows-Rechner, startet sie und prueft,
+# ob sie antwortet. Die fertige ZIP-Datei liegt danach als Download beim Lauf.
+on:
+  push:
+    paths:
+      - 'agentur-cockpit/**'
+      - '.github/workflows/agentur-cockpit-exe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agentur-cockpit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Abhaengigkeiten
+        run: npm ci --no-audit --no-fund
+      - name: exe bauen
+        run: npm run build:exe
+      - name: exe starten und pruefen
+        shell: pwsh
+        run: |
+          $env:COCKPIT_NO_BROWSER = '1'
+          $env:PORT = '3600'
+          $p = Start-Process -FilePath "dist\Agentur-Cockpit.exe" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          $ok = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep -Seconds 2
+            try {
+              $r = Invoke-WebRequest -Uri "http://127.0.0.1:3600/health" -UseBasicParsing -TimeoutSec 3
+              if ($r.Content -match 'agentur-cockpit') { $ok = $true; break }
+            } catch {}
+          }
+          Get-Content out.txt
+          Get-Content err.txt
+          if (-not $ok) { Stop-Process -Id $p.Id -Force; throw "exe antwortet nicht" }
+          $setup = Invoke-WebRequest -Uri "http://127.0.0.1:3600/einrichtung" -UseBasicParsing
+          if ($setup.StatusCode -ne 200 -or $setup.Content -notmatch 'Passwort') { throw "Einrichtungsseite fehlt" }
+          $css = Invoke-WebRequest -Uri "http://127.0.0.1:3600/assets/admin.css" -UseBasicParsing
+          if ($css.Content.Length -lt 1000) { throw "eingebettetes CSS fehlt" }
+          if (-not (Test-Path "$env:USERPROFILE\Agentur-Cockpit\daten\cockpit.db")) { throw "Datenbank nicht im Benutzerordner" }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "exe laeuft auf Windows"
+      - name: Tests
+        run: npm test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agentur-Cockpit-Windows
+          path: agentur-cockpit/dist/Agentur-Cockpit-Windows.zip
+          retention-days: 30

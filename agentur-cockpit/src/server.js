@@ -1,16 +1,28 @@
 import http from 'node:http';
 import path from 'node:path';
 import { ROOT, config } from './config.js';
-import { csrfToken, csrfValid, createSession, destroySession, getSessionId, passwordMatches } from './lib/auth.js';
+import {
+  MIN_PASSWORD_LENGTH,
+  createSession,
+  csrfToken,
+  csrfValid,
+  destroySession,
+  getSessionId,
+  passwordConfigured,
+  passwordFromEnv,
+  passwordMatches,
+  setAdminPassword,
+} from './lib/auth.js';
 import { html } from './lib/html.js';
-import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, sendHtml, sendJson, serveStatic } from './lib/http.js';
+import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, serveStatic } from './lib/http.js';
 import { registerClients } from './routes/admin-clients.js';
 import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
 import { startJobs } from './services/jobs.js';
-import { loginPage } from './views/layout.js';
+import { saveSettings } from './settings.js';
+import { loginPage, setupPage } from './views/layout.js';
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
 
@@ -23,23 +35,77 @@ export function buildRouter() {
   registerFinance(r);
 
   r.get('/login', (ctx) => {
+    if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
     if (getSessionId(ctx.req)) return redirect(ctx.res, '/admin');
-    sendHtml(ctx.res, loginPage());
+    sendHtml(ctx.res, loginPage('', safeNext(ctx)));
   });
   r.post('/login', (ctx) => {
+    if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
     if (!rateLimit(`login:${clientIp(ctx.req)}`, 10, 15 * 60_000)) {
-      return sendHtml(ctx.res, loginPage('Zu viele Versuche. Bitte 15 Minuten warten.'), 429);
+      return sendHtml(ctx.res, loginPage('Zu viele Versuche. Bitte 15 Minuten warten.', safeNext(ctx)), 429);
     }
-    if (!passwordMatches(ctx.body.password || '')) return sendHtml(ctx.res, loginPage('Falsches Passwort.'), 401);
-    createSession(ctx.res);
-    const next = String(ctx.query.get('next') || '');
-    redirect(ctx.res, next.startsWith('/admin') ? next : '/admin');
+    if (!passwordMatches(ctx.body.password || '')) return sendHtml(ctx.res, loginPage('Falsches Passwort.', safeNext(ctx)), 401);
+    createSession(ctx.res, ctx.req);
+    redirect(ctx.res, safeNext(ctx) || '/admin');
+  });
+
+  // Erster Start ohne Passwort (Desktop-Version): Passwort direkt am PC festlegen.
+  r.get('/einrichtung', (ctx) => {
+    if (passwordConfigured()) return redirect(ctx.res, '/login');
+    if (!isLocalSetupRequest(ctx.req)) return sendHtml(ctx.res, setupBlocked(), 403);
+    sendHtml(ctx.res, setupPage());
+  });
+  r.post('/einrichtung', (ctx) => {
+    if (passwordConfigured()) return redirect(ctx.res, '/login');
+    if (!isLocalSetupRequest(ctx.req)) return sendHtml(ctx.res, setupBlocked(), 403);
+    const password = String(ctx.body.password || '');
+    if (password !== String(ctx.body.password2 || '')) return sendHtml(ctx.res, setupPage('Die Passwörter stimmen nicht überein.'), 400);
+    if (password.length < MIN_PASSWORD_LENGTH) return sendHtml(ctx.res, setupPage(`Bitte mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`), 400);
+    setAdminPassword(password);
+    const name = String(ctx.body.agency_name || '').trim().slice(0, 120);
+    if (name) saveSettings({ agency_name: name });
+    createSession(ctx.res, ctx.req);
+    redirectMsg(ctx.res, '/admin', 'Willkommen! Dein Cockpit ist eingerichtet.');
   });
   r.post('/logout', (ctx) => {
     destroySession(ctx.req, ctx.res);
     redirect(ctx.res, '/login');
   });
   return r;
+}
+
+function safeNext(ctx) {
+  const next = String(ctx.query.get('next') || '');
+  return next.startsWith('/admin') && !next.startsWith('//') ? next : '';
+}
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+/**
+ * Die Ersteinrichtung ist nur direkt an diesem PC erlaubt: Verbindung von localhost,
+ * nicht ueber einen Proxy, mit lokalem Host-Namen und ohne fremde Herkunftsseite.
+ * Auf einem Server setzt du das Passwort stattdessen in der .env.
+ */
+function isLocalSetupRequest(req) {
+  if (config.trustProxy) return false;
+  if (!LOOPBACK.has(req.socket.remoteAddress)) return false;
+  if (req.headers['x-forwarded-for'] || req.headers.forwarded) return false;
+  const host = String(req.headers.host || '').replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return false;
+  const origin = req.headers.origin;
+  if (origin && origin !== 'null') {
+    try {
+      const o = new URL(origin);
+      if (o.host !== req.headers.host) return false;
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+function setupBlocked() {
+  return html`<!DOCTYPE html><meta charset="utf-8"><title>Einrichtung</title><div style="font-family:sans-serif;padding:2rem;max-width:40rem"><h1>Noch kein Passwort festgelegt</h1><p>Die Ersteinrichtung geht nur direkt an dem Computer, auf dem das Cockpit läuft (Adresse <code>http://localhost</code>). Auf einem Server trägst du <code>ADMIN_PASSWORD</code> in die Datei <code>.env</code> ein und startest neu.</p></div>`;
 }
 
 function notFound(res) {
@@ -101,14 +167,18 @@ export function createApp() {
   };
 }
 
-export function startServer({ port = config.port, host = config.host, jobs = config.jobsEnabled } = {}) {
+export function startServer({ port = config.port, host = config.host, jobs = config.jobsEnabled, onListening, onError } = {}) {
   const server = http.createServer(createApp());
   server.requestTimeout = 120_000;
   let stopJobs = () => {};
+  if (onError) server.on('error', onError);
   server.listen(port, host, () => {
     const addr = server.address();
-    console.log(`\n  Agentur-Cockpit läuft:  http://${host === '0.0.0.0' ? 'localhost' : host}:${addr.port}/admin`);
-    console.log(`  Öffentliche Adresse:    ${config.baseUrl}\n`);
+    if (onListening) onListening(addr.port);
+    else {
+      console.log(`\n  Agentur-Cockpit läuft:  http://${host === '0.0.0.0' ? 'localhost' : host}:${addr.port}/admin`);
+      console.log(`  Öffentliche Adresse:    ${config.baseUrl}\n`);
+    }
     if (jobs) stopJobs = startJobs();
   });
   const shutdown = () => {
@@ -123,11 +193,13 @@ export function startServer({ port = config.port, host = config.host, jobs = con
 
 // Direkt gestartet (npm start)?
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(ROOT, 'src/server.js')) {
-  if (!config.adminPassword) {
-    console.error('\n  ✖ ADMIN_PASSWORD fehlt.\n    Führe einmal "npm run setup" aus (erstellt die Datei .env mit einem sicheren Passwort).\n');
-    process.exit(1);
-  }
-  if (config.adminPassword.length < 10) {
+  if (!passwordConfigured()) {
+    if (config.host !== '127.0.0.1' && config.host !== 'localhost') {
+      console.error('\n  ✖ ADMIN_PASSWORD fehlt.\n    Führe einmal "npm run setup" aus (erstellt die Datei .env mit einem sicheren Passwort).\n');
+      process.exit(1);
+    }
+    console.log(`\n  Noch kein Passwort: Öffne http://localhost:${config.port}/einrichtung und lege eins fest.`);
+  } else if (passwordFromEnv() && config.adminPassword.length < 10) {
     console.warn('  ⚠ Dein ADMIN_PASSWORD ist kurz. Empfohlen: mindestens 12 Zeichen.');
   }
   startServer();

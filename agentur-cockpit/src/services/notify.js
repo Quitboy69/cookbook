@@ -2,19 +2,25 @@ import { config } from '../config.js';
 import { run } from '../db.js';
 
 let transporterPromise = null;
+let transporterKey = '';
 
 async function transporter() {
   if (!config.smtp.host) return null;
+  const smtp = {
+    host: config.smtp.host,
+    port: config.smtp.port,
+    secure: config.smtp.secure,
+    auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
+  };
+  // Zugangsdaten im Cockpit geaendert? Dann Verbindung neu aufbauen.
+  const key = JSON.stringify(smtp);
+  if (key !== transporterKey) {
+    transporterKey = key;
+    transporterPromise = null;
+  }
   if (!transporterPromise) {
     transporterPromise = import('nodemailer')
-      .then((m) =>
-        (m.default || m).createTransport({
-          host: config.smtp.host,
-          port: config.smtp.port,
-          secure: config.smtp.secure,
-          auth: config.smtp.user ? { user: config.smtp.user, pass: config.smtp.pass } : undefined,
-        }),
-      )
+      .then((m) => (m.default || m).createTransport(smtp))
       .catch(() => {
         console.warn('[mail] Paket "nodemailer" fehlt – bitte "npm install" ausführen. Mails werden nur protokolliert.');
         return null;

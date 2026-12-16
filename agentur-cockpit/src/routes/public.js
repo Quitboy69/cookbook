@@ -27,7 +27,7 @@ export function registerPublic(r) {
   r.post('/storno/:token', cancelConfirm);
   r.get('/kalender/:token.ics', calendarFeed);
   r.post('/webhooks/stripe', stripeWebhook);
-  r.get('/health', (ctx) => sendJson(ctx.res, { ok: true }));
+  r.get('/health', (ctx) => sendJson(ctx.res, { ok: true, app: 'agentur-cockpit' }));
 }
 
 const json = (ctx, data, status = 200) => sendJson(ctx.res, data, status, CORS_HEADERS);

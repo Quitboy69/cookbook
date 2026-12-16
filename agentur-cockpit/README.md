@@ -23,7 +23,23 @@ Deine eigene Software für eine **KI-Automatisierungs-Agentur**: Du findest loka
 
 ---
 
-## Schnellstart (5 Minuten)
+## Desktop-Version für Windows (ohne Terminal)
+
+1. `Agentur-Cockpit-Windows.zip` entpacken und **`Agentur-Cockpit.exe`** auf den Desktop ziehen.
+2. Doppelklick. Wenn Windows „Der Computer wurde durch Windows geschützt“ zeigt: **Weitere Informationen → Trotzdem ausführen** (die exe ist nicht kostenpflichtig signiert).
+3. Das Cockpit öffnet sich im Browser. Beim ersten Start legst du dein Passwort fest – fertig.
+4. Das schwarze Fenster offen lassen, solange du arbeitest (Fenster schließen = Cockpit beenden).
+
+- Deine Daten liegen in `C:\Users\<Name>\Agentur-Cockpit\daten`, mit täglicher automatischer Sicherung im Ordner `backups`.
+- Update: neue exe über die alte kopieren – die Daten bleiben.
+- KI-Schlüssel, E-Mail, Telegram und die Online-Adresse trägst du im Cockpit unter **Einstellungen → Verbindungen** ein. Eine `.env` brauchst du nicht.
+- Die exe selbst bauen (Entwickler): `npm install && npm run build:exe` → `dist/Agentur-Cockpit-Windows.zip`. Bei jedem Push baut und testet GitHub Actions die exe auf Windows und stellt sie als Download bereit („Agentur-Cockpit Windows-exe“).
+
+> Auf dem PC laufen Lead-Suche, Website-Check, Kunden, Abos und Rechnungen vollständig. Die Buchungsbots deiner Kunden sind aber nur erreichbar, solange das Cockpit online erreichbar ist – siehe „Kostenlos oder sehr günstig online bringen“. Das lohnt sich ab dem ersten zahlenden Kunden.
+
+---
+
+## Schnellstart für Entwickler/Server (Terminal)
 
 1. **Node.js 22 oder neuer** installieren: <https://nodejs.org> (LTS-Version)
 2. Im Ordner `agentur-cockpit` ein Terminal öffnen:
@@ -83,7 +99,7 @@ docker compose up -d         # startet Cockpit + kostenloses HTTPS (Let's Encryp
 
 ---
 
-## Optionale Extras (alle in `.env`)
+## Optionale Extras (in `.env` oder im Cockpit unter Einstellungen → Verbindungen)
 
 | Extra | Kosten | Nutzen |
 |---|---|---|

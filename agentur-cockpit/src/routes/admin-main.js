@@ -1,3 +1,4 @@
+import { baseUrlIsLocal, config } from '../config.js';
 import { all, get } from '../db.js';
 import { addDays, diffDays, formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
@@ -93,6 +94,9 @@ function dashboard(ctx) {
     <strong>Systemstatus:</strong>
     KI ${aiEnabled() ? html`<span class="badge s-aktiv">aktiv (Gemini)</span>` : html`<span class="badge">aus – Vorlagen werden genutzt</span>`}
     · E-Mail ${mailConfigured() ? html`<span class="badge s-aktiv">eingerichtet</span>` : html`<span class="badge">nur Protokoll</span>`}
+    · Kunden-Bots erreichbar: ${baseUrlIsLocal()
+      ? html`<span class="badge s-ueberfaellig">nur auf diesem PC</span> <a href="/admin/einstellungen#verbindungen">Für echte Kunden online stellen →</a>`
+      : html`<span class="badge s-aktiv">${config.baseUrl}</span>`}
   </section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Übersicht', active: 'dashboard', body }));
 }

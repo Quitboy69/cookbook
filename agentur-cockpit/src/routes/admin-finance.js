@@ -1,9 +1,22 @@
+import { DESKTOP, SETTING_ENV, baseUrlIsLocal, config, setByEnv } from '../config.js';
 import { all, get } from '../db.js';
+import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches, setAdminPassword } from '../lib/auth.js';
 import { addDays, formatDateDE, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { redirectMsg, sendHtml, str } from '../lib/http.js';
 import { STATUS_LABELS, financeSummary, serviceState } from '../services/billing.js';
-import { SETTING_DEFAULTS, SMALL_BUSINESS_NOTES, getSettings, saveSettings, smallBusinessNote } from '../settings.js';
+import { aiEnabled } from '../services/ai.js';
+import { mailConfigured } from '../services/notify.js';
+import {
+  CONNECTION_KEYS,
+  SECRET_KEYS,
+  SETTING_DEFAULTS,
+  SMALL_BUSINESS_NOTES,
+  getSettings,
+  saveInternalSettings,
+  saveSettings,
+  smallBusinessNote,
+} from '../settings.js';
 import { csrfField, empty, input, page, select, statusBadge, textarea } from '../views/layout.js';
 
 export function registerFinance(r) {
@@ -11,6 +24,8 @@ export function registerFinance(r) {
   r.get('/admin/rechnung/:id', invoice);
   r.get('/admin/einstellungen', settingsPage);
   r.post('/admin/einstellungen', saveSettingsHandler);
+  r.post('/admin/einstellungen/verbindungen', saveConnections);
+  r.post('/admin/einstellungen/passwort', changePassword);
 }
 
 function finance(ctx) {
@@ -137,12 +152,127 @@ function settingsPage(ctx) {
       <h2>Sonstiges</h2>
       ${select('Standard-Zeitzone für neue Kunden', 'default_timezone', { 'Europe/Berlin': 'Deutschland', 'Europe/Vienna': 'Österreich', 'Europe/Zurich': 'Schweiz' }, s.default_timezone)}
       ${input('Kundendaten in Buchungen anonymisieren nach (Tagen)', 'retention_days', s.retention_days, { type: 'number', help: 'DSGVO: alte Termine werden automatisch anonymisiert (min. 30).' })}
-      <p class="muted small">Zugangsdaten (Passwort, KI-Schlüssel, E-Mail-Server, Stripe, Telegram) stehen aus Sicherheitsgründen in der Datei <code>.env</code> auf dem Server.</p>
     </section>
   </div>
   <button class="btn primary">Einstellungen speichern</button>
-  </form>`;
+  </form>
+  ${connectionsForm(ctx)}
+  ${passwordForm(ctx)}`;
   sendHtml(ctx.res, page(ctx, { title: 'Einstellungen', active: 'einstellungen', body }));
+}
+
+/** Feld fuer Zugangsdaten: Geheimes wird nie angezeigt, Werte aus der .env sind gesperrt. */
+function connField(label, key, s, { type = 'text', placeholder = '', help = '' } = {}) {
+  if (setByEnv(key)) {
+    return input(label, `_${key}`, SECRET_KEYS.includes(key) ? '••••••••' : process.env[SETTING_ENV[key]], {
+      help: 'Fest in der .env-Datei gesetzt.',
+      attrs: 'disabled',
+    });
+  }
+  if (SECRET_KEYS.includes(key)) {
+    const stored = Boolean(s[key]);
+    return html`${input(label, key, '', {
+      type: 'password',
+      placeholder: stored ? 'gespeichert – leer lassen, um zu behalten' : placeholder,
+      help,
+      attrs: 'autocomplete="off"',
+    })}${stored ? html`<label class="check small"><input type="checkbox" name="clear_${key}" value="1"> gespeicherten Wert entfernen</label>` : ''}`;
+  }
+  return input(label, key, s[key] || '', { type, placeholder, help });
+}
+
+function connectionsForm(ctx) {
+  const s = getSettings();
+  const local = baseUrlIsLocal();
+  return html`<form method="post" action="/admin/einstellungen/verbindungen" class="form" id="verbindungen">
+  ${csrfField(ctx)}
+  <div class="grid2">
+    <section class="card">
+      <h2>Online-Adresse deiner Bots</h2>
+      ${local
+        ? html`<div class="flash err">Deine Buchungsseiten und Bots zeigen gerade auf <strong>${config.baseUrl}</strong> – das funktioniert nur auf diesem PC. Zum Testen und Vorführen reicht das. Für echte Kunden muss das Cockpit online erreichbar sein (siehe README: „Online stellen“).</div>`
+        : html`<p class="muted small">Buchungsseiten, Widget und Kalender-Links verwenden diese Adresse.</p>`}
+      ${connField('Öffentliche Adresse (BASE_URL)', 'base_url', s, { placeholder: config.baseUrl, help: 'z. B. https://termine.deine-agentur.at – leer = dieser PC' })}
+      <h2>KI (optional, gratis-Kontingent)</h2>
+      <p class="muted small">Status: ${aiEnabled() ? 'aktiv' : 'aus – das Cockpit nutzt dann Textvorlagen'}. Schlüssel gratis bei Google AI Studio.</p>
+      ${connField('Gemini API-Schlüssel', 'gemini_api_key', s, { placeholder: 'AIza…' })}
+      ${connField('Gemini-Modell', 'gemini_model', s, { placeholder: 'gemini-flash-lite-latest' })}
+    </section>
+    <section class="card">
+      <h2>E-Mail-Versand (optional)</h2>
+      <p class="muted small">Status: ${mailConfigured() ? 'eingerichtet' : 'aus – Mails landen nur im Protokoll'}. Für Buchungsbestätigungen und Erinnerungen.</p>
+      <div class="row">${connField('SMTP-Server', 'smtp_host', s, { placeholder: 'smtp.example.com' })}${connField('Port', 'smtp_port', s, { placeholder: '465', type: 'number' })}</div>
+      ${setByEnv('smtp_secure')
+        ? ''
+        : select('Verschlüsselung', 'smtp_secure', { 1: 'SSL/TLS (Port 465)', 0: 'STARTTLS / keine (Port 587)' }, s.smtp_secure || '1')}
+      <div class="row">${connField('Benutzer', 'smtp_user', s)}${connField('Passwort', 'smtp_pass', s)}</div>
+      ${connField('Absender', 'smtp_from', s, { placeholder: 'Deine Agentur <termine@…>' })}
+      <h2>Benachrichtigungen & Zahlungen (optional)</h2>
+      <div class="row">${connField('Telegram-Bot-Token', 'telegram_bot_token', s)}${connField('Telegram-Chat-ID', 'telegram_chat_id', s)}</div>
+      ${connField('Stripe Webhook-Secret', 'stripe_webhook_secret', s, { placeholder: 'whsec_…' })}
+      <p class="muted small">Zugangsdaten liegen nur in deiner lokalen Datenbank${DESKTOP ? html` (<code>${config.dataDir}</code>)` : ''}. Werte in der <code>.env</code> haben Vorrang.</p>
+    </section>
+  </div>
+  <button class="btn primary">Verbindungen speichern</button>
+  </form>`;
+}
+
+function passwordForm(ctx) {
+  if (passwordFromEnv()) {
+    return html`<section class="card muted-card"><strong>Passwort:</strong> wird über <code>ADMIN_PASSWORD</code> in der .env festgelegt.</section>`;
+  }
+  return html`<form method="post" action="/admin/einstellungen/passwort" class="form" id="passwort">
+  ${csrfField(ctx)}
+  <section class="card">
+    <h2>Passwort ändern</h2>
+    <div class="row">
+      ${input('Aktuelles Passwort', 'current', '', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}
+      ${input(`Neues Passwort (mind. ${MIN_PASSWORD_LENGTH} Zeichen)`, 'password', '', { type: 'password', required: true, attrs: `minlength="${MIN_PASSWORD_LENGTH}" autocomplete="new-password"` })}
+      ${input('Neues Passwort wiederholen', 'password2', '', { type: 'password', required: true, attrs: 'autocomplete="new-password"' })}
+    </div>
+    <button class="btn">Passwort ändern</button>
+  </section>
+  </form>`;
+}
+
+function saveConnections(ctx) {
+  const values = {};
+  for (const key of CONNECTION_KEYS) {
+    if (setByEnv(key)) continue;
+    if (SECRET_KEYS.includes(key)) {
+      if (ctx.body[`clear_${key}`]) values[key] = null;
+      else if (String(ctx.body[key] || '').trim()) values[key] = str(ctx.body[key], 500);
+      continue;
+    }
+    if (!(key in ctx.body)) continue;
+    const v = str(ctx.body[key], 500);
+    values[key] = v === '' ? null : v;
+  }
+  if (values.base_url) {
+    let ok = false;
+    try {
+      const u = new URL(values.base_url);
+      ok = (u.protocol === 'https:' || u.protocol === 'http:') && !u.search && !u.hash;
+    } catch {
+      ok = false;
+    }
+    if (!ok) return redirectMsg(ctx.res, '/admin/einstellungen#verbindungen', 'Die Online-Adresse muss mit https:// beginnen, z. B. https://termine.deine-agentur.at', 'err');
+    values.base_url = values.base_url.replace(/\/+$/, '');
+  }
+  if (values.smtp_port && !/^\d{1,5}$/.test(values.smtp_port)) delete values.smtp_port;
+  saveInternalSettings(values);
+  redirectMsg(ctx.res, '/admin/einstellungen#verbindungen', 'Verbindungen gespeichert');
+}
+
+function changePassword(ctx) {
+  if (passwordFromEnv()) return redirectMsg(ctx.res, '/admin/einstellungen', 'Das Passwort steht in der .env-Datei.', 'err');
+  if (!passwordMatches(ctx.body.current || '')) return redirectMsg(ctx.res, '/admin/einstellungen#passwort', 'Aktuelles Passwort ist falsch.', 'err');
+  const pw = String(ctx.body.password || '');
+  if (pw !== String(ctx.body.password2 || '')) return redirectMsg(ctx.res, '/admin/einstellungen#passwort', 'Die neuen Passwörter stimmen nicht überein.', 'err');
+  if (pw.length < MIN_PASSWORD_LENGTH) return redirectMsg(ctx.res, '/admin/einstellungen#passwort', `Bitte mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`, 'err');
+  setAdminPassword(pw);
+  endOtherSessions(ctx.sessionId);
+  redirectMsg(ctx.res, '/admin/einstellungen', 'Passwort geändert. Andere Geräte wurden abgemeldet.');
 }
 
 function saveSettingsHandler(ctx) {

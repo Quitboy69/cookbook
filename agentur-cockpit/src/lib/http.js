@@ -162,7 +162,26 @@ const MIME = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
+/** In der exe stecken die Dateien aus public/ direkt im Programm. */
+let embedded = null;
+export function useEmbeddedAssets(getAsset) {
+  embedded = getAsset;
+}
+
 export function serveStatic(res, rootDir, relPath, { cors = false } = {}) {
+  if (embedded) {
+    const name = path.posix.normalize('/' + relPath).slice(1);
+    const data = embedded(name);
+    if (!data) return false;
+    res.writeHead(200, {
+      ...SECURITY_HEADERS,
+      'Content-Type': MIME[path.extname(name)] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=300',
+      ...(cors ? { 'Access-Control-Allow-Origin': '*' } : {}),
+    });
+    res.end(res.req?.method === 'HEAD' ? undefined : data);
+    return true;
+  }
   const file = path.resolve(rootDir, '.' + path.posix.normalize('/' + relPath));
   if (!file.startsWith(path.resolve(rootDir) + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
     return false;

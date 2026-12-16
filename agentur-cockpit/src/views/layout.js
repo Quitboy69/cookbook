@@ -97,14 +97,35 @@ export function empty(text) {
   return html`<div class="empty">${text}</div>`;
 }
 
-export function loginPage(error = '') {
+/** Erster Start ohne Passwort: Passwort festlegen. */
+export function setupPage(error = '') {
+  const s = getSettings();
+  return html`<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Einrichtung · Agentur-Cockpit</title><link rel="stylesheet" href="/assets/admin.css"></head>
+<body class="login-body">
+<form method="post" action="/einrichtung" class="login card">
+  <div class="brand big"><span class="logo">◆</span> Willkommen!</div>
+  <p class="muted">Erster Start: Lege dein Passwort für das Cockpit fest. Es schützt deine Leads, Kunden und Rechnungen.</p>
+  ${error ? html`<div class="flash err">${error}</div>` : ''}
+  <label class="field"><span>Name deiner Agentur</span><input name="agency_name" value="${s.agency_name}" required></label>
+  <label class="field"><span>Neues Passwort (mind. 8 Zeichen)</span><input type="password" name="password" minlength="8" autofocus required autocomplete="new-password"></label>
+  <label class="field"><span>Passwort wiederholen</span><input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
+  <button class="btn primary wide">Los geht's</button>
+  <p class="muted small">Tipp: Schreib dir das Passwort auf. Ohne Passwort kommst du nicht mehr in das Cockpit.</p>
+</form>
+</body></html>`;
+}
+
+export function loginPage(error = '', next = '') {
   const s = getSettings();
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Anmelden · ${s.agency_name}</title><link rel="stylesheet" href="/assets/admin.css"></head>
 <body class="login-body">
-<form method="post" action="/login" class="login card">
+<form method="post" action="/login${next ? `?next=${encodeURIComponent(next)}` : ''}" class="login card">
   <div class="brand big"><span class="logo">◆</span> ${s.agency_name}</div>
   <p class="muted">Agentur-Cockpit – nur für dich.</p>
   ${error ? html`<div class="flash err">${error}</div>` : ''}
