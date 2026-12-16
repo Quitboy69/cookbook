@@ -1,5 +1,5 @@
 // Kundenseite: gebuchte Pakete, Kunden-Website, Kunden-Portal, Automationen, IT-Inventar, Einmal-Rechnungen.
-import { config } from '../config.js';
+import { baseUrlIsLocal, config } from '../config.js';
 import { all, get } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
@@ -8,9 +8,10 @@ import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
 import { AREAS, BILLING, addMonthlyItem, clientItems, clientMeta, createOneTimeInvoice, products, removeMonthlyItem, setClientMeta } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS } from '../services/inquiries.js';
+import { createLogin, loginInfo, removeLogin } from '../services/client-auth.js';
 import { clientSiteData } from '../services/sites.js';
 import { TASK_AREAS, TASK_STATUS } from '../services/tasks.js';
-import { csrfField, empty, input, postButton, select, textarea } from '../views/layout.js';
+import { csrfField, empty, input, page, postButton, select, textarea } from '../views/layout.js';
 import { SITE_THEMES, renderSite } from '../views/site.js';
 import { ASSET_KINDS } from './admin-business.js';
 
@@ -21,6 +22,8 @@ export function registerClientExtras(r) {
   r.get('/admin/kunden/:id/website', sitePreview);
   r.post('/admin/kunden/:id/website', siteSave);
   r.post('/admin/kunden/:id/portal', portalToken);
+  r.post('/admin/kunden/:id/app-zugang', appAccess);
+  r.post('/admin/kunden/:id/app-zugang/loeschen', appAccessRemove);
   r.post('/admin/kunden/:id/automation', automationSave);
 }
 
@@ -38,6 +41,7 @@ export function clientExtras(ctx, c) {
   const assets = all('SELECT * FROM it_assets WHERE client_id = ? ORDER BY expires_on IS NULL, expires_on', c.id);
   const quotes = all('SELECT id, number, title, status FROM quotes WHERE client_id = ? ORDER BY id DESC LIMIT 5', c.id);
   const portalUrl = meta.portal_token ? `${config.baseUrl}/portal/${meta.portal_token}` : '';
+  const app = loginInfo(c.id);
   const siteUrl = `${config.baseUrl}/w/${c.slug}`;
   const back = `/admin/kunden/${c.id}`;
   const base = items.length ? c.monthly_price_cents - items.reduce((n, i) => n + i.price_cents, 0) : c.monthly_price_cents;
@@ -80,8 +84,15 @@ export function clientExtras(ctx, c) {
   </div>
 
   <div class="grid2">
-    <section class="card" id="automation"><h2>Automationen & Kunden-Portal</h2>
-      <h3>Kunden-Portal (CRM für den Betrieb)</h3>
+    <section class="card" id="automation"><h2>Kunden-App, Portal & Automationen</h2>
+      <h3 id="app">Kunden-App (Login für den Betrieb)</h3>
+      <p>Der Betrieb meldet sich unter <strong>${config.baseUrl}/app</strong> an und stellt dort selbst seine freien Zeiten, Leistungen und Termine ein und beantwortet Anfragen. Ohne bestätigte Zahlung sperrt sich die App von selbst.</p>
+      ${app
+        ? html`<p>Benutzername: <strong>${app.username}</strong> · erzeugt ${formatTimestampDE(app.created_at)} · letzte Anmeldung: ${app.last_login ? formatTimestampDE(app.last_login) : 'noch nie'}</p>`
+        : html`<p class="muted">Noch keine Zugangsdaten.</p>`}
+      <div class="actions">${postButton(ctx, `/admin/kunden/${c.id}/app-zugang`, app ? 'Neues Passwort erzeugen' : 'Zugangsdaten erzeugen', { cls: app ? 'btn small' : 'btn primary small', confirm: app ? 'Das alte Passwort funktioniert danach nicht mehr. Fortfahren?' : '' })}
+        ${app ? postButton(ctx, `/admin/kunden/${c.id}/app-zugang/loeschen`, 'Zugang löschen', { cls: 'btn small danger', confirm: 'Der Betrieb kann sich danach nicht mehr anmelden. Fortfahren?' }) : ''}</div>
+      <h3>Kunden-Portal (nur ansehen, per Link)</h3>
       ${portalUrl
         ? html`<p>Der Betrieb sieht dort Termine, Anfragen mit Antwortvorschlag und den Social-Media-Plan – ohne Zugang zu deinem Cockpit.</p><input class="copy" readonly value="${portalUrl}" onclick="this.select()">`
         : html`<p class="muted">Noch kein Portal-Link.</p>`}
@@ -163,6 +174,30 @@ function siteSave(ctx) {
     site_seo: str(b.site_seo, 300),
   });
   redirectMsg(ctx.res, `/admin/kunden/${c.id}#website`, 'Website gespeichert');
+}
+
+/** Zugangsdaten erzeugen und EINMAL anzeigen (druckbares Zugangsblatt) – gespeichert wird nur der Hash. */
+function appAccess(ctx) {
+  const c = load(ctx);
+  if (!c) return redirectMsg(ctx.res, '/admin/kunden', 'Kunde nicht gefunden', 'err');
+  const { username, password } = createLogin(c);
+  const url = `${config.baseUrl}/app`;
+  const text = `Ihr Zugang für ${c.name}\n\nAdresse: ${url}\nBenutzername: ${username}\nPasswort: ${password}\n\nDort tragen Sie Ihre freien Zeiten und Leistungen ein, sehen alle Termine und beantworten Anfragen. Bitte ändern Sie das Passwort nach der ersten Anmeldung unter „Konto“.`;
+  const body = html`<section class="card print-sheet" style="max-width:640px"><h2>Zugang zur Kunden-App · ${c.name}</h2>
+    <p class="muted">Das Passwort siehst du nur jetzt. Drucke das Blatt oder kopiere den Text und gib ihn dem Betrieb. Geht es verloren, erzeugst du einfach ein neues.</p>
+    ${baseUrlIsLocal() ? html`<div class="flash err">Die Adresse ist im Moment nur an diesem PC erreichbar. Damit sich der Betrieb von seinem Rechner oder Handy anmelden kann, muss das Cockpit online laufen (Einstellungen → Verbindungen → Öffentliche Adresse).</div>` : ''}
+    <table class="table"><tbody><tr><th>Adresse</th><td><strong>${url}</strong></td></tr><tr><th>Benutzername</th><td><strong>${username}</strong></td></tr><tr><th>Passwort</th><td><strong style="font-size:1.2rem;letter-spacing:.04em">${password}</strong></td></tr></tbody></table>
+    <label class="field"><span>Text zum Kopieren (E-Mail, WhatsApp)</span><textarea rows="9" readonly onclick="this.select()">${text}</textarea></label>
+    <div class="actions"><button class="btn primary" onclick="window.print()">Drucken</button> <a class="btn" href="/admin/kunden/${c.id}#app">Fertig</a></div></section>`;
+  ctx.res.setHeader('Cache-Control', 'no-store');
+  sendHtml(ctx.res, page(ctx, { title: `App-Zugang · ${c.name}`, active: 'kunden', body }));
+}
+
+function appAccessRemove(ctx) {
+  const c = load(ctx);
+  if (!c) return redirectMsg(ctx.res, '/admin/kunden', 'Kunde nicht gefunden', 'err');
+  removeLogin(c.id);
+  redirectMsg(ctx.res, `/admin/kunden/${c.id}#app`, 'App-Zugang gelöscht');
 }
 
 function portalToken(ctx) {

@@ -264,6 +264,18 @@ CREATE TABLE IF NOT EXISTS expenses (
   amount_cents INTEGER NOT NULL,
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS client_logins (
+  client_id     INTEGER PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+  username      TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  last_login    TEXT
+);
+CREATE TABLE IF NOT EXISTS client_sessions (
+  id         TEXT PRIMARY KEY,
+  client_id  INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS rules (
   id            INTEGER PRIMARY KEY,
   client_id     INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,

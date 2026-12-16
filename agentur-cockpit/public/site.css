@@ -107,3 +107,26 @@ body.site{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-
   .srow{grid-template-columns:1fr}
   .shero{min-height:auto}
 }
+/* ---- Kunden-App (/app) ---- */
+.ap{background:#f3f4f9}
+.ap-nav{flex-wrap:wrap}.ap-nav .slinks{flex-wrap:wrap;gap:.3rem 1rem;flex:1}.ap-nav .slinks a.on{color:var(--fg);font-weight:600}
+.ap-wrap{max-width:980px;margin:0 auto;padding:1.2rem 1rem 3rem}
+.ap-wrap h1{font-size:1.7rem;margin:.6rem 0 .8rem}.ap-wrap h2{font-size:1.2rem}.ap-wrap h3{font-size:1rem;margin:1.1rem 0 .3rem}
+.ap-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:1.2rem;margin:1rem 0}
+.ap-card.ap-off{opacity:.65}
+.ap-login,.ap-lock{max-width:440px;margin:8vh auto}
+.ap-err{background:#fde8e8;color:#8f1d1d}
+.ap .sform{border:0;padding:0;background:transparent}
+.ap .sform select{font:inherit;padding:.7rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.ap-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end}
+.ap-top{margin:1.1rem 0}
+.ap-check{display:flex!important;flex-direction:row;align-items:center;gap:.5rem;color:var(--fg)!important}
+.ap-check input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
+.ap-day{display:grid;grid-template-columns:150px auto auto;gap:.6rem 1rem;align-items:center;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.ap-day input[type=time],.ap-day input:not([type]){font:inherit;padding:.4rem .5rem;border-radius:8px;border:1px solid var(--line);background:var(--card)}
+.ap-chips{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.9rem}
+.ap-chip{font:inherit;font-size:.88rem;border:1px solid var(--line);background:var(--card);border-radius:99px;padding:.3rem .8rem;cursor:pointer}
+.ap-chip:hover{border-color:#dc2626;color:#dc2626}
+.ap-copy{font:inherit;width:min(100%,26rem);padding:.6rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.ap .pt-table td form{margin:0}
+@media(max-width:640px){.ap-nav{gap:.4rem .8rem;padding-bottom:.4rem}.ap-nav .slogo{flex:1}.ap-nav .slinks{display:flex!important;order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;gap:1.1rem;padding:.2rem 0 .3rem}.ap-day span{white-space:nowrap}.ap-day input[type=time]{width:7.4rem;padding:.4rem .3rem}.ap-day{grid-template-columns:1fr}.ap .pt-table td{display:block;border:0;padding:.15rem .2rem}.ap .pt-table tr{display:block;border-bottom:1px solid var(--line);padding:.5rem 0}}

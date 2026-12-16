@@ -54,7 +54,7 @@ export function endOtherSessions(keepId) {
 }
 
 /** Secure-Cookie nur, wenn die Anfrage ueber die oeffentliche https-Adresse kommt (lokal ginge sonst kein Login). */
-function useSecureCookie(req) {
+export function useSecureCookie(req) {
   if (!req || !config.baseUrl.startsWith('https://')) return false;
   try {
     return req.headers.host === new URL(config.baseUrl).host;

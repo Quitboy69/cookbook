@@ -20,6 +20,7 @@ import { registerCalendar } from './routes/admin-calendar.js';
 import { registerClientExtras } from './routes/admin-client-extras.js';
 import { registerAutomations } from './routes/admin-automations.js';
 import { registerClients } from './routes/admin-clients.js';
+import { registerClientApp } from './routes/client-app.js';
 import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerMain } from './routes/admin-main.js';
@@ -45,6 +46,7 @@ export function buildRouter() {
   registerSocial(r);
   registerClientExtras(r);
   registerAutomations(r);
+  registerClientApp(r);
 
   r.get('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');

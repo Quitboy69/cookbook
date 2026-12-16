@@ -218,6 +218,14 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
+NEU IN 0.6 (Kunden-App: eine App für alle deine Firmen)
+   Beim Kunden auf "Zugangsdaten erzeugen" klicken – das Cockpit schreibt Benutzername und
+   Passwort. Der Betrieb meldet sich unter <deine Adresse>/app an und stellt dort selbst
+   freie Zeiten, Urlaub, Leistungen und Termine ein und beantwortet Anfragen. Ist keine
+   Zahlung bestätigt, sperren sich App und Online-Buchung von selbst.
+   Wichtig: Die App läuft dort, wo das Cockpit läuft. Damit sich Betriebe von außen anmelden
+   können, muss das Cockpit online erreichbar sein (siehe README).
+
 NEU IN 0.5 (Automations-Dashboard: ein Dashboard, in jede Firma einsteigen)
    Automationen → Firma wählen → Workflows als verbundene Bausteine bauen: selbst, per
    Vorlage oder in einem Satz mit dem KI-Assistenten. Dazu Ausführungsverlauf, Status,

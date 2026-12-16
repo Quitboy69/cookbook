@@ -73,6 +73,18 @@ npm start
 
 ---
 
+## Kunden-App: eine App für alle deine Firmen
+
+Deine Kunden bekommen kein eigenes Programm zum Installieren. Es gibt eine einzige App unter `<deine Adresse>/app`, und jede Firma meldet sich dort mit eigenen Zugangsdaten an.
+
+* **Zugangsdaten schreibt das Cockpit**: Beim Kunden unter „Kunden-App“ auf „Zugangsdaten erzeugen“ klicken. Du bekommst ein Zugangsblatt mit Adresse, Benutzername und Passwort zum Drucken oder Kopieren. Das Passwort siehst du nur dieses eine Mal, gespeichert wird nur ein Hash. Mit „Neues Passwort erzeugen“ wird das alte sofort ungültig.
+* **Der Betrieb verwaltet sich selbst**: freie Zeiten je Wochentag (mit Mittagspause), Urlaub und geschlossene Tage, Vorlaufzeit, Leistungen mit Dauer und Preis, Termine eintragen und absagen, Anfragen beantworten, eigenes Passwort ändern.
+* **Die Kundschaft des Betriebs** bucht über die Buchungsseite `/b/<firma>` oder das Chat-Widget. Sie sieht genau die freien Zeiten, die der Betrieb eingestellt hat. Belegte Zeiten werden abgezogen.
+* **Strikt getrennt**: Jede Firma sieht nur ihre eigenen Daten. Die App-Anmeldung öffnet nie dein Cockpit.
+* **Automatisch abgedreht**: Ist keine Zahlung bestätigt (Probezeit abgelaufen, Kulanzfrist vorbei, pausiert oder gekündigt), zeigt die App nur noch „Zugang pausiert“. Buchungsseite, Widget und Formular sind dann ebenfalls gesperrt. Erfasst du die Zahlung, läuft alles sofort weiter, und die Daten sind noch da.
+
+Die App läuft dort, wo das Cockpit läuft. Damit sich ein Betrieb von seinem Rechner oder Handy anmelden kann, muss das Cockpit online erreichbar sein (siehe „Kostenlos oder sehr günstig online bringen“).
+
 ## Automations-Dashboard: Workflows für jede Firma
 
 Unter **Automationen** gibt es ein einziges Dashboard für alle Firmen. Oben wählst du die Firma und steigst ein. Dann siehst du nur ihre Daten:

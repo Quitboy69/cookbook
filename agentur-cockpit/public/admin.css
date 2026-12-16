@@ -393,6 +393,11 @@ input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px
 @keyframes grow { from { width: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 @media print { :root[data-theme='dark'] { color-scheme: light; } }
+@media print {
+  body:has(.print-sheet) .side, .print-sheet .actions, body:has(.print-sheet) .flash { display: none !important; }
+  body:has(.print-sheet), body:has(.print-sheet) .shell, .print-sheet { background: #fff !important; box-shadow: none !important; border: 0 !important; }
+  body:has(.print-sheet) h1, .print-sheet, .print-sheet * { color: #000 !important; background: transparent !important; }
+}
 
 @media (max-width: 1250px) { .n8n { grid-template-columns: 220px minmax(0, 1fr); } .n8n > aside:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; } }
 @media (max-width: 900px) {
