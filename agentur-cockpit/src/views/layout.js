@@ -3,22 +3,46 @@ import { STATUS_LABELS } from '../services/billing.js';
 import { LEAD_STATUS } from '../services/leads.js';
 import { getSettings } from '../settings.js';
 
+const ICONS = {
+  dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  leads: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  angebote: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  kunden: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  buchungen: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  anfragen: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  social: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  aufgaben: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+  automationen: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  finanzen: '<path d="M2 20h20M5 20V10M11 20V4M17 20v-7"/>',
+  leistungen: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
+  protokoll: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  einstellungen: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+};
+
 const NAV = [
+  ['Vertrieb'],
   ['/admin', 'Übersicht', 'dashboard'],
   ['/admin/leads', 'Leads', 'leads'],
   ['/admin/angebote', 'Angebote', 'angebote'],
   ['/admin/kunden', 'Kunden', 'kunden'],
+  ['Betrieb'],
   ['/admin/kalender', 'Kalender', 'kalender'],
   ['/admin/buchungen', 'Buchungen', 'buchungen'],
   ['/admin/anfragen', 'Anfragen', 'anfragen'],
   ['/admin/social', 'Social Media', 'social'],
   ['/admin/aufgaben', 'Aufgaben & IT', 'aufgaben'],
   ['/admin/automationen', 'Automationen', 'automationen'],
+  ['Geschäft'],
   ['/admin/finanzen', 'Finanzen', 'finanzen'],
   ['/admin/leistungen', 'Leistungen & Preise', 'leistungen'],
+  ['System'],
   ['/admin/protokoll', 'Protokoll', 'protokoll'],
   ['/admin/einstellungen', 'Einstellungen', 'einstellungen'],
 ];
+
+/** Gewaehltes Design (dunkel/hell) vor dem ersten Zeichnen setzen – kein Aufblitzen. */
+export const THEME_INIT = raw("<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
 
 export function csrfField(ctx) {
   return html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
@@ -46,16 +70,23 @@ export function page(ctx, { title, active, body, actions = '' }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · ${s.agency_name}</title>
-<link rel="stylesheet" href="/assets/admin.css">
+<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}
 </head>
 <body>
 <div class="shell">
   <nav class="side">
     <div class="brand"><span class="logo">◆</span> ${s.agency_name}</div>
     <div class="nav-links">
-      ${NAV.map(([href, label, key]) => html`<a href="${href}" class="${key === active ? 'active' : ''}">${label}</a>`)}
+      ${NAV.map(([href, label, key]) =>
+        key
+          ? html`<a href="${href}" class="${key === active ? 'active' : ''}">${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}${label}</a>`
+          : html`<span class="grp">${href}</span>`,
+      )}
     </div>
-    <form method="post" action="/logout" class="logout">${csrfField(ctx)}<button class="link">Abmelden</button></form>
+    <div class="side-foot">
+      <form method="post" action="/logout" class="logout">${csrfField(ctx)}<button class="link">Abmelden</button></form>
+      <button type="button" class="link" title="Helles / dunkles Design" onclick="var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}">◐</button>
+    </div>
   </nav>
   <main>
     <header class="top"><h1>${title}</h1><div class="actions">${actions}</div></header>
@@ -111,7 +142,7 @@ export function setupPage(error = '') {
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Einrichtung · Agentur-Cockpit</title><link rel="stylesheet" href="/assets/admin.css"></head>
+<title>Einrichtung · Agentur-Cockpit</title><link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
 <body class="login-body">
 <form method="post" action="/einrichtung" class="login card">
   <div class="brand big"><span class="logo">◆</span> Willkommen!</div>
@@ -131,7 +162,7 @@ export function loginPage(error = '', next = '') {
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Anmelden · ${s.agency_name}</title><link rel="stylesheet" href="/assets/admin.css"></head>
+<title>Anmelden · ${s.agency_name}</title><link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
 <body class="login-body">
 <form method="post" action="/login${next ? `?next=${encodeURIComponent(next)}` : ''}" class="login card">
   <div class="brand big"><span class="logo">◆</span> ${s.agency_name}</div>

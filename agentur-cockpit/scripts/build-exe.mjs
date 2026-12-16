@@ -218,7 +218,7 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
-NEU IN 0.3 (alles aus dem Businessplan)
+NEU IN 0.4 (alles aus dem Businessplan, neues dunkles Design – umschaltbar mit ◐ unten links)
    Leistungen & Preise, Angebote, Kunden-Websites und Demo-Websites, Anfragen-Automation,
    Automationen mit Webhooks, Social Media, Kalender, Aufgaben & IT-Service, Kunden-Portal,
    Finanzen mit Budget und Planrechner, Agentur-Landingpage mit Gratis-Website-Check.
