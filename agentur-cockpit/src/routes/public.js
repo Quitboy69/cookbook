@@ -9,6 +9,8 @@ import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl
 import { clientServices, hoursSummary } from '../services/clients.js';
 import { buildCalendar } from '../services/ics.js';
 import { CATEGORIES } from '../services/leadfinder.js';
+import { track } from '../services/automations.js';
+import { clientMeta } from '../services/catalog.js';
 import { handleStripeEvent, verifyStripeSignature } from '../services/stripe.js';
 import { availableSlots, parseHoursJson, upcomingDays } from '../services/slots.js';
 import { getSettings } from '../settings.js';
@@ -236,21 +238,24 @@ function privacyPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
   if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
   const s = getSettings();
+  const forwarded = !!clientMeta(client.id).forward_url;
   const body = html`<main class="pmain"><section class="pcard prose">
     <h1>Datenschutzhinweise zur Online-Terminbuchung</h1>
     <h2>Verantwortlicher</h2>
     <p>${client.name}, ${address(client)}${client.email ? `, ${client.email}` : ''}${client.phone ? `, Tel. ${client.phone}` : ''}</p>
     <h2>Welche Daten wir verarbeiten</h2>
     <p>Wenn Sie online einen Termin buchen, verarbeiten wir Ihren Namen, Ihre Telefonnummer, optional Ihre E-Mail-Adresse und Ihre Anmerkung sowie den gewählten Termin.</p>
+    <p>Wenn Sie uns über das Kontaktformular schreiben, verarbeiten wir Ihren Namen, Ihre Kontaktdaten und Ihre Nachricht. Die Nachricht wird automatisch einer Kategorie zugeordnet (z. B. Terminwunsch, Angebot), damit wir schneller antworten können.</p>
     <h2>Zweck und Rechtsgrundlage</h2>
-    <p>Die Daten werden ausschließlich zur Durchführung und Organisation Ihres Termins verwendet (Art. 6 Abs. 1 lit. b DSGVO). Haben Sie eine E-Mail-Adresse angegeben, erhalten Sie eine Bestätigung und eine Terminerinnerung.</p>
+    <p>Die Daten werden ausschließlich zur Durchführung und Organisation Ihres Termins bzw. zur Beantwortung Ihrer Anfrage verwendet (Art. 6 Abs. 1 lit. b DSGVO). Haben Sie eine E-Mail-Adresse angegeben, erhalten Sie eine Bestätigung und gegebenenfalls eine Terminerinnerung.</p>
     <h2>Dienstleister</h2>
     <p>Das Buchungssystem wird im Auftrag von ${client.name} durch ${s.agency_name} betrieben (Auftragsverarbeitung gemäß Art. 28 DSGVO).
-    ${aiEnabled() ? ' Fragen, die Sie in das Chat-Feld eingeben, können zur automatischen Beantwortung an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine persönlichen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}</p>
+    ${aiEnabled() ? ' Fragen, die Sie in das Chat-Feld eingeben, sowie der Text von Kontaktanfragen (ohne Name und Kontaktdaten) können zur automatischen Beantwortung bzw. für einen Antwortvorschlag an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine sensiblen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}
+    ${forwarded ? ` Kontaktanfragen werden zusätzlich an ein von ${client.name} genutztes System (z. B. Kundenverwaltung) übermittelt.` : ''}</p>
     <h2>Speicherdauer</h2>
-    <p>Ihre personenbezogenen Daten werden spätestens ${getSettings().retention_days} Tage nach dem Termin automatisch anonymisiert.</p>
-    <h2>Cookies und Tracking</h2>
-    <p>Die Buchung verwendet keine Tracking- oder Werbe-Cookies.</p>
+    <p>Ihre personenbezogenen Daten werden spätestens ${s.retention_days} Tage nach dem Termin bzw. nach Eingang Ihrer Anfrage automatisch anonymisiert.</p>
+    <h2>Cookies, Tracking und Karte</h2>
+    <p>Die Website und die Buchung verwenden keine Tracking- oder Werbe-Cookies. Eine Karte von Google Maps wird erst geladen, wenn Sie auf „Karte laden“ klicken; dabei werden Daten (z. B. Ihre IP-Adresse) an Google übertragen.</p>
     <h2>Ihre Rechte</h2>
     <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Wenden Sie sich dazu an den oben genannten Verantwortlichen.</p>
     <p class="small muted">Stand: ${formatDateDE(new Date().toISOString().slice(0, 10))}</p>
@@ -336,7 +341,7 @@ async function stripeWebhook(ctx) {
     return sendJson(ctx.res, { error: 'Ungültiges JSON' }, 400);
   }
   try {
-    const result = handleStripeEvent(event);
+    const result = await track('zahlung', 'webhook', () => handleStripeEvent(event));
     sendJson(ctx.res, { received: true, ...result });
   } catch (err) {
     logEvent('zahlung', `Stripe-Webhook-Fehler: ${err.message}`);

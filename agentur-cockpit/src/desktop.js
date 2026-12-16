@@ -11,7 +11,7 @@ import { passwordConfigured } from './lib/auth.js';
 import { useEmbeddedAssets } from './lib/http.js';
 import { startServer } from './server.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const HOST = '127.0.0.1';
 
 function logError(err) {

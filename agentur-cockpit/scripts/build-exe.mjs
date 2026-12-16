@@ -23,7 +23,7 @@ const DIST = path.join(ROOT, 'dist');
 const CACHE = path.join(DIST, 'cache', NODE_VERSION);
 const BUILD = path.join(DIST, 'build');
 const FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
-const ASSETS = ['admin.css', 'public.css', 'report.css', 'widget.js'];
+const ASSETS = ['admin.css', 'public.css', 'report.css', 'site.css', 'widget.js'];
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 const args = process.argv.slice(2);

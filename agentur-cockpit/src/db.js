@@ -135,6 +135,152 @@ CREATE TABLE IF NOT EXISTS payments (
   created_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS client_meta (
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  key       TEXT NOT NULL,
+  value     TEXT,
+  PRIMARY KEY (client_id, key)
+);
+CREATE TABLE IF NOT EXISTS products (
+  id          INTEGER PRIMARY KEY,
+  area        TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  billing     TEXT NOT NULL DEFAULT 'monatlich',
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  description TEXT,
+  quota       INTEGER,
+  active      INTEGER NOT NULL DEFAULT 1,
+  sort        INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS client_items (
+  id          INTEGER PRIMARY KEY,
+  client_id   INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  product_id  INTEGER,
+  area        TEXT,
+  name        TEXT NOT NULL,
+  price_cents INTEGER NOT NULL DEFAULT 0,
+  quota       INTEGER,
+  quote_id    INTEGER,
+  started_at  TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS quotes (
+  id          INTEGER PRIMARY KEY,
+  number      TEXT UNIQUE,
+  client_id   INTEGER REFERENCES clients(id) ON DELETE SET NULL,
+  lead_id     INTEGER,
+  title       TEXT NOT NULL,
+  intro       TEXT,
+  items_json  TEXT NOT NULL DEFAULT '[]',
+  status      TEXT NOT NULL DEFAULT 'entwurf',
+  valid_until TEXT,
+  decided_at  TEXT,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS inquiries (
+  id          INTEGER PRIMARY KEY,
+  client_id   INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  email       TEXT,
+  phone       TEXT,
+  message     TEXT NOT NULL,
+  category    TEXT,
+  urgent      INTEGER NOT NULL DEFAULT 0,
+  status      TEXT NOT NULL DEFAULT 'neu',
+  source      TEXT NOT NULL DEFAULT 'formular',
+  reply_draft TEXT,
+  anonymized  INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS inquiries_client ON inquiries(client_id, status);
+CREATE TABLE IF NOT EXISTS social_posts (
+  id           INTEGER PRIMARY KEY,
+  client_id    INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  platform     TEXT NOT NULL DEFAULT 'instagram',
+  format       TEXT NOT NULL DEFAULT 'beitrag',
+  title        TEXT NOT NULL,
+  caption      TEXT,
+  hashtags     TEXT,
+  planned_date TEXT,
+  planned_time TEXT,
+  status       TEXT NOT NULL DEFAULT 'idee',
+  link         TEXT,
+  reach        INTEGER,
+  likes        INTEGER,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS social_posts_client ON social_posts(client_id, planned_date);
+CREATE TABLE IF NOT EXISTS social_stats (
+  id         INTEGER PRIMARY KEY,
+  client_id  INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  month      TEXT NOT NULL,
+  platform   TEXT NOT NULL,
+  followers  INTEGER,
+  reach      INTEGER,
+  impressions INTEGER,
+  engagement REAL,
+  sentiment_pos INTEGER,
+  sentiment_neu INTEGER,
+  sentiment_neg INTEGER,
+  UNIQUE (client_id, month, platform)
+);
+CREATE TABLE IF NOT EXISTS social_competitors (
+  id        INTEGER PRIMARY KEY,
+  client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  name      TEXT NOT NULL,
+  platform  TEXT NOT NULL DEFAULT 'instagram',
+  followers INTEGER,
+  engagement REAL,
+  note      TEXT
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id         INTEGER PRIMARY KEY,
+  client_id  INTEGER REFERENCES clients(id) ON DELETE CASCADE,
+  area       TEXT NOT NULL DEFAULT 'allgemein',
+  title      TEXT NOT NULL,
+  details    TEXT,
+  status     TEXT NOT NULL DEFAULT 'offen',
+  priority   TEXT NOT NULL DEFAULT 'normal',
+  assignee   TEXT,
+  due_date   TEXT,
+  minutes    INTEGER NOT NULL DEFAULT 0,
+  done_at    TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS it_assets (
+  id         INTEGER PRIMARY KEY,
+  client_id  INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL DEFAULT 'geraet',
+  name       TEXT NOT NULL,
+  details    TEXT,
+  expires_on TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS expenses (
+  id           INTEGER PRIMARY KEY,
+  spent_on     TEXT NOT NULL,
+  category     TEXT NOT NULL,
+  description  TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS executions (
+  id          INTEGER PRIMARY KEY,
+  workflow    TEXT NOT NULL,
+  mode        TEXT NOT NULL DEFAULT 'webhook',
+  status      TEXT NOT NULL DEFAULT 'ok',
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  detail      TEXT,
+  client_id   INTEGER,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS executions_created ON executions(created_at);
+CREATE TABLE IF NOT EXISTS mrr_snapshots (
+  month      TEXT PRIMARY KEY,
+  mrr_cents  INTEGER NOT NULL,
+  clients    INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 CREATE TABLE IF NOT EXISTS events (
   id         INTEGER PRIMARY KEY,
   type       TEXT NOT NULL,
@@ -159,7 +305,21 @@ export function openDb(file = config.dbFile) {
   const db = new DatabaseSync(file);
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Spalten, die nach der ersten Version dazugekommen sind. */
+function migrate(db) {
+  const addColumn = (table, column, definition) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  };
+  addColumn('payments', 'items_json', 'TEXT');
+  addColumn('leads', 'source_note', 'TEXT');
+  addColumn('payments', 'open', 'INTEGER NOT NULL DEFAULT 0');
+  addColumn('payments', 'settled_on', 'TEXT');
+  addColumn('bookings', 'attendance', 'TEXT');
 }
 
 let db = null;
@@ -189,17 +349,30 @@ export const all = (sql, ...params) => stmt(sql).all(...params);
 export const get = (sql, ...params) => stmt(sql).get(...params);
 export const run = (sql, ...params) => stmt(sql).run(...params);
 
-/** Fuehrt fn in einer Transaktion aus. */
+let txDepth = 0;
+
+/**
+ * Fuehrt fn (synchron) in einer Transaktion aus. Verschachtelt nutzbar:
+ * innere Aufrufe werden zu SAVEPOINTs, ein Fehler rollt nur ihren Teil zurueck.
+ */
 export function tx(fn) {
   const c = conn();
-  c.exec('BEGIN IMMEDIATE');
+  const nested = txDepth > 0;
+  const sp = `sp${txDepth}`;
+  c.exec(nested ? `SAVEPOINT ${sp}` : 'BEGIN IMMEDIATE');
+  txDepth++;
   try {
     const result = fn();
-    c.exec('COMMIT');
+    c.exec(nested ? `RELEASE ${sp}` : 'COMMIT');
     return result;
   } catch (err) {
-    c.exec('ROLLBACK');
+    if (nested) {
+      c.exec(`ROLLBACK TO ${sp}`);
+      c.exec(`RELEASE ${sp}`);
+    } else c.exec('ROLLBACK');
     throw err;
+  } finally {
+    txDepth--;
   }
 }
 

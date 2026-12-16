@@ -1,5 +1,6 @@
 import { get, logEvent, run } from '../db.js';
 import { analyzeWebsite, computeLeadScore } from './analyzer.js';
+import { track } from './automations.js';
 
 export const LEAD_STATUS = {
   neu: 'Neu',
@@ -53,7 +54,7 @@ export async function processAnalysisQueue({ max = 25, delayMs = 1500 } = {}) {
       const next = get('SELECT id FROM leads WHERE analysis_queued = 1 ORDER BY id LIMIT 1');
       if (!next) break;
       try {
-        await analyzeLead(next.id);
+        await track('analyse', 'warteschlange', () => analyzeLead(next.id));
       } catch (err) {
         run('UPDATE leads SET analysis_queued = 0 WHERE id = ?', next.id);
         logEvent('analyse', `Analyse fehlgeschlagen: ${err.message}`, { leadId: next.id });

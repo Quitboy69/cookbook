@@ -30,6 +30,18 @@ export const SETTING_DEFAULTS = {
   default_timezone: 'Europe/Berlin',
   retention_days: '180',
   widget_branding: '1',
+  team_members: '',
+  goal_clients: '3',
+  landing_enabled: '0',
+  landing_claim: 'Mehr Kunden, weniger Aufwand – Websites, Online-Buchung und KI-Automatisierung für lokale Betriebe.',
+  landing_usps: 'Antwort innerhalb von 24 Stunden * Kostenloser Website-Check * Monatlich kündbar * Persönlich vor Ort',
+  budget_website_branding: '',
+  budget_software: '',
+  budget_gewerbe: '',
+  budget_marketing: '',
+  budget_weiterbildung: '',
+  budget_sonstiges: '',
+  agency_imprint: '',
 };
 
 export const SMALL_BUSINESS_NOTES = {
@@ -69,7 +81,7 @@ export function clearSettingsCache() {
 export const CONNECTION_KEYS = Object.keys(SETTING_ENV);
 /** Diese Werte werden nie wieder im Formular angezeigt. */
 export const SECRET_KEYS = ['gemini_api_key', 'smtp_pass', 'telegram_bot_token', 'stripe_webhook_secret'];
-const INTERNAL_KEYS = new Set([...CONNECTION_KEYS, 'admin_password_hash']);
+const INTERNAL_KEYS = new Set([...CONNECTION_KEYS, 'admin_password_hash', 'webhook_token']);
 
 /** Speichert Zugangsdaten und interne Werte (nicht ueber das allgemeine Einstellungsformular erreichbar). */
 export function saveInternalSettings(values) {
@@ -85,4 +97,8 @@ setSettingsLookup((key) => getSettings()[key]);
 
 export function smallBusinessNote(s = getSettings()) {
   return s.small_business_note || SMALL_BUSINESS_NOTES[s.country] || SMALL_BUSINESS_NOTES.DE;
+}
+
+export function teamMembers(s = getSettings()) {
+  return String(s.team_members || '').split(',').map((x) => x.trim()).filter(Boolean);
 }

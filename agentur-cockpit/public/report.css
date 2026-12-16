@@ -36,8 +36,12 @@ body { margin: 0; background: #e9ebf1; font-family: system-ui, -apple-system, 'S
 .meta td { padding: .1rem .5rem; }
 .invoice h1 { font-size: 1.5rem; margin: 1.5rem 0 1rem; }
 .items { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; }
-.items th { text-align: left; border-bottom: 2px solid #1c2033; padding: .4rem 0; }
-.items td { padding: .6rem 0; border-bottom: 1px solid #e6e8ef; }
+.items th { text-align: left; border-bottom: 2px solid #1c2033; padding: .4rem .9rem .4rem 0; }
+.items td { padding: .6rem .9rem .6rem 0; border-bottom: 1px solid #e6e8ef; vertical-align: top; }
+.items th:last-child, .items td:last-child { padding-right: 0; }
+.items .num { text-align: center; }
+.items .nowrap, .items .right { white-space: nowrap; }
+.items .right { text-align: right; }
 .items tfoot td { border: 0; padding: .3rem 0; }
 .items tr.total td { font-weight: 700; font-size: 1.05rem; border-top: 2px solid #1c2033; }
 .right { text-align: right; }

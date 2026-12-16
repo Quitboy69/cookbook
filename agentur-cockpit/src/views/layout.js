@@ -6,9 +6,16 @@ import { getSettings } from '../settings.js';
 const NAV = [
   ['/admin', 'Übersicht', 'dashboard'],
   ['/admin/leads', 'Leads', 'leads'],
+  ['/admin/angebote', 'Angebote', 'angebote'],
   ['/admin/kunden', 'Kunden', 'kunden'],
+  ['/admin/kalender', 'Kalender', 'kalender'],
   ['/admin/buchungen', 'Buchungen', 'buchungen'],
+  ['/admin/anfragen', 'Anfragen', 'anfragen'],
+  ['/admin/social', 'Social Media', 'social'],
+  ['/admin/aufgaben', 'Aufgaben & IT', 'aufgaben'],
+  ['/admin/automationen', 'Automationen', 'automationen'],
   ['/admin/finanzen', 'Finanzen', 'finanzen'],
+  ['/admin/leistungen', 'Leistungen & Preise', 'leistungen'],
   ['/admin/protokoll', 'Protokoll', 'protokoll'],
   ['/admin/einstellungen', 'Einstellungen', 'einstellungen'],
 ];
@@ -87,9 +94,10 @@ export function textarea(label, name, value = '', { rows = 4, help = '', placeho
     ${help ? html`<small>${help}</small>` : ''}</label>`;
 }
 
+/** options: Objekt {wert: label} oder Array [[wert, label], ...] – Array behaelt die Reihenfolge (z. B. Kunden nach Name). */
 export function select(label, name, options, selected, { help = '' } = {}) {
   return html`<label class="field"><span>${label}</span>
-    <select name="${name}">${Object.entries(options).map(([v, l]) => html`<option value="${v}" ${String(v) === String(selected ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>
+    <select name="${name}">${(Array.isArray(options) ? options : Object.entries(options)).map(([v, l]) => html`<option value="${v}" ${String(v) === String(selected ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>
     ${help ? html`<small>${help}</small>` : ''}</label>`;
 }
 

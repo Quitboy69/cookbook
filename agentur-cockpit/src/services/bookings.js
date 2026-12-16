@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
+import { forwardEvent, logExecution } from './automations.js';
 import { serviceState } from './billing.js';
 import { notifyAdmin, sendMail } from './notify.js';
 import { availableSlots } from './slots.js';
@@ -36,6 +37,7 @@ function cleanPhone(p) {
  * `force` (nur Admin) erlaubt Termine ausserhalb der freien Slots.
  */
 export function createBooking(client, input, { source = 'widget', force = false } = {}) {
+  const t0 = performance.now();
   const service = get('SELECT * FROM services WHERE id = ? AND client_id = ?', Number(input.service_id), client.id);
   if (!service || (!service.active && !force)) throw new BookingError('Bitte eine Leistung wählen.');
   const date = String(input.date || '');
@@ -75,8 +77,29 @@ export function createBooking(client, input, { source = 'widget', force = false 
   });
 
   logEvent('buchung', `${client.name}: ${service.name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
+  logExecution('buchung', source, 'ok', performance.now() - t0, null, client.id);
   // Benachrichtigungen laufen im Hintergrund – die Buchung ist bereits gespeichert.
   notifyBooking(client, booking).catch(() => {});
+  const forwardUrl = get("SELECT value FROM client_meta WHERE client_id = ? AND key = 'forward_url'", client.id)?.value;
+  if (forwardUrl) {
+    forwardEvent(
+      client,
+      'buchung',
+      {
+        summary: `Neuer Termin: ${service.name} am ${formatDateDE(date)} um ${start} (${name})`,
+        id: booking.id,
+        service: service.name,
+        date,
+        start,
+        end,
+        name,
+        phone,
+        email: email || null,
+        source,
+      },
+      forwardUrl,
+    ).catch(() => {});
+  }
   return booking;
 }
 

@@ -57,6 +57,11 @@ export const SERVICE_TEMPLATES = {
   fotograf: [['Bewerbungsfotos', 30, 4900], ['Porträt-Shooting', 60, 12000]],
   tierarzt: [['Untersuchung', 20, null], ['Impfung', 15, null]],
   restaurant: [['Tischreservierung', 90, null]],
+  elektriker: [['Besichtigung & Angebot', 45, 0], ['Elektro-Reparatur (Stunde)', 60, null], ['E-Check / Überprüfung', 90, null]],
+  installateur: [['Besichtigung & Angebot', 45, 0], ['Thermenwartung', 60, null], ['Reparatur / Notdienst', 60, null]],
+  reinigung: [['Besichtigung & Angebot', 30, 0], ['Unterhaltsreinigung', 120, null], ['Fensterreinigung', 120, null]],
+  handwerk: [['Besichtigung & Angebot', 45, 0], ['Beratungstermin in der Werkstatt', 30, 0]],
+  autohaus: [['Probefahrt', 45, 0], ['Beratungsgespräch', 30, 0], ['Werkstatttermin', 60, null]],
 };
 
 export const DEFAULT_HOURS = { mo: '', di: '09:00-18:00', mi: '09:00-18:00', do: '09:00-18:00', fr: '09:00-18:00', sa: '09:00-13:00', so: '' };

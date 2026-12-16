@@ -1,8 +1,8 @@
 # Agentur-Cockpit
 
-Deine eigene Software für eine **KI-Automatisierungs-Agentur**: Du findest lokale Betriebe ohne Online-Buchung, prüfst ihre Website, zeigst ihnen eine Demo und betreibst danach für jeden Kunden einen **Buchungs-Assistenten im Monatsabo**.
+Deine eigene Software für eine **KI- & Digitalagentur**: Du findest lokale Betriebe ohne Online-Buchung, prüfst ihre Website, zeigst ihnen eine Demo und betreibst danach für jeden Kunden die Dienste **im Monatsabo**: Buchungs-Assistent, Website, Anfragen-Automation, Social Media und IT-Service.
 
-**Nur du hast die Software.** Deine Kunden bekommen ausschließlich den Dienst: Buchungsseite, Chat-Assistent und Kalender. Zahlt ein Kunde nicht, pausiert sein Assistent automatisch.
+**Nur du hast die Software.** Deine Kunden bekommen ausschließlich den Dienst: Buchungsseite, Chat-Assistent, Website, Kalender und ein Kunden-Portal. Zahlt ein Kunde nicht, pausiert alles automatisch (Kill-Switch).
 
 > Für den Start brauchst du **kein Geld**: keine Abhängigkeiten außer Node.js und keine Pflicht-Abos. KI, E-Mail und Stripe sind optional.
 > Den Geschäftsplan dazu findest du in [STARTPLAN.md](STARTPLAN.md).
@@ -19,7 +19,24 @@ Deine eigene Software für eine **KI-Automatisierungs-Agentur**: Du findest loka
 | **Buchungs-Assistent** | Chat-Widget für die Kunden-Website (eine Zeile Code) plus fertige **Buchungsseite** für Firmen ohne Website. Es gibt keine Doppelbuchungen. Öffnungszeiten, Urlaub, Vorlaufzeit und parallele Termine (Stühle) werden berücksichtigt. |
 | **Für deine Kunden** | Alle Termine landen automatisch im Handy-Kalender des Betriebs (Kalender-Abo). Dazu kommen E-Mail-Benachrichtigungen, Bestätigungen und Erinnerungen an Endkunden sowie ein Storno-Link. |
 | **Abos & Geld** | Testphase, Monatspreis, „bezahlt bis“, Kulanzfrist und **automatische Pause bei Nichtzahlung**. Dazu Rechnungen als PDF (Kleinunternehmer DE/AT), Umsatz-Übersicht (MRR) und optional Stripe. |
-| **DSGVO** | Buchungsdaten werden nach X Tagen automatisch anonymisiert. Es gibt kein Tracking und eine Muster-Datenschutzseite je Kunde. Buchungsdaten gehen nie an die KI. |
+| **DSGVO** | Buchungs- und Anfragedaten werden nach X Tagen automatisch anonymisiert. Es gibt kein Tracking und eine Muster-Datenschutzseite je Kunde. Buchungsdaten gehen nie an die KI. |
+
+### Alles aus dem Businessplan (die fünf Geschäftsmodelle)
+
+| Bereich (Bild im Plan) | Funktionen im Cockpit |
+|---|---|
+| **Leistungen & Preise** | Fertiger Katalog mit den Preisen aus dem Plan: Chatbot 450 € (Spanne 300–600 €), Automatisierung 990 € (500–1.500 €), größeres Projekt 2.250 € (1.500–3.000 €), Betreuung 99 €/Monat, Website 799 €, Website-Wartung 49 €/Monat, Social Media 299/599/999 €/Monat, IT-Service. Alles änderbar. |
+| **Angebote** | Angebot mit Nummer (AN-2026-0001), aus einem Lead mit einem Klick inkl. **Paket-Empfehlung** passend zum Website-Check. Druckbar als PDF oder per E-Mail. „Angenommen“ macht aus dem Lead einen Kunden: Monatliches kommt ins Abo, Einmaliges wird eine offene Rechnung. |
+| **Kunden-Websites (Webdesign)** | Website für jeden Kunden in 4 Designs: *hell*, *elegant* (dunkel/gold), *kraftvoll* (schwarz/gelb), *frisch*. Mit Leistungen & Preisen, Öffnungszeiten, Kontaktformular, Google-Maps-Karte (lädt erst nach Klick), SEO-Text, Impressum & Datenschutz. **Demo-Website direkt aus einem Lead**, um sie beim Besuch am Handy zu zeigen. |
+| **Anfragen-Automation (Elektriker-Beispiel)** | Kontaktformular → automatische Kategorie (Notfall, Termin, Angebot, Reklamation …) → Eingangsbestätigung an den Absender → Übersicht an den Betrieb → **Antwortentwurf** (KI oder Vorlage) → optional Weiterleitung ins CRM des Kunden. |
+| **Automationen (n8n-Dashboard)** | Workflow-Ketten, Ausführungsprotokoll (ID, Status, Start, Dauer, Modus), Erfolgsquote und Systemübersicht. **Webhooks** für n8n, Make, Zapier, Typeform oder Google Forms: `/lead`, `/anfrage` (Formular), `/ticket` (Support), `/kunde` (Kundendaten), `/daten` (Social-Kennzahlen) – geschützt mit geheimem Token. |
+| **Social Media** | Redaktionsplan mit Kontingent je Paket, KI-Ideen, Kennzahlen (Follower, Reichweite, Impressionen, Engagement), Wachstum, Stimmung der Kommentare, **beste Posting-Zeiten** (Heatmap), Plattform-Karten, Top-Beiträge, Format-Vergleich, Konkurrenz-Vergleich und ein Strategie-Board (Ziel, Personas, Säulen, Keywords, Kanäle, Tonalität). |
+| **Kalender** | Wochenansicht aller Termine, Erschienen- und No-Show-Quote, Auslastung, Termin manuell eintragen (z. B. telefonische Buchung). |
+| **Aufgaben & IT-Service** | Tickets mit Priorität, Fälligkeit und Zuständigen (für euch drei), Checklisten (IT-Einrichtung, Website, Social Media, Automation, Wartung, **Gründung in Österreich**, **30-Tage-Startplan**) und ein IT-Inventar der Kunden mit Ablaufdaten (Lizenzen, Domains, Backups). |
+| **Kunden-Portal** | Eigener Link für jeden Betrieb: kommende Termine, Anfragen mit Antwortentwurf zum Kopieren, Social-Media-Plan. Kein Passwort nötig, nicht einbettbar, bei Nichtzahlung gesperrt. |
+| **Finanzen (SaaS-Dashboard)** | MRR, ARR, Churn, Ø Umsatz je Kunde, Umsatz-Balken, MRR-Verlauf, neue Kunden pro Monat, Verteilung nach Tarif, Paket und Ort, offene Rechnungen, **Budget & Ausgaben** (Posten aus dem Plan) und ein **Planrechner** („2 Websites × 799 €“, „100 Kunden × 39 €“). |
+| **Agentur-Landingpage** | Öffentliche Seite für eure Agentur mit Leistungen, Ablauf und einem **kostenlosen Website-Check** als Lead-Magnet: Jede Prüfung landet automatisch als Lead im Cockpit. Erst sichtbar, wenn du sie in den Einstellungen freischaltest. |
+| **Übersicht** | Ziel „3 zahlende Kunden“ mit Fortschritt, To-dos des Tages (dringende Anfragen, fällige Aufgaben, ablaufende Lizenzen, geplante Beiträge) und CSV-Export für Excel/Google Sheets. |
 
 ---
 
@@ -66,6 +83,14 @@ npm start
 4. Auf **„Demo/Kunde anlegen“** klicken. Leistungen und Öffnungszeiten werden übernommen und Standard-Leistungen der Branche eingetragen. Jetzt kannst du die **Buchungsseite auf dem Handy zeigen**.
 5. Gefällt es dem Betrieb, laufen 14 Tage Testphase. Danach **Zahlung erfassen**, dann läuft der Assistent weiter.
 6. Zahlt jemand nicht, folgt nach der Kulanzfrist die automatische Pause. Bereits gebuchte Termine bleiben im Kalender des Betriebs sichtbar.
+
+**Mehr verkaufen als nur den Buchungsbot:**
+
+* Im Lead siehst du eine **Paket-Empfehlung** (z. B. „keine Website → Website im Abo“, „Elektriker → Anfragen-Automation“). „Angebot mit diesen Paketen“ erstellt das Angebot. Wird es angenommen, ist alles gebucht und abgerechnet.
+* **„Demo-Website ↗“** zeigt dem Betrieb sofort, wie seine neue Website aussehen könnte.
+* Beim Kunden unter **Website** freischalten, Design wählen, Texte anpassen – fertig ist `/w/<kunde>`.
+* Unter **Anfragen-Automation** legst du fest, ob nur bestätigt oder auch automatisch vorab geantwortet wird, und ob Anfragen an das CRM des Kunden weitergehen.
+* Unter **Portal** erzeugst du den Link, den der Betrieb sich als Lesezeichen speichert.
 
 ### Was du dem Kunden gibst (unter Kunde → Einbindung)
 
@@ -116,24 +141,36 @@ Ohne KI-Schlüssel funktioniert alles mit Vorlagen und Stichwort-Antworten. **Di
 
 ## Rechtliches (kurz – keine Rechtsberatung)
 
-* **Gewerbe anmelden** (z. B. „Dienstleistungen in der automatischen Datenverarbeitung“).
-* **Kleinunternehmerregelung** prüfen (DE § 19 UStG / AT § 6 Abs. 1 Z 27 UStG). In den Einstellungen umstellbar.
-* **Auftragsverarbeitungsvertrag (AV-Vertrag)** mit jedem Kunden abschließen, denn du verarbeitest die Buchungsdaten seiner Kund:innen. Vorlagen gibt es z. B. bei der WKO oder bei Bitkom.
-* **Keine Werbe-E-Mails ohne Einwilligung.** Kaltakquise per E-Mail ist in DE und AT auch an Firmen unzulässig. Erlaubt und am wirksamsten ist der **persönliche Besuch** oder ein **Brief**.
-* Die Buchungsseite braucht ein **Impressum** des Betriebs (Feld beim Kunden) und eine **Datenschutzerklärung**. Die Muster-Seite unter `/b/<kunde>/datenschutz` ist eine Vorlage und ersetzt keine Prüfung.
+**Österreich (Stand 2026 – Werte jedes Jahr beim WKO-Gründerservice, USP oder der SVS nachprüfen):**
+
+* **Gewerbe:** freies Gewerbe „Dienstleistungen in der automatischen Datenverarbeitung und Informationstechnik“. Anmeldung online über GISA (mit ID Austria) oder die WKO. Mit NeuföG-Bestätigung ist die Anmeldung gebührenfrei.
+* **Kleinunternehmerregelung** (§ 6 Abs. 1 Z 27 UStG): bis **55.000 € brutto** Jahresumsatz keine Umsatzsteuer, mit 10 % Toleranz für ein Jahr. Kein Vorsteuerabzug. In den Einstellungen umstellbar.
+* **Finanzamt:** innerhalb eines Monats nach dem Start melden.
+* **SVS:** Mit dem Gewerbeschein bist du ab dem ersten Tag kranken-, pensions- und unfallversichert. Die Kleinunternehmer-Ausnahme gibt es nur auf Antrag (2026: Umsatz bis 55.000 €, Einkünfte bis 6.613,20 € im Jahr). Plane Rücklagen für Nachzahlungen ein.
+* **Rechtsform zu dritt:** In einer **OG haften alle Gesellschafter unbeschränkt** mit ihrem Privatvermögen. Eine GmbH braucht mindestens 10.000 € Stammkapital. Haltet in jedem Fall schriftlich fest: Anteile, Gewinnverteilung, Investitionen, Aufgaben, Ausstieg und Entscheidungen.
+* Die Checkliste **„Gründung in Österreich“** unter *Aufgaben & IT* führt euch durch die Reihenfolge.
+
+**Für alle Länder:**
+
+* **Kleinunternehmerregelung** in DE: § 19 UStG.
+* **Auftragsverarbeitungsvertrag (AV-Vertrag)** mit jedem Kunden abschließen, denn du verarbeitest die Buchungs- und Anfragedaten seiner Kund:innen. Vorlagen gibt es z. B. bei der WKO oder bei Bitkom.
+* **Keine Werbe-E-Mails ohne Einwilligung.** Kaltakquise per E-Mail ist in DE und AT auch an Firmen unzulässig. Erlaubt und am wirksamsten ist der **persönliche Besuch** oder ein **Brief**. Der Gratis-Website-Check auf eurer Landingpage bringt Anfragen, die von selbst kommen.
+* Websites und Buchungsseiten brauchen ein **Impressum** des Betriebs und eine **Datenschutzerklärung**. Die Muster-Seite unter `/b/<kunde>/datenschutz` passt sich an (KI, Weiterleitung ins CRM), ist aber nur eine Vorlage und ersetzt keine Prüfung.
+* Fotos, Texte und Logos für Kunden-Websites nur mit Erlaubnis des Kunden verwenden.
 
 ---
 
 ## Technik
 
 * Node.js ≥ 22.13, eingebaute SQLite-Datenbank (`data/cockpit.db`), **keine Pflicht-Abhängigkeiten**
-* `npm test` startet 23 automatische Tests (Buchungslogik, Abo-Sperre, Website-Check, Ende-zu-Ende)
-* Sicherheit: Login mit Rate-Limit, CSRF-Schutz, HttpOnly-Cookies, escaped HTML, Spam-Schutz im Buchungsformular, Schutz vor Anfragen an interne Adressen
+* `npm test` startet 51 automatische Tests (Buchungslogik, Abo-Sperre, Website-Check, Angebote, Rechnungen, Anfragen, Webhooks, Portal, Websites, Ende-zu-Ende)
+* Sicherheit: Login mit Rate-Limit, CSRF-Schutz, HttpOnly-Cookies, escaped HTML, Spam-Schutz (Honeypot + Rate-Limit) in Buchungs- und Kontaktformularen, Webhooks nur mit geheimem Token, Schutz vor Anfragen an interne Adressen, CSV-Export gegen Formel-Injection gesichert
 
 ```
 src/
   server.js            Webserver & Routing
-  routes/              Seiten (admin-*.js) und öffentliche API (public.js)
+  routes/              Seiten (admin-*.js), öffentliche API (public.js), Websites/Portal/Webhooks (public-site.js)
+  views/               Layout, Diagramme (charts.js), Kunden-Websites (site.js), Briefkopf (letter.js)
   services/
     leadfinder.js      Firmensuche (OpenStreetMap: Overpass, Ausweich: Nominatim)
     analyzer.js        Website-Check & Erkennung von Buchungssystemen
@@ -141,5 +178,12 @@ src/
     bookings.js        Buchen, Stornieren, Erinnerungen, Anonymisierung
     billing.js         Abo-Status, Zahlungen, Rechnungsnummern
     ai.js              Gemini (optional) + Vorlagen
+    catalog.js         Leistungen, Pakete, Angebote, Einmal-Rechnungen, Paket-Empfehlung
+    inquiries.js       Anfragen-Automation (Kategorie, Bestätigung, Antwortentwurf)
+    automations.js     Ausführungsprotokoll, Webhooks, Weiterleitung
+    social.js          Redaktionsplan, Kennzahlen, Posting-Zeiten
+    tasks.js           Aufgaben, Tickets, Checklisten
+    analytics.js       MRR/ARR/Churn, Budget, Planrechner
+    sites.js           Daten für Kunden- und Demo-Websites
 public/widget.js       Der einbettbare Buchungs-Assistent
 ```

@@ -19,6 +19,11 @@ export const CATEGORIES = {
   fotograf: { label: 'Fotograf', tags: [['craft', 'photographer'], ['shop', 'photo']] },
   tierarzt: { label: 'Tierarzt', tags: [['amenity', 'veterinary']] },
   restaurant: { label: 'Restaurant (Tischreservierung)', tags: [['amenity', 'restaurant']] },
+  elektriker: { label: 'Elektriker', tags: [['craft', 'electrician']] },
+  installateur: { label: 'Installateur / Sanitär & Heizung', tags: [['craft', 'plumber'], ['craft', 'hvac']] },
+  reinigung: { label: 'Reinigungsunternehmen', tags: [['craft', 'cleaning'], ['shop', 'dry_cleaning']] },
+  handwerk: { label: 'Handwerksbetrieb (Tischler, Maler, Dachdecker, Fliesenleger)', tags: [['craft', 'carpenter'], ['craft', 'painter'], ['craft', 'roofer'], ['craft', 'tiler']] },
+  autohaus: { label: 'Autohaus', tags: [['shop', 'car']] },
 };
 
 const geocodeCache = new Map();

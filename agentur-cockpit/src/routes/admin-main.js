@@ -7,6 +7,9 @@ import { aiEnabled } from '../services/ai.js';
 import { financeSummary } from '../services/billing.js';
 import { cancelBooking } from '../services/bookings.js';
 import { queuedCount } from '../services/leads.js';
+import { upcomingPosts } from '../services/social.js';
+import { dueTasks } from '../services/tasks.js';
+import { progress } from '../views/charts.js';
 import { mailConfigured } from '../services/notify.js';
 import { getSettings } from '../settings.js';
 import { empty, page, postButton, statusBadge } from '../views/layout.js';
@@ -16,7 +19,8 @@ export function registerMain(r) {
   r.get('/admin/buchungen', bookingsPage);
   r.post('/admin/buchungen/:id/stornieren', (ctx) => {
     cancelBooking(Number(ctx.params.id));
-    redirectMsg(ctx.res, ctx.body.back || '/admin/buchungen', 'Termin storniert');
+    const back = String(ctx.body.back || '');
+    redirectMsg(ctx.res, back.startsWith('/admin') && !back.startsWith('//') ? back : '/admin/buchungen', 'Termin storniert');
   });
   r.get('/admin/protokoll', logPage);
 }
@@ -41,11 +45,23 @@ function dashboard(ctx) {
   const events = all('SELECT * FROM events ORDER BY id DESC LIMIT 8');
   const queue = queuedCount();
   const isEmpty = !fin.total && !get('SELECT id FROM leads LIMIT 1');
+  const goal = Math.max(1, Number(s.goal_clients) || 3);
+  const paying = fin.byStatus.aktiv + fin.byStatus.ueberfaellig;
+  const inq = get("SELECT SUM(status = 'neu') AS neu, SUM(urgent = 1 AND status != 'erledigt') AS dringend FROM inquiries");
+  const due = dueTasks(t);
+  const openInv = get('SELECT COUNT(*) AS n, COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE open = 1');
+  const openQuotes = get("SELECT COUNT(*) AS n FROM quotes WHERE status IN ('entwurf','gesendet')").n;
+  const posts = upcomingPosts(t, 3);
+  const expiring = all("SELECT a.*, c.name AS client_name FROM it_assets a LEFT JOIN clients c ON c.id = a.client_id WHERE a.expires_on IS NOT NULL AND a.expires_on <= ? ORDER BY a.expires_on LIMIT 5", addDays(t, 30));
 
   const todo = [
     ...fin.overdue.map((c) => html`<li><a href="/admin/kunden/${c.id}#abo">${c.name}</a> – Zahlung überfällig seit ${formatDateDE(c.paid_until)} ${statusBadge('ueberfaellig')}</li>`),
     ...trialsEnding.map((c) => html`<li><a href="/admin/kunden/${c.id}#abo">${c.name}</a> – Testphase endet ${diffDays(c.paid_until, t) < 0 ? 'abgelaufen' : `am ${formatDateDE(c.paid_until)}`}: jetzt nachfassen!</li>`),
     ...followUps.map((l) => html`<li><a href="/admin/leads/${l.id}">${l.name}</a> – Wiedervorlage ${formatDateDE(l.next_action_at)}</li>`),
+    ...(inq.dringend ? [html`<li><a href="/admin/anfragen?status=neu">${inq.dringend} dringende Anfrage(n)</a> bei deinen Kunden</li>`] : []),
+    ...due.map((x) => html`<li><a href="/admin/aufgaben${x.client_id ? `?kunde=${x.client_id}` : ''}">${x.title}</a>${x.client_name ? ` – ${x.client_name}` : ''} <small class="muted">fällig ${formatDateDE(x.due_date)}</small></li>`),
+    ...expiring.map((a) => html`<li><a href="/admin/aufgaben#inventar">${a.name}</a>${a.client_name ? ` (${a.client_name})` : ''} läuft ab am ${formatDateDE(a.expires_on)}</li>`),
+    ...posts.map((p) => html`<li><a href="/admin/social?kunde=${p.client_id}&monat=${p.planned_date.slice(0, 7)}">${p.client_name}</a>: ${p.title} <small class="muted">${formatDateDE(p.planned_date)} · ${p.status}</small></li>`),
   ];
 
   const body = html`
@@ -57,8 +73,15 @@ function dashboard(ctx) {
       <li>„Alle Websites prüfen“: Die Software findet Betriebe <strong>ohne</strong> Online-Buchung und erstellt den Website-Check.</li>
       <li>Website-Check ausdrucken, vorbeigehen, Demo auf dem Handy zeigen, 14 Tage gratis testen lassen.</li>
       <li>Nach dem Test: Zahlung erfassen → Bot läuft weiter. Keine Zahlung → Bot pausiert automatisch.</li>
+      <li>Zusätzlich verkaufen: Website, Automatisierung, Social Media oder IT-Service unter <a href="/admin/leistungen">Leistungen</a> → <a href="/admin/angebote/neu">Angebot</a>.</li>
+      <li>Unter <a href="/admin/aufgaben">Aufgaben</a> die Checklisten „Gründung in Österreich“ und „30-Tage-Startplan“ anlegen.</li>
     </ol>
   </section>` : ''}
+  <section class="card goal">
+    <div><strong>Ziel aus dem Businessplan: ${goal} zahlende Kunden</strong> – erreicht: ${paying} ${paying >= goal ? '🎉' : ''}
+      ${progress(paying, goal)}</div>
+    <a class="btn small" href="/admin/aufgaben?bereich=vertrieb">30-Tage-Plan</a>
+  </section>
   <section class="kpis">
     <div class="kpi"><span>Monatlicher Umsatz (MRR)</span><strong>${money(fin.mrr)}</strong><small>${fin.byStatus.aktiv + fin.byStatus.ueberfaellig} zahlende Kunden</small></div>
     <div class="kpi"><span>In Testphase</span><strong>${fin.byStatus.test}</strong><small>Potenzial +${money(fin.potential)}/Monat</small></div>
@@ -66,6 +89,10 @@ function dashboard(ctx) {
     <div class="kpi"><span>Offene Leads</span><strong>${leadsOpen}</strong><small>${queue ? `${queue} Analysen laufen` : 'bereit zum Kontaktieren'}</small></div>
     <div class="kpi"><span>Buchungen (7 Tage)</span><strong>${upcomingCount}</strong><small>über alle Kunden</small></div>
     <div class="kpi"><span>Eingenommen ${t.slice(0, 4)}</span><strong>${money(fin.year)}</strong><small>diesen Monat ${money(fin.thisMonth)}</small></div>
+    <div class="kpi ${inq.dringend ? 'warn' : ''}"><span>Neue Anfragen</span><strong>${inq.neu || 0}</strong><small><a href="/admin/anfragen">ansehen</a></small></div>
+    <div class="kpi ${due.length ? 'warn' : ''}"><span>Fällige Aufgaben</span><strong>${due.length}</strong><small><a href="/admin/aufgaben">Aufgaben</a></small></div>
+    <div class="kpi ${openInv.n ? 'warn' : ''}"><span>Offene Rechnungen</span><strong>${money(openInv.s)}</strong><small>${openInv.n} Stück</small></div>
+    <div class="kpi"><span>Offene Angebote</span><strong>${openQuotes}</strong><small><a href="/admin/angebote">Angebote</a></small></div>
   </section>
 
   <div class="grid2">
@@ -148,7 +175,7 @@ function bookingsPage(ctx) {
     </tbody></table></div>`
     : empty('Keine Buchungen gefunden.')}
   </section>`;
-  sendHtml(ctx.res, page(ctx, { title: 'Buchungen', active: 'buchungen', body }));
+  sendHtml(ctx.res, page(ctx, { title: 'Buchungen', active: 'buchungen', body, actions: html`<a class="btn" href="/admin/kalender">Kalender</a> <a class="btn" href="/admin/export/buchungen.csv" title="Für Excel / Google Sheets">CSV</a>` }));
 }
 
 function logPage(ctx) {

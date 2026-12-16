@@ -4,16 +4,17 @@ import { randomToken } from '../lib/auth.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
-import { STATUS_LABELS, recordPayment, serviceState, setClientStatus } from '../services/billing.js';
+import { PAYMENT_METHODS, STATUS_LABELS, recordPayment, serviceState, setClientStatus } from '../services/billing.js';
 import { BookingError, createBooking } from '../services/bookings.js';
 import { clientServices, createClient } from '../services/clients.js';
 import { CATEGORIES } from '../services/leadfinder.js';
 import { normalizeHoursText, parseHoursJson } from '../services/slots.js';
 import { getSettings } from '../settings.js';
 import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
+import { clientExtras } from './admin-client-extras.js';
 
 const CAT_OPTIONS = { '': '–', ...Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.label])) };
-const METHODS = { ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' };
+const METHODS = PAYMENT_METHODS;
 const TIMEZONES = { 'Europe/Berlin': 'Deutschland (Europe/Berlin)', 'Europe/Vienna': 'Österreich (Europe/Vienna)', 'Europe/Zurich': 'Schweiz (Europe/Zurich)' };
 
 export function registerClients(r) {
@@ -40,7 +41,7 @@ function list(ctx) {
     `SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.client_id = c.id AND b.status = 'bestaetigt' AND b.created_at >= datetime('now','-30 days')) AS bookings30
      FROM clients c ORDER BY CASE c.status WHEN 'ueberfaellig' THEN 0 WHEN 'test' THEN 1 WHEN 'aktiv' THEN 2 WHEN 'pausiert' THEN 3 ELSE 4 END, c.name COLLATE NOCASE`,
   );
-  const actions = html`<a class="btn primary" href="/admin/kunden/neu">+ Kunde anlegen</a>`;
+  const actions = html`<a class="btn primary" href="/admin/kunden/neu">+ Kunde anlegen</a> <a class="btn" href="/admin/export/kunden.csv" title="Für Excel / Google Sheets">CSV</a>`;
   const body = html`<section class="card">
     ${clients.length
       ? html`<div class="table-wrap"><table class="table">
@@ -110,7 +111,7 @@ function detail(ctx) {
   const back = `/admin/kunden/${c.id}`;
 
   const actions = html`<a class="btn" href="/b/${c.slug}" target="_blank">Buchungsseite ansehen ↗</a>
-    <a class="btn" href="/admin/buchungen?kunde=${c.id}">Alle Buchungen</a>`;
+    <a class="btn" href="/admin/kalender?kunde=${c.id}">Kalender</a><a class="btn" href="/admin/social?kunde=${c.id}">Social Media</a>`;
 
   const body = html`
   <section class="card status-card ${st.running ? 'running' : 'stopped'}">
@@ -123,7 +124,7 @@ function detail(ctx) {
   </section>
 
   <div class="tabs">
-    <a href="#abo">Abo & Zahlungen</a><a href="#einbindung">Einbindung</a><a href="#leistungen">Leistungen</a><a href="#zeiten">Zeiten & Bot</a><a href="#stamm">Stammdaten</a><a href="#termine">Termine</a>
+    <a href="#abo">Abo & Zahlungen</a><a href="#einbindung">Einbindung</a><a href="#leistungen">Leistungen</a><a href="#pakete">Pakete</a><a href="#website">Website</a><a href="#automation">Portal & Automation</a><a href="#anfragen">Anfragen & Aufgaben</a><a href="#zeiten">Zeiten & Bot</a><a href="#stamm">Stammdaten</a><a href="#termine">Termine</a>
   </div>
 
   <div class="grid2">
@@ -208,6 +209,8 @@ function detail(ctx) {
     </table></div>
   </section>
 
+  ${clientExtras(ctx, c)}
+
   <section class="card" id="zeiten">
     <h2>Öffnungszeiten & Bot-Einstellungen</h2>
     <form method="post" action="/admin/kunden/${c.id}" class="form">
@@ -267,7 +270,7 @@ function detail(ctx) {
       <form method="post" action="/admin/kunden/${c.id}/buchung" class="form box">
         ${csrfField(ctx)}
         <h3>Termin manuell eintragen</h3>
-        ${select('Leistung', 'service_id', Object.fromEntries(services.map((sv) => [sv.id, `${sv.name} (${sv.duration_min} Min)`])), services[0]?.id)}
+        ${select('Leistung', 'service_id', services.map((sv) => [sv.id, `${sv.name} (${sv.duration_min} Min)`]), services[0]?.id)}
         <div class="row">${input('Datum', 'date', t, { type: 'date', required: true })}${input('Uhrzeit', 'start', '10:00', { type: 'time', required: true })}</div>
         <div class="row">${input('Name', 'customer_name', '', { required: true })}${input('Telefon', 'customer_phone', '', { type: 'tel' })}</div>
         ${input('E-Mail (für Bestätigung/Erinnerung)', 'customer_email', '', { type: 'email' })}

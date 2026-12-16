@@ -1,6 +1,9 @@
+import { snapshotMrr } from './analytics.js';
+import { logExecution, track } from './automations.js';
 import { backupDatabase, hoursSinceLastBackup } from './backup.js';
 import { refreshAllStatuses } from './billing.js';
 import { anonymizeOldBookings, sendReminders } from './bookings.js';
+import { anonymizeOldInquiries } from './inquiries.js';
 import { processAnalysisQueue } from './leads.js';
 import { notifyAdmin } from './notify.js';
 import { getSettings } from '../settings.js';
@@ -15,13 +18,28 @@ export function startJobs() {
     }
   };
 
-  const billing = safe('abo', () => refreshAllStatuses((msg) => notifyAdmin(msg)));
-  const reminders = safe('erinnerungen', sendReminders);
-  const cleanup = safe('dsgvo', () => anonymizeOldBookings(getSettings().retention_days));
+  const billing = safe('abo', () =>
+    track('abo', 'zeitplan', () => {
+      refreshAllStatuses((msg) => notifyAdmin(msg));
+      snapshotMrr(); // MRR-Verlauf fuer das Finanz-Dashboard
+    }),
+  );
+  const reminders = safe('erinnerungen', async () => {
+    const t0 = performance.now();
+    const sent = await sendReminders();
+    if (sent) logExecution('erinnerung', 'zeitplan', 'ok', performance.now() - t0, `${sent} Erinnerung(en)`);
+  });
+  const cleanup = safe('dsgvo', () =>
+    track('dsgvo', 'zeitplan', () => {
+      const days = getSettings().retention_days;
+      anonymizeOldBookings(days);
+      anonymizeOldInquiries(days);
+    }),
+  );
   const queue = safe('analyse', () => processAnalysisQueue());
   // Taegliche Sicherung der Datenbank (data/backups, die letzten 30 bleiben)
   const backup = safe('sicherung', () => {
-    if (hoursSinceLastBackup() >= 24) backupDatabase();
+    if (hoursSinceLastBackup() >= 24) return track('sicherung', 'zeitplan', () => backupDatabase());
   });
 
   billing();

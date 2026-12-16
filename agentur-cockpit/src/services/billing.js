@@ -2,6 +2,8 @@ import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { addDays, addMonths, diffDays, formatDateDE, today } from '../lib/dates.js';
 import { getSettings, saveSettings } from '../settings.js';
 
+export const PAYMENT_METHODS = { ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' };
+
 export const STATUS_LABELS = {
   test: 'Testphase',
   aktiv: 'Aktiv',
@@ -121,6 +123,12 @@ export function setClientStatus(clientId, status) {
     updates.paid_until || null,
     clientId,
   );
+  if (status === 'gekuendigt' && client.status !== 'gekuendigt') {
+    run(
+      "INSERT INTO client_meta (client_id, key, value) VALUES (?, 'cancelled_at', date('now')) ON CONFLICT(client_id, key) DO UPDATE SET value = excluded.value",
+      clientId,
+    );
+  }
   logEvent('abo', `${client.name}: Status manuell auf "${STATUS_LABELS[status]}" gesetzt`, { clientId });
 }
 
@@ -138,8 +146,9 @@ export function financeSummary() {
     if (status === 'ueberfaellig') overdue.push(c);
   }
   const monthStart = today().slice(0, 7);
-  const thisMonth = get("SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE substr(paid_at,1,7) = ?", monthStart).s;
-  const year = get("SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE substr(paid_at,1,4) = ?", monthStart.slice(0, 4)).s;
+  const paidOn = 'COALESCE(settled_on, paid_at)';
+  const thisMonth = get(`SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE open = 0 AND substr(${paidOn},1,7) = ?`, monthStart).s;
+  const year = get(`SELECT COALESCE(SUM(amount_cents),0) AS s FROM payments WHERE open = 0 AND substr(${paidOn},1,4) = ?`, monthStart.slice(0, 4)).s;
   const potential = clients
     .filter((c) => evaluateStatus(c, today(c.timezone), grace) === 'test')
     .reduce((sum, c) => sum + c.monthly_price_cents, 0);

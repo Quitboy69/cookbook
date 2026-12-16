@@ -6,7 +6,10 @@ import { OUTREACH_KINDS, aiEnabled, generateOutreach, summarizeAnalysis } from '
 import { convertLead } from '../services/clients.js';
 import { CATEGORIES, findAndImportLeads, initialLeadScore } from '../services/leadfinder.js';
 import { LEAD_STATUS, analyzeLead, processAnalysisQueue, queuedCount } from '../services/leads.js';
+import { priceLabel, recommendPackages } from '../services/catalog.js';
+import { leadSiteData } from '../services/sites.js';
 import { getSettings } from '../settings.js';
+import { renderSite } from '../views/site.js';
 import { csrfField, empty, input, leadBadge, page, postButton, scorePill, select, textarea } from '../views/layout.js';
 
 const CAT_OPTIONS = Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.label]));
@@ -27,6 +30,7 @@ export function registerLeads(r) {
   r.post('/admin/leads/:id/kunde', toClient);
   r.post('/admin/leads/:id/loeschen', remove);
   r.get('/admin/leads/:id/report', report);
+  r.get('/admin/leads/:id/demo-website', demoWebsite);
 }
 
 function parseAnalysis(lead) {
@@ -72,7 +76,8 @@ function list(ctx) {
   const queue = queuedCount();
 
   const actions = html`<a class="btn primary" href="/admin/leads/suche">+ Leads suchen</a> <a class="btn" href="/admin/leads/neu">Manuell anlegen</a>
-    ${unanalyzed ? postButton(ctx, '/admin/leads/analysieren-alle', `Alle Websites prüfen (${unanalyzed})`, { cls: 'btn' }) : ''}`;
+    ${unanalyzed ? postButton(ctx, '/admin/leads/analysieren-alle', `Alle Websites prüfen (${unanalyzed})`, { cls: 'btn' }) : ''}
+    <a class="btn" href="/admin/export/leads.csv" title="Für Excel / Google Sheets">CSV</a>`;
 
   const body = html`
   ${queue ? html`<div class="flash info">⏳ ${queue} Website-Checks laufen im Hintergrund – Seite in einer Minute neu laden.</div>` : ''}
@@ -231,10 +236,17 @@ function detail(ctx) {
   const s = getSettings();
   const a = parseAnalysis(lead);
   const mapUrl = lead.lat ? `https://www.openstreetmap.org/?mlat=${lead.lat}&mlon=${lead.lon}#map=18/${lead.lat}/${lead.lon}` : null;
+  const recs = recommendPackages(lead, a);
   const actions = html`
     ${postButton(ctx, `/admin/leads/${lead.id}/analysieren`, a ? 'Erneut prüfen' : 'Website prüfen', { cls: 'btn' })}
     ${a ? html`<a class="btn" href="/admin/leads/${lead.id}/report" target="_blank">Website-Check drucken</a>` : ''}
+    <a class="btn" href="/admin/leads/${lead.id}/demo-website" target="_blank">Demo-Website ↗</a>
+    <a class="btn" href="/admin/angebote/neu?lead=${lead.id}&pakete=${recs.map((x) => x.product.id).join(',')}">Angebot erstellen</a>
     ${lead.client_id ? html`<a class="btn primary" href="/admin/kunden/${lead.client_id}">Zum Kunden →</a>` : postButton(ctx, `/admin/leads/${lead.id}/kunde`, 'Demo/Kunde anlegen', { cls: 'btn primary' })}`;
+  const recCard = recs.length
+    ? html`<section class="card"><h2>Paket-Empfehlung</h2><ul class="recs">${recs.map((x) => html`<li><strong>${x.product.name}</strong> – ${priceLabel(x.product)}<br><small class="muted">${x.reason}</small></li>`)}</ul>
+      <p><a class="btn small primary" href="/admin/angebote/neu?lead=${lead.id}&pakete=${recs.map((x) => x.product.id).join(',')}">Angebot mit diesen Paketen</a> <a class="btn small" href="/admin/leads/${lead.id}/demo-website" target="_blank">So könnte die neue Website aussehen ↗</a></p></section>`
+    : '';
 
   const body = html`
   <div class="grid2 wide-left">
@@ -257,7 +269,9 @@ function detail(ctx) {
           : html`<span class="badge l-gewonnen">keine gefunden</span> <small class="muted">→ guter Kandidat</small>`}
           ${a.socials?.whatsapp ? html` · Buchung per WhatsApp` : ''}
           <br><small class="muted">Geprüft: ${formatTimestampDE(lead.analyzed_at, s.default_timezone)}${a.responseMs ? ` · Ladezeit ${(a.responseMs / 1000).toFixed(1)} s` : ''}${a.generator ? ` · Baukasten: ${a.generator}` : ''}</small></p>` : ''}
+        ${lead.source_note ? html`<p class="small muted">Quelle: ${lead.source_note}</p>` : ''}
       </section>
+      ${recCard}
 
       <section class="card">
         <h2>Website-Vergleich: Ist-Zustand vs. Verbesserung</h2>
@@ -409,4 +423,11 @@ function report(ctx) {
 </article>
 </body></html>`;
   sendHtml(ctx.res, out);
+}
+
+/** Vorschau: so koennte die neue Website des Betriebs aussehen (zum Zeigen beim Erstgespraech). */
+function demoWebsite(ctx) {
+  const lead = get('SELECT * FROM leads WHERE id = ?', Number(ctx.params.id));
+  if (!lead) return redirectMsg(ctx.res, '/admin/leads', 'Lead nicht gefunden', 'err');
+  sendHtml(ctx.res, renderSite(leadSiteData(lead, { theme: ctx.query.get('theme') })));
 }

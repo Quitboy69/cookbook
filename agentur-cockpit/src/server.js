@@ -15,11 +15,16 @@ import {
 } from './lib/auth.js';
 import { html } from './lib/html.js';
 import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, serveStatic } from './lib/http.js';
+import { registerBusiness } from './routes/admin-business.js';
+import { registerCalendar } from './routes/admin-calendar.js';
+import { registerClientExtras } from './routes/admin-client-extras.js';
 import { registerClients } from './routes/admin-clients.js';
 import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
+import { registerSocial } from './routes/admin-social.js';
+import { landingEnabled, registerPublicSite } from './routes/public-site.js';
 import { startJobs } from './services/jobs.js';
 import { saveSettings } from './settings.js';
 import { loginPage, setupPage } from './views/layout.js';
@@ -29,10 +34,15 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 export function buildRouter() {
   const r = new Router();
   registerPublic(r);
+  registerPublicSite(r);
   registerMain(r);
   registerLeads(r);
   registerClients(r);
   registerFinance(r);
+  registerBusiness(r);
+  registerCalendar(r);
+  registerSocial(r);
+  registerClientExtras(r);
 
   r.get('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
@@ -127,7 +137,8 @@ export function createApp() {
         if (serveStatic(res, PUBLIC_DIR, pathname.slice('/assets/'.length))) return;
         return notFound(res);
       }
-      if (pathname === '/' || pathname === '/admin/') return redirect(res, '/admin');
+      if (pathname === '/') return redirect(res, landingEnabled() ? '/agentur' : '/admin');
+      if (pathname === '/admin/') return redirect(res, '/admin');
 
       const match = router.match(req.method, pathname);
       if (!match) return isApi ? sendJson(res, { error: 'Nicht gefunden' }, 404, CORS_HEADERS) : notFound(res);

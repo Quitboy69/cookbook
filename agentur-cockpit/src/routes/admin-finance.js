@@ -1,10 +1,14 @@
 import { DESKTOP, SETTING_ENV, baseUrlIsLocal, config, setByEnv } from '../config.js';
-import { all, get } from '../db.js';
+import { all, get, insertRow, run } from '../db.js';
 import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches, setAdminPassword } from '../lib/auth.js';
-import { addDays, formatDateDE, today } from '../lib/dates.js';
+import { addDays, formatDateDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { redirectMsg, sendHtml, str } from '../lib/http.js';
-import { STATUS_LABELS, financeSummary, serviceState } from '../services/billing.js';
+import { BUDGET_CATEGORIES, areaDistribution, budgetOverview, geoDistribution, newClientsPerMonth, planCalc, planDistribution, revenueSeries, saasKpis } from '../services/analytics.js';
+import { PAYMENT_METHODS, STATUS_LABELS, serviceState } from '../services/billing.js';
+import { AREAS, clientItems, settleInvoice } from '../services/catalog.js';
+import { barChart, donut, lineChart, progress } from '../views/charts.js';
+import { letterHead, recipientBlock } from '../views/letter.js';
 import { aiEnabled } from '../services/ai.js';
 import { mailConfigured } from '../services/notify.js';
 import {
@@ -16,12 +20,16 @@ import {
   saveInternalSettings,
   saveSettings,
   smallBusinessNote,
+  teamMembers,
 } from '../settings.js';
-import { csrfField, empty, input, page, select, statusBadge, textarea } from '../views/layout.js';
+import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
 
 export function registerFinance(r) {
   r.get('/admin/finanzen', finance);
   r.get('/admin/rechnung/:id', invoice);
+  r.post('/admin/rechnung/:id/bezahlt', settle);
+  r.post('/admin/ausgaben', expenseCreate);
+  r.post('/admin/ausgaben/:id/loeschen', expenseDelete);
   r.get('/admin/einstellungen', settingsPage);
   r.post('/admin/einstellungen', saveSettingsHandler);
   r.post('/admin/einstellungen/verbindungen', saveConnections);
@@ -29,18 +37,61 @@ export function registerFinance(r) {
 }
 
 function finance(ctx) {
-  const fin = financeSummary();
+  const k = saasKpis();
+  const fin = k.finance;
   const clients = all('SELECT * FROM clients ORDER BY name COLLATE NOCASE');
   const payments = all('SELECT p.*, c.name AS client_name FROM payments p JOIN clients c ON c.id = p.client_id ORDER BY p.paid_at DESC, p.id DESC LIMIT 200');
-  const months = all("SELECT substr(paid_at,1,7) AS m, SUM(amount_cents) AS s, COUNT(*) AS n FROM payments GROUP BY m ORDER BY m DESC LIMIT 12");
-  const maxMonth = Math.max(1, ...months.map((m) => m.s));
+  const openInv = payments.filter((p) => p.open);
+  const series = revenueSeries(12);
+  const plans = planDistribution();
+  const areas = areaDistribution();
+  const geo = geoDistribution();
+  const growth = newClientsPerMonth(12);
+  const budget = budgetOverview();
+  const expenses = all('SELECT * FROM expenses ORDER BY spent_on DESC, id DESC LIMIT 100');
+  const t = today();
+  const ml = (m) => `${m.slice(5)}/${m.slice(2, 4)}`;
+  // Planrechner (wie im Businessplan: Anzahl Kunden x Preis)
+  const q = (name, def) => Math.max(0, Math.min(100000, Number.parseInt(ctx.query.get(name) ?? def, 10) || 0));
+  const calcItems = [
+    { label: 'Websites (einmalig)', count: q('websites', 4), price_cents: parseMoney(ctx.query.get('website_preis') ?? '799') ?? 79900, billing: 'einmalig' },
+    { label: 'Website-Wartung', count: q('wartung', 4), price_cents: parseMoney(ctx.query.get('wartung_preis') ?? '49') ?? 4900, billing: 'monatlich' },
+    { label: 'Buchungsbot-Abos', count: q('bots', 10), price_cents: parseMoney(ctx.query.get('bot_preis') ?? '49') ?? 4900, billing: 'monatlich' },
+    { label: 'Automatisierungen (einmalig)', count: q('autos', 1), price_cents: parseMoney(ctx.query.get('auto_preis') ?? '990') ?? 99000, billing: 'einmalig' },
+    { label: 'Social-Media-Kunden', count: q('social', 0), price_cents: parseMoney(ctx.query.get('social_preis') ?? '299') ?? 29900, billing: 'monatlich' },
+  ];
+  const calc = planCalc(calcItems);
   const body = html`
   <section class="kpis">
-    <div class="kpi"><span>MRR (monatlich wiederkehrend)</span><strong>${money(fin.mrr)}</strong><small>Jahreswert ${money(fin.mrr * 12)}</small></div>
-    <div class="kpi"><span>Eingenommen ${today().slice(0, 4)}</span><strong>${money(fin.year)}</strong><small>diesen Monat ${money(fin.thisMonth)}</small></div>
-    <div class="kpi"><span>Testphasen-Potenzial</span><strong>${money(fin.potential)}</strong><small>${fin.byStatus.test} Kunden im Test</small></div>
-    <div class="kpi ${fin.overdue.length ? 'warn' : ''}"><span>Überfällig</span><strong>${fin.overdue.length}</strong><small>${money(fin.overdue.reduce((s, c) => s + c.monthly_price_cents, 0))} offen</small></div>
+    <div class="kpi"><span>MRR (monatlich wiederkehrend)</span><strong>${money(k.mrr)}</strong><small>${k.mrrGrowth === null ? 'Verlauf ab nächstem Monat' : `${k.mrrGrowth > 0 ? '+' : ''}${String(k.mrrGrowth).replace('.', ',')} % zum Vormonat`}</small></div>
+    <div class="kpi"><span>ARR (Jahreswert)</span><strong>${money(k.arr)}</strong><small>Ø pro Kunde ${money(k.arpu)}</small></div>
+    <div class="kpi"><span>Eingenommen ${t.slice(0, 4)}</span><strong>${money(fin.year)}</strong><small>diesen Monat ${money(fin.thisMonth)}</small></div>
+    <div class="kpi ${k.openInvoices.n ? 'warn' : ''}"><span>Offene Rechnungen</span><strong>${money(k.openInvoices.s)}</strong><small>${k.openInvoices.n} Rechnung(en)</small></div>
+    <div class="kpi"><span>Zahlende Kunden</span><strong>${k.paying}</strong><small>${fin.byStatus.test} im Test (${money(fin.potential)} Potenzial)</small></div>
+    <div class="kpi ${k.churn > 5 ? 'warn' : ''}"><span>Kündigungsrate (30 T.)</span><strong>${String(k.churn).replace('.', ',')} %</strong><small>${k.cancelled30} Kündigung(en)</small></div>
+    <div class="kpi"><span>Lead → Kunde</span><strong>${String(k.conversion).replace('.', ',')} %</strong><small>${k.won} von ${k.leadsTotal} Leads</small></div>
+    <div class="kpi ${fin.overdue.length ? 'warn' : ''}"><span>Überfällig</span><strong>${fin.overdue.length}</strong><small>${money(fin.overdue.reduce((n, c) => n + c.monthly_price_cents, 0))} / Monat</small></div>
   </section>
+  <div class="grid2">
+    <section class="card">${barChart(series.map((r) => ({ label: ml(r.month), values: [r.abo, r.einmalig] })), ['Abo-Zahlungen', 'Einmal-Leistungen'], { title: 'Einnahmen der letzten 12 Monate' })}</section>
+    <section class="card">${series.some((r) => r.mrr !== null)
+      ? lineChart(series.map((r) => ({ label: ml(r.month), value: r.mrr })), { title: 'MRR-Verlauf' })
+      : html`<h3>MRR-Verlauf</h3>${empty('Wird automatisch jede Stunde festgehalten – nach ein paar Monaten siehst du hier die Kurve.')}`}
+      ${barChart(growth.map((g) => ({ label: ml(g.month), values: [g.n] })), ['Neue Kunden'], { isMoney: false, height: 140, title: 'Neue Kunden pro Monat' })}</section>
+  </div>
+  <div class="grid3">
+    <section class="card">${donut(plans.map((p) => ({ label: p.name, value: p.n })), { title: 'Kunden nach Tarif' })}</section>
+    <section class="card">${areas.length ? donut(areas.map((a) => ({ label: AREAS[a.area] || a.area, value: Math.round(a.mrr / 100) })), { title: 'Zusatzpakete (€/Monat)' }) : html`<h3>Zusatzpakete</h3>${empty('Noch keine Zusatzpakete gebucht.')}`}</section>
+    <section class="card"><h3>Kunden nach Ort</h3>${geo.length ? html`<table class="table compact"><tbody>${geo.map((g) => html`<tr><td>${g.city}</td><td class="right">${g.n}</td></tr>`)}</tbody></table>` : empty('–')}</section>
+  </div>
+  ${openInv.length
+    ? html`<section class="card" id="offen"><h2>Offene Rechnungen</h2><table class="table compact"><thead><tr><th>Datum</th><th>Kunde</th><th>Rechnung</th><th>Betrag</th><th>Fällig</th><th></th></tr></thead><tbody>
+      ${openInv.map((p) => {
+        const due = addDays(p.paid_at, Number(getSettings().payment_terms_days) || 14);
+        return html`<tr class="${due < t ? 'overdue' : ''}"><td>${formatDateDE(p.paid_at)}</td><td><a href="/admin/kunden/${p.client_id}#pakete">${p.client_name}</a></td><td><a href="/admin/rechnung/${p.id}" target="_blank">${p.invoice_no}</a></td><td>${money(p.amount_cents)}</td><td>${formatDateDE(due)}</td>
+          <td>${postButton(ctx, `/admin/rechnung/${p.id}/bezahlt`, '✓ Bezahlt', { cls: 'btn small' })}</td></tr>`;
+      })}</tbody></table></section>`
+    : ''}
   <div class="grid2">
     <section class="card">
       <h2>Abos</h2>
@@ -50,24 +101,78 @@ function finance(ctx) {
         </tbody></table>`
         : empty('Noch keine Kunden.')}
     </section>
-    <section class="card">
-      <h2>Einnahmen pro Monat</h2>
-      ${months.length
-        ? html`<div class="bars">${months.map((m) => html`<div class="bar-row"><span>${m.m.slice(5)}/${m.m.slice(0, 4)}</span><div class="bar"><i style="width:${Math.round((m.s / maxMonth) * 100)}%"></i></div><strong>${money(m.s)}</strong></div>`)}</div>`
-        : empty('Noch keine Zahlungen.')}
+    <section class="card" id="budget">
+      <h2>Budget & Ausgaben</h2>
+      <p class="muted small">Plan-Budget aus dem Businessplan (änderbar unter Einstellungen). Ziel: so wenig wie möglich ausgeben und Ausgaben aus den ersten Einnahmen bezahlen.</p>
+      <table class="table compact"><thead><tr><th>Posten</th><th class="right">Budget</th><th class="right">Ausgegeben</th><th></th></tr></thead><tbody>
+        ${budget.rows.map((r) => html`<tr><td>${r.label}</td><td class="right">${money(r.budget)}</td><td class="right">${money(r.spent)}</td><td style="width:30%">${progress(r.spent, r.budget, { warn: true })}</td></tr>`)}
+        <tr class="total"><td><strong>Gesamt</strong></td><td class="right">${money(budget.totalBudget)}</td><td class="right">${money(budget.totalSpent)}</td><td></td></tr>
+        <tr><td>Einnahmen gesamt</td><td></td><td class="right">${money(budget.income)}</td><td></td></tr>
+        <tr class="total"><td><strong>Ergebnis (Einnahmen − Ausgaben)</strong></td><td></td><td class="right"><strong class="${budget.profit < 0 ? 'neg' : 'pos'}">${money(budget.profit)}</strong></td><td></td></tr>
+      </tbody></table>
+      <form method="post" action="/admin/ausgaben" class="form box">${csrfField(ctx)}
+        <div class="row4">${input('Datum', 'spent_on', t, { type: 'date', required: true })}${select('Posten', 'category', Object.fromEntries(Object.entries(BUDGET_CATEGORIES).map(([k2, [l]]) => [k2, l])), 'software')}${input('Beschreibung', 'description', '', { required: true, placeholder: 'Domain, Werbung, Kurs …' })}${input('Betrag (€)', 'amount', '', { required: true })}</div>
+        <button class="btn">Ausgabe erfassen</button></form>
+      ${expenses.length
+        ? html`<details><summary>Alle Ausgaben (${expenses.length})</summary><table class="table compact"><tbody>${expenses.map((e) => html`<tr><td>${formatDateDE(e.spent_on)}</td><td>${BUDGET_CATEGORIES[e.category]?.[0] || e.category}</td><td>${e.description}</td><td class="right">${money(e.amount_cents)}</td>
+          <td>${postButton(ctx, `/admin/ausgaben/${e.id}/loeschen`, '✕', { cls: 'btn small danger', confirm: 'Ausgabe löschen?' })}</td></tr>`)}</tbody></table></details>`
+        : ''}
     </section>
   </div>
+  <section class="card" id="rechner"><h2>Planrechner</h2>
+    <p class="muted small">Wie im Businessplan: „2 Websites × 799 €“ oder „100 Kunden × 39 € im Monat“ – trag deine Ziele ein.</p>
+    <form method="get" action="/admin/finanzen#rechner" class="calc">
+      ${calcItems.map((it, i) => {
+        const [cn, pn] = [['websites', 'website_preis'], ['wartung', 'wartung_preis'], ['bots', 'bot_preis'], ['autos', 'auto_preis'], ['social', 'social_preis']][i];
+        return html`<div class="calc-row"><span>${it.label}</span><input type="number" min="0" name="${cn}" value="${it.count}" aria-label="Anzahl"><span class="x">×</span><input name="${pn}" value="${money(it.price_cents, { withSymbol: false })}" aria-label="Preis"><span class="unit">€${it.billing === 'monatlich' ? ' / Monat' : ''}</span><strong>${money(it.count * it.price_cents)}</strong></div>`;
+      })}
+      <button class="btn">Berechnen</button></form>
+    <div class="kpis">
+      <div class="kpi"><span>Einmalig</span><strong>${money(calc.once)}</strong></div>
+      <div class="kpi"><span>Monatlich wiederkehrend</span><strong>${money(calc.monthly)}</strong><small>pro Jahr ${money(calc.monthly * 12)}</small></div>
+      <div class="kpi"><span>Jahr 1 gesamt</span><strong>${money(calc.once + calc.monthly * 12)}</strong><small>aufgeteilt auf ${Math.max(1, teamMembers().length || 3)} Personen: ${money(Math.round((calc.once + calc.monthly * 12) / Math.max(1, teamMembers().length || 3)))}</small></div>
+    </div>
+    <p class="muted small">Zum Vergleich SaaS-Modell aus dem Plan: 10 Kunden × 39 € = ${money(39000)} · 50 × 39 € = ${money(195000)} · 100 × 39 € = ${money(390000)} · 500 × 39 € = ${money(1950000)} pro Monat.</p>
+  </section>
   <section class="card">
-    <h2>Zahlungen & Rechnungen</h2>
+    <h2>Zahlungen & Rechnungen <a class="btn small" href="/admin/export/zahlungen.csv">CSV</a> <a class="btn small" href="/admin/export/ausgaben.csv">Ausgaben-CSV</a></h2>
     ${payments.length
-      ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Datum</th><th>Kunde</th><th>Zeitraum</th><th>Art</th><th>Betrag</th><th>Rechnung</th></tr></thead><tbody>
-        ${payments.map((p) => html`<tr><td>${formatDateDE(p.paid_at)}</td><td><a href="/admin/kunden/${p.client_id}#abo">${p.client_name}</a></td><td><small>${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}</small></td><td><small>${p.method}</small></td><td>${money(p.amount_cents)}</td>
+      ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Datum</th><th>Kunde</th><th>Leistung</th><th>Art</th><th>Betrag</th><th>Status</th><th>Rechnung</th></tr></thead><tbody>
+        ${payments.map((p) => html`<tr><td>${formatDateDE(p.paid_at)}</td><td><a href="/admin/kunden/${p.client_id}#abo">${p.client_name}</a></td>
+          <td><small>${p.period_from ? html`Abo ${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}` : invoiceItems(p).map((i) => i.name).join(', ') || 'Einmal-Leistung'}</small></td><td><small>${p.method}</small></td><td>${money(p.amount_cents)}</td>
+          <td>${p.open ? html`<span class="badge s-ueberfaellig">offen</span>` : html`<span class="badge s-aktiv">bezahlt</span>`}</td>
           <td>${p.invoice_no ? html`<a href="/admin/rechnung/${p.id}" target="_blank">${p.invoice_no}</a>` : '–'}</td></tr>`)}
       </tbody></table></div>`
       : empty('Noch keine Zahlungen erfasst.')}
     <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).join(' · ')}. Der Bot läuft nur bei Testphase, Aktiv oder Überfällig (Kulanzfrist).</p>
   </section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Finanzen', active: 'finanzen', body }));
+}
+
+function invoiceItems(p) {
+  try {
+    return JSON.parse(p.items_json || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function settle(ctx) {
+  settleInvoice(Number(ctx.params.id), today());
+  redirectMsg(ctx.res, '/admin/finanzen#offen', 'Als bezahlt markiert');
+}
+
+function expenseCreate(ctx) {
+  const b = ctx.body;
+  const amount = parseMoney(b.amount);
+  if (!isDateString(b.spent_on) || !str(b.description) || !amount || amount <= 0) return redirectMsg(ctx.res, '/admin/finanzen#budget', 'Datum, Beschreibung und Betrag angeben', 'err');
+  insertRow('expenses', { spent_on: b.spent_on, category: BUDGET_CATEGORIES[b.category] ? b.category : 'sonstiges', description: str(b.description, 200), amount_cents: amount });
+  redirectMsg(ctx.res, '/admin/finanzen#budget', 'Ausgabe erfasst');
+}
+
+function expenseDelete(ctx) {
+  run('DELETE FROM expenses WHERE id = ?', Number(ctx.params.id));
+  redirectMsg(ctx.res, '/admin/finanzen#budget', 'Gelöscht');
 }
 
 function invoice(ctx) {
@@ -81,25 +186,39 @@ function invoice(ctx) {
   const net = small ? gross : Math.round(gross / (1 + rate / 100));
   const vat = gross - net;
   const due = addDays(p.paid_at, Number(s.payment_terms_days) || 14);
+  const toNet = (cents) => (small ? cents : Math.round(cents / (1 + rate / 100)));
+  const items = invoiceItems(p);
+  let lines;
+  if (!p.period_from && items.length) {
+    lines = items.map((i) => ({ name: `${i.name}${(i.qty || 1) > 1 ? ` (${i.qty} × ${money(i.price_cents)})` : ''}`, sub: [i.description, p.note].filter(Boolean).join(' · '), net: toNet(i.price_cents * (i.qty || 1)) }));
+    const diff = net - lines.reduce((n, l) => n + l.net, 0); // Rundungsdifferenz auf erste Zeile
+    if (lines.length) lines[0].net += diff;
+  } else {
+    const extras = clientItems(c.id).map((i) => i.name);
+    lines = [
+      {
+        name: `${c.plan_name}: Online-Buchungsassistent inkl. Betrieb, Hosting & Betreuung${extras.length ? ` + ${extras.join(', ')}` : ''}`,
+        sub: `${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}${p.note ? ` · ${p.note}` : ''}`,
+        net,
+      },
+    ];
+  }
   const out = html`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Rechnung ${p.invoice_no}</title>
 <link rel="stylesheet" href="/assets/report.css"></head><body>
-<div class="noprint bar"><button onclick="window.print()">Drucken / als PDF speichern</button> <a href="/admin/kunden/${c.id}#abo">← zurück</a></div>
+<div class="noprint bar"><button onclick="window.print()">Drucken / als PDF speichern</button> <a href="/admin/kunden/${c.id}#abo">← zurück</a> <a href="/admin/finanzen">Finanzen</a></div>
 <article class="invoice">
-  <header class="inv-head">
-    <div class="sender">${s.agency_name} · ${s.agency_street} · ${s.agency_postcode} ${s.agency_city}</div>
-    <div class="from"><strong>${s.agency_name}</strong><br>${s.owner_name}<br>${s.agency_street}<br>${s.agency_postcode} ${s.agency_city}<br>${s.agency_phone}<br>${s.agency_email}</div>
-  </header>
-  <div class="to">${c.name}<br>${c.contact_person ? html`${c.contact_person}<br>` : ''}${c.street}<br>${c.postcode} ${c.city}</div>
+  ${letterHead(s)}
+  ${recipientBlock(c)}
   <table class="meta">
     <tr><td>Rechnungsnummer</td><td><strong>${p.invoice_no}</strong></td></tr>
     <tr><td>Rechnungsdatum</td><td>${formatDateDE(p.paid_at)}</td></tr>
-    <tr><td>Leistungszeitraum</td><td>${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}</td></tr>
+    ${p.period_from ? html`<tr><td>Leistungszeitraum</td><td>${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}</td></tr>` : html`<tr><td>Leistungsdatum</td><td>${formatDateDE(p.paid_at)}</td></tr>`}
   </table>
   <h1>Rechnung</h1>
   <table class="items">
     <thead><tr><th>Beschreibung</th><th class="right">Betrag</th></tr></thead>
     <tbody>
-      <tr><td>${c.plan_name}: Online-Buchungsassistent inkl. Betrieb, Hosting & Betreuung<br><small>${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}${p.note ? ` · ${p.note}` : ''}</small></td><td class="right">${money(net)}</td></tr>
+      ${lines.map((l) => html`<tr><td>${l.name}${l.sub ? html`<br><small>${l.sub}</small>` : ''}</td><td class="right">${money(l.net)}</td></tr>`)}
     </tbody>
     <tfoot>
       ${small ? '' : html`<tr><td>Nettobetrag</td><td class="right">${money(net)}</td></tr><tr><td>USt. ${rate} %</td><td class="right">${money(vat)}</td></tr>`}
@@ -107,11 +226,11 @@ function invoice(ctx) {
     </tfoot>
   </table>
   ${small ? html`<p>${smallBusinessNote(s)}</p>` : ''}
-  <p>${p.method === 'ueberweisung' ? html`Bitte überweisen Sie den Betrag bis zum ${formatDateDE(due)} unter Angabe der Rechnungsnummer.` : html`Betrag bereits erhalten (${p.method}). Vielen Dank!`}</p>
+  <p>${p.open || (p.method === 'ueberweisung' && p.period_from) ? html`Bitte überweisen Sie den Betrag bis zum ${formatDateDE(due)} unter Angabe der Rechnungsnummer.` : html`Betrag bereits erhalten (${PAYMENT_METHODS[p.method] || p.method}${p.settled_on ? `, ${formatDateDE(p.settled_on)}` : ''}). Vielen Dank!`}</p>
   <footer class="inv-foot">
     <div>${s.agency_name}<br>${s.owner_name}</div>
     <div>${s.tax_number ? html`Steuernr.: ${s.tax_number}<br>` : ''}${s.vat_id ? html`USt-IdNr.: ${s.vat_id}` : ''}</div>
-    <div>${s.bank_name}<br>IBAN: ${s.iban}<br>${s.bic ? html`BIC: ${s.bic}` : ''}</div>
+    <div>${s.bank_name ? html`${s.bank_name}<br>` : ''}${s.iban ? html`IBAN: ${s.iban}<br>` : ''}${s.bic ? html`BIC: ${s.bic}` : ''}</div>
   </footer>
 </article></body></html>`;
   sendHtml(ctx.res, out);
@@ -152,6 +271,25 @@ function settingsPage(ctx) {
       <h2>Sonstiges</h2>
       ${select('Standard-Zeitzone für neue Kunden', 'default_timezone', { 'Europe/Berlin': 'Deutschland', 'Europe/Vienna': 'Österreich', 'Europe/Zurich': 'Schweiz' }, s.default_timezone)}
       ${input('Kundendaten in Buchungen anonymisieren nach (Tagen)', 'retention_days', s.retention_days, { type: 'number', help: 'DSGVO: alte Termine werden automatisch anonymisiert (min. 30).' })}
+    </section>
+    <section class="card" id="team">
+      <h2>Team & Ziel</h2>
+      ${input('Teammitglieder (mit Komma trennen)', 'team_members', s.team_members, { placeholder: 'Alex, Sam, Kim', help: 'Für die Verteilung von Aufgaben und den Planrechner.' })}
+      ${input('Ziel: zahlende Kunden', 'goal_clients', s.goal_clients, { type: 'number', help: 'Laut Plan: 3 zahlende Kunden im ersten Monat. Fortschritt steht auf der Übersicht.' })}
+    </section>
+    <section class="card" id="landing">
+      <h2>Agentur-Website</h2>
+      <p class="muted small">Deine eigene Landingpage mit Paketen und kostenlosem Website-Check (erzeugt automatisch Leads). <a href="/agentur" target="_blank">Vorschau ↗</a></p>
+      ${select('Öffentlich unter /agentur und /', 'landing_enabled', { 0: 'Aus (nur Vorschau für dich)', 1: 'An' }, s.landing_enabled)}
+      ${textarea('Hauptaussage', 'landing_claim', s.landing_claim, { rows: 2 })}
+      ${input('Laufband-Vorteile (mit * trennen)', 'landing_usps', s.landing_usps)}
+      ${textarea('Impressum-Zusatz (Rechtsform, Gewerbe, Behörde/Kammer)', 'agency_imprint', s.agency_imprint, { rows: 3, placeholder: 'Rechtsform: OG\nGewerbe: Dienstleistungen in der automatischen Datenverarbeitung und Informationstechnik\nGewerbebehörde: Bezirkshauptmannschaft …\nMitglied der WKO' })}
+    </section>
+    <section class="card" id="budget-plan">
+      <h2>Budget aus dem Businessplan (€)</h2>
+      <p class="muted small">Leer = Plan-Wert. Wird unter Finanzen mit deinen echten Ausgaben verglichen.</p>
+      <div class="row">${Object.entries(BUDGET_CATEGORIES).slice(0, 3).map(([k, [label, def]]) => input(label, `budget_${k}`, s[`budget_${k}`], { type: 'number', placeholder: String(def) }))}</div>
+      <div class="row">${Object.entries(BUDGET_CATEGORIES).slice(3).map(([k, [label, def]]) => input(label, `budget_${k}`, s[`budget_${k}`], { type: 'number', placeholder: String(def) }))}</div>
     </section>
   </div>
   <button class="btn primary">Einstellungen speichern</button>
@@ -284,9 +422,14 @@ function saveSettingsHandler(ctx) {
     const cents = parseMoney(ctx.body.default_price);
     if (cents !== null) values.default_price_cents = String(cents);
   }
-  for (const k of ['trial_days', 'grace_days', 'retention_days', 'payment_terms_days', 'invoice_next', 'vat_rate']) {
+  for (const k of ['trial_days', 'grace_days', 'retention_days', 'payment_terms_days', 'invoice_next', 'vat_rate', 'goal_clients']) {
     if (k in values && !/^\d+(\.\d+)?$/.test(values[k])) delete values[k];
   }
+  for (const k of Object.keys(values).filter((x) => x.startsWith('budget_'))) {
+    if (values[k] !== '' && !/^\d+$/.test(values[k])) delete values[k];
+  }
+  if ('landing_enabled' in values) values.landing_enabled = values.landing_enabled === '1' ? '1' : '0';
+  if ('team_members' in values) values.team_members = values.team_members.split(',').map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 12).join(', ');
   if (!values.agency_name) delete values.agency_name;
   saveSettings(values);
   redirectMsg(ctx.res, '/admin/einstellungen', 'Einstellungen gespeichert');
