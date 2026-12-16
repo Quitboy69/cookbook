@@ -17,7 +17,8 @@ const short = (cents) => {
 export function barChart(rows, series, { height = 200, isMoney = true, title = '' } = {}) {
   const w = 640;
   const pad = { l: 44, r: 8, t: 12, b: 26 };
-  const max = Math.max(1, ...rows.map((r) => r.values.reduce((s, v) => s + num(v), 0)));
+  // Mindest-Skala, damit leere Diagramme lesbare Achsen haben (0 / 50 / 100 € bzw. 0 / 1 / 2)
+  const max = Math.max(isMoney ? 10000 : 2, ...rows.map((r) => r.values.reduce((s, v) => s + num(v), 0)));
   const bw = (w - pad.l - pad.r) / Math.max(1, rows.length);
   const ih = height - pad.t - pad.b;
   const y = (v) => pad.t + ih - (v / max) * ih;
@@ -48,7 +49,7 @@ export function lineChart(points, { height = 180, isMoney = true, title = '', co
   const w = 640;
   const pad = { l: 44, r: 26, t: 12, b: 26 };
   const vals = points.map((p) => p.value).filter((v) => v !== null && v !== undefined);
-  const max = Math.max(1, ...vals.map(num));
+  const max = Math.max(isMoney ? 10000 : 2, ...vals.map(num));
   const ih = height - pad.t - pad.b;
   const step = (w - pad.l - pad.r) / Math.max(1, points.length - 1);
   const x = (i) => pad.l + i * step;
