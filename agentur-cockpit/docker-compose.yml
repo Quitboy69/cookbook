@@ -1,0 +1,32 @@
+# Start auf einem Server:  docker compose up -d
+# Vorher: .env anlegen (npm run setup oder .env.example kopieren) und BASE_URL auf deine Domain setzen.
+services:
+  cockpit:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+      TRUST_PROXY: "1"
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # Kostenloses HTTPS-Zertifikat automatisch (Let's Encrypt).
+  # In der Datei Caddyfile deine Domain eintragen.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - cockpit
+
+volumes:
+  caddy_data:

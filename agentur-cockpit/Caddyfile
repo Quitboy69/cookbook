@@ -1,0 +1,4 @@
+# Deine Domain eintragen (z.B. buchung.deine-agentur.at oder deinname.duckdns.org)
+deine-domain.example {
+	reverse_proxy cockpit:3000
+}

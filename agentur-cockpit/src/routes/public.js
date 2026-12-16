@@ -1,0 +1,345 @@
+import { config } from '../config.js';
+import { all, get, logEvent } from '../db.js';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
+import { html, money, textToHtml } from '../lib/html.js';
+import { CORS_HEADERS, clientIp, rateLimit, readBody, sendHtml, sendJson, send, str } from '../lib/http.js';
+import { aiEnabled, answerQuestion } from '../services/ai.js';
+import { serviceState } from '../services/billing.js';
+import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl, createBooking } from '../services/bookings.js';
+import { clientServices, hoursSummary } from '../services/clients.js';
+import { buildCalendar } from '../services/ics.js';
+import { CATEGORIES } from '../services/leadfinder.js';
+import { handleStripeEvent, verifyStripeSignature } from '../services/stripe.js';
+import { availableSlots, parseHoursJson, upcomingDays } from '../services/slots.js';
+import { getSettings } from '../settings.js';
+
+export function registerPublic(r) {
+  r.options('/api/w/*', (ctx) => send(ctx.res, 204, '', CORS_HEADERS));
+  r.get('/api/w/:key/config', widgetConfig);
+  r.get('/api/w/:key/tage', widgetDays);
+  r.get('/api/w/:key/slots', widgetSlots);
+  r.post('/api/w/:key/buchen', widgetBook);
+  r.post('/api/w/:key/frage', widgetQuestion);
+  r.get('/b/:slug', bookingPage);
+  r.get('/b/:slug/impressum', imprintPage);
+  r.get('/b/:slug/datenschutz', privacyPage);
+  r.get('/storno/:token', cancelPage);
+  r.post('/storno/:token', cancelConfirm);
+  r.get('/kalender/:token.ics', calendarFeed);
+  r.post('/webhooks/stripe', stripeWebhook);
+  r.get('/health', (ctx) => sendJson(ctx.res, { ok: true }));
+}
+
+const json = (ctx, data, status = 200) => sendJson(ctx.res, data, status, CORS_HEADERS);
+
+function clientByKey(key) {
+  return get('SELECT * FROM clients WHERE bot_key = ?', String(key));
+}
+
+function address(c) {
+  return [c.street, [c.postcode, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+}
+
+function limited(ctx, name, limit, windowMs) {
+  if (rateLimit(`${name}:${clientIp(ctx.req)}`, limit, windowMs)) return false;
+  json(ctx, { error: 'Zu viele Anfragen – bitte kurz warten.' }, 429);
+  return true;
+}
+
+/** Laedt Kunde + aktive Leistung; antwortet selbst mit Fehler, wenn nicht moeglich. */
+function loadForBooking(ctx) {
+  const client = clientByKey(ctx.params.key);
+  if (!client) {
+    json(ctx, { error: 'Unbekannt' }, 404);
+    return null;
+  }
+  if (!serviceState(client).running) {
+    json(ctx, { active: false, error: 'Online-Buchung derzeit nicht verfügbar.' }, 403);
+    return null;
+  }
+  return client;
+}
+
+function widgetConfig(ctx) {
+  if (limited(ctx, 'cfg', 120, 60_000)) return;
+  const client = clientByKey(ctx.params.key);
+  if (!client) return json(ctx, { active: false }, 404);
+  const st = serviceState(client);
+  if (!st.running) return json(ctx, { active: false, name: client.name, phone: client.phone || null });
+  const s = getSettings();
+  const services = clientServices(client.id, { onlyActive: true });
+  json(ctx, {
+    active: true,
+    demo: st.status === 'test',
+    name: client.name,
+    phone: client.phone || null,
+    address: address(client),
+    color: client.brand_color,
+    greeting: client.greeting || `Hallo! Willkommen bei ${client.name}.`,
+    hours: hoursSummary(client),
+    services: services.map((sv) => ({ id: sv.id, name: sv.name, duration: sv.duration_min, price: sv.price_cents, description: sv.description || '' })),
+    privacyUrl: client.privacy_url || `${config.baseUrl}/b/${client.slug}/datenschutz`,
+    pageUrl: `${config.baseUrl}/b/${client.slug}`,
+    branding: s.widget_branding === '1' ? { name: s.agency_name, url: s.agency_website || null } : null,
+    ai: aiEnabled(),
+  });
+}
+
+function findService(client, id) {
+  return get('SELECT * FROM services WHERE id = ? AND client_id = ? AND active = 1', Number(id), client.id);
+}
+
+function widgetDays(ctx) {
+  if (limited(ctx, 'days', 120, 60_000)) return;
+  const client = loadForBooking(ctx);
+  if (!client) return;
+  const service = findService(client, ctx.query.get('service'));
+  if (!service) return json(ctx, { error: 'Leistung nicht gefunden' }, 404);
+  const now = nowInTz(client.timezone);
+  const map = bookingsInRange(client.id, now.date, addDays(now.date, client.max_days_ahead));
+  const days = upcomingDays(client, service, map, now).map((d) => ({ ...d, label: formatDayShort(d.date) }));
+  json(ctx, { days });
+}
+
+function widgetSlots(ctx) {
+  if (limited(ctx, 'slots', 120, 60_000)) return;
+  const client = loadForBooking(ctx);
+  if (!client) return;
+  const service = findService(client, ctx.query.get('service'));
+  const date = ctx.query.get('date');
+  if (!service || !isDateString(date)) return json(ctx, { error: 'Ungültige Anfrage' }, 400);
+  const slots = availableSlots(client, service, date, bookingsOnDate(client.id, date), nowInTz(client.timezone));
+  json(ctx, { date, label: formatDateDE(date, { weekday: true }), slots });
+}
+
+async function widgetBook(ctx) {
+  if (limited(ctx, 'book', 10, 60 * 60_000)) return;
+  const client = loadForBooking(ctx);
+  if (!client) return;
+  const b = ctx.body || {};
+  if (b.website) return json(ctx, { error: 'Abgelehnt' }, 400); // Honeypot gegen Spam-Bots
+  if (!b.consent) return json(ctx, { error: 'Bitte der Datenverarbeitung zustimmen.' }, 400);
+  try {
+    const booking = createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' });
+    json(ctx, {
+      ok: true,
+      booking: {
+        service: booking.service_name,
+        date: booking.date,
+        label: formatDateDE(booking.date, { weekday: true }),
+        start: booking.start,
+        end: booking.end,
+        cancelUrl: cancelUrl(booking),
+      },
+    });
+  } catch (err) {
+    if (err instanceof BookingError) return json(ctx, { error: err.message }, 409);
+    throw err;
+  }
+}
+
+async function widgetQuestion(ctx) {
+  if (limited(ctx, 'ask', 20, 60 * 60_000)) return;
+  const client = loadForBooking(ctx);
+  if (!client) return;
+  const question = str(ctx.body?.question, 500);
+  if (!question) return json(ctx, { error: 'Leere Frage' }, 400);
+  const answer = await answerQuestion(question, client, clientServices(client.id, { onlyActive: true }), hoursSummary(client));
+  json(ctx, { answer });
+}
+
+// ---------------------------------------------------------------------------
+// Buchungsseite (Mini-Website fuer den Kunden)
+// ---------------------------------------------------------------------------
+function publicShell(client, { title, body, robots = 'index' }) {
+  const color = /^#[0-9a-f]{6}$/i.test(client.brand_color || '') ? client.brand_color : '#4f46e5';
+  return html`<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${`${client.name}${client.city ? ` in ${client.city}` : ''} – Termin online buchen.`}">
+<meta name="robots" content="${robots}">
+<meta property="og:title" content="${client.name} – Termin online buchen">
+<link rel="stylesheet" href="/assets/public.css">
+</head><body style="--brand:${color}">
+${body}
+<footer class="pfoot">
+  <a href="/b/${client.slug}">Start</a> · <a href="/b/${client.slug}/impressum">Impressum</a> · <a href="${client.privacy_url || `/b/${client.slug}/datenschutz`}">Datenschutz</a>
+</footer>
+</body></html>`;
+}
+
+function bookingPage(ctx) {
+  const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
+  if (!client) return sendHtml(ctx.res, html`<!DOCTYPE html><meta charset="utf-8"><title>Nicht gefunden</title><p style="font-family:sans-serif;padding:2rem">Seite nicht gefunden.</p>`, 404);
+  const st = serviceState(client);
+  const services = clientServices(client.id, { onlyActive: true });
+  const hours = parseHoursJson(client.opening_hours_json);
+  const addr = address(client);
+  const mapsUrl = addr ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(addr)}` : null;
+
+  if (!st.running) {
+    return sendHtml(ctx.res, publicShell(client, {
+      title: client.name,
+      robots: 'noindex',
+      body: html`<main class="pmain"><section class="hero"><h1>${client.name}</h1><p>Die Online-Buchung ist derzeit nicht verfügbar.</p>
+        ${client.phone ? html`<a class="pbtn" href="tel:${client.phone}">📞 ${client.phone} anrufen</a>` : ''}</section></main>`,
+    }));
+  }
+
+  const body = html`
+  <header class="hero">
+    <p class="cat">${CATEGORIES[client.category]?.label || ''}${client.city ? ` in ${client.city}` : ''}</p>
+    <h1>${client.name}</h1>
+    ${client.about ? html`<p class="about">${client.about}</p>` : ''}
+    <div class="hero-actions">
+      <a class="pbtn" href="#buchen">Termin online buchen</a>
+      ${client.phone ? html`<a class="pbtn ghost" href="tel:${client.phone}">📞 Anrufen</a>` : ''}
+    </div>
+  </header>
+  <main class="pmain">
+    <section id="buchen" class="pcard booking-card"><h2>Termin buchen</h2><div id="widget-inline"></div>
+      <noscript>Bitte JavaScript aktivieren oder telefonisch buchen${client.phone ? `: ${client.phone}` : ''}.</noscript></section>
+    <div class="pgrid">
+      <section class="pcard">
+        <h2>Leistungen & Preise</h2>
+        <ul class="svc">${services.map((sv) => html`<li><div><strong>${sv.name}</strong>${sv.description ? html`<br><small>${sv.description}</small>` : ''}<br><small>${sv.duration_min} Min.</small></div><span>${sv.price_cents === null ? 'auf Anfrage' : sv.price_cents === 0 ? 'kostenlos' : money(sv.price_cents)}</span></li>`)}</ul>
+      </section>
+      <section class="pcard">
+        <h2>Öffnungszeiten</h2>
+        <table class="hours">${WEEKDAY_ORDER.map((k) => html`<tr><td>${WEEKDAY_LABELS[k]}</td><td>${hours[k] || 'geschlossen'}</td></tr>`)}</table>
+        <h2>Kontakt</h2>
+        <p>${addr}${mapsUrl ? html`<br><a href="${mapsUrl}" target="_blank" rel="noopener noreferrer">Route anzeigen ↗</a>` : ''}</p>
+        ${client.phone ? html`<p><a href="tel:${client.phone}">${client.phone}</a></p>` : ''}
+        ${client.website ? html`<p><a href="${client.website}" target="_blank" rel="noopener noreferrer">${client.website.replace(/^https?:\/\//, '')}</a></p>` : ''}
+      </section>
+    </div>
+  </main>
+  <script src="/widget.js" data-key="${client.bot_key}" data-inline="#widget-inline" data-source="seite" async></script>`;
+  sendHtml(ctx.res, publicShell(client, { title: `${client.name} – Termin online buchen`, body }));
+}
+
+function imprintPage(ctx) {
+  const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
+  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  const s = getSettings();
+  const body = html`<main class="pmain"><section class="pcard prose">
+    <h1>Impressum</h1>
+    ${client.imprint_text ? textToHtml(client.imprint_text) : html`<p><strong>${client.name}</strong><br>${client.contact_person ? html`${client.contact_person}<br>` : ''}${client.street}<br>${client.postcode} ${client.city}</p>
+      <p>${client.phone ? html`Telefon: ${client.phone}<br>` : ''}${client.email ? html`E-Mail: ${client.email}` : ''}</p>`}
+    <h2>Technische Umsetzung</h2>
+    <p>Online-Buchung bereitgestellt von ${s.agency_name}${s.agency_city ? `, ${s.agency_city}` : ''}.</p>
+  </section></main>`;
+  sendHtml(ctx.res, publicShell(client, { title: `Impressum – ${client.name}`, body, robots: 'noindex' }));
+}
+
+function privacyPage(ctx) {
+  const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
+  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  const s = getSettings();
+  const body = html`<main class="pmain"><section class="pcard prose">
+    <h1>Datenschutzhinweise zur Online-Terminbuchung</h1>
+    <h2>Verantwortlicher</h2>
+    <p>${client.name}, ${address(client)}${client.email ? `, ${client.email}` : ''}${client.phone ? `, Tel. ${client.phone}` : ''}</p>
+    <h2>Welche Daten wir verarbeiten</h2>
+    <p>Wenn Sie online einen Termin buchen, verarbeiten wir Ihren Namen, Ihre Telefonnummer, optional Ihre E-Mail-Adresse und Ihre Anmerkung sowie den gewählten Termin.</p>
+    <h2>Zweck und Rechtsgrundlage</h2>
+    <p>Die Daten werden ausschließlich zur Durchführung und Organisation Ihres Termins verwendet (Art. 6 Abs. 1 lit. b DSGVO). Haben Sie eine E-Mail-Adresse angegeben, erhalten Sie eine Bestätigung und eine Terminerinnerung.</p>
+    <h2>Dienstleister</h2>
+    <p>Das Buchungssystem wird im Auftrag von ${client.name} durch ${s.agency_name} betrieben (Auftragsverarbeitung gemäß Art. 28 DSGVO).
+    ${aiEnabled() ? ' Fragen, die Sie in das Chat-Feld eingeben, können zur automatischen Beantwortung an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine persönlichen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}</p>
+    <h2>Speicherdauer</h2>
+    <p>Ihre personenbezogenen Daten werden spätestens ${getSettings().retention_days} Tage nach dem Termin automatisch anonymisiert.</p>
+    <h2>Cookies und Tracking</h2>
+    <p>Die Buchung verwendet keine Tracking- oder Werbe-Cookies.</p>
+    <h2>Ihre Rechte</h2>
+    <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Wenden Sie sich dazu an den oben genannten Verantwortlichen.</p>
+    <p class="small muted">Stand: ${formatDateDE(new Date().toISOString().slice(0, 10))}</p>
+  </section></main>`;
+  sendHtml(ctx.res, publicShell(client, { title: `Datenschutz – ${client.name}`, body, robots: 'noindex' }));
+}
+
+// ---------------------------------------------------------------------------
+// Storno-Link fuer Endkund:innen
+// ---------------------------------------------------------------------------
+function cancelShell(title, inner) {
+  return html`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>${title}</title><link rel="stylesheet" href="/assets/public.css"></head>
+<body><main class="pmain narrow"><section class="pcard">${inner}</section></main></body></html>`;
+}
+
+function cancelPage(ctx) {
+  const b = get('SELECT * FROM bookings WHERE cancel_token = ?', ctx.params.token);
+  if (!b || b.anonymized) return sendHtml(ctx.res, cancelShell('Termin', html`<h1>Termin nicht gefunden</h1><p>Der Link ist ungültig oder abgelaufen.</p>`), 404);
+  const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);
+  const now = nowInTz(client.timezone);
+  const past = b.date < now.date || (b.date === now.date && b.start <= now.time);
+  const info = html`<p><strong>${client.name}</strong><br>${b.service_name}<br>${formatDateDE(b.date, { weekday: true })}, ${b.start}–${b.end} Uhr</p>`;
+  let inner;
+  if (b.status === 'storniert') inner = html`<h1>Termin storniert</h1>${info}<p>Dieser Termin ist bereits storniert.</p>`;
+  else if (past) inner = html`<h1>Termin vorbei</h1>${info}`;
+  else
+    inner = html`<h1>Termin stornieren?</h1>${info}
+      <form method="post"><button class="pbtn danger">Ja, Termin stornieren</button></form>
+      ${client.phone ? html`<p class="small">Oder rufen Sie an: <a href="tel:${client.phone}">${client.phone}</a></p>` : ''}`;
+  sendHtml(ctx.res, cancelShell('Termin stornieren', inner));
+}
+
+function cancelConfirm(ctx) {
+  if (!rateLimit(`storno:${clientIp(ctx.req)}`, 20, 60 * 60_000)) return sendHtml(ctx.res, 'Zu viele Anfragen', 429);
+  const b = get('SELECT * FROM bookings WHERE cancel_token = ?', ctx.params.token);
+  if (!b || b.anonymized) return sendHtml(ctx.res, cancelShell('Termin', html`<h1>Termin nicht gefunden</h1>`), 404);
+  const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);
+  const now = nowInTz(client.timezone);
+  const past = b.date < now.date || (b.date === now.date && b.start <= now.time);
+  if (!past) cancelBooking(b.id, { by: 'kunde' });
+  sendHtml(ctx.res, cancelShell('Storniert', html`<h1>${past ? 'Termin bereits vorbei' : 'Termin storniert'}</h1>
+    <p>${past ? '' : 'Vielen Dank, dass Sie abgesagt haben – so kann jemand anderes den Termin bekommen.'}</p>
+    <p><a class="pbtn" href="/b/${client.slug}">Neuen Termin buchen</a></p>`));
+}
+
+// ---------------------------------------------------------------------------
+// Kalender-Abo (ICS) & Stripe
+// ---------------------------------------------------------------------------
+function calendarFeed(ctx) {
+  const client = get('SELECT * FROM clients WHERE calendar_token = ?', ctx.params.token);
+  if (!client) return send(ctx.res, 404, 'Nicht gefunden', { 'Content-Type': 'text/plain; charset=utf-8' });
+  const t = nowInTz(client.timezone).date;
+  const bookings = all(
+    'SELECT * FROM bookings WHERE client_id = ? AND anonymized = 0 AND date BETWEEN ? AND ? ORDER BY date, start',
+    client.id,
+    addDays(t, -60),
+    addDays(t, 400),
+  );
+  let host = 'agentur-cockpit';
+  try {
+    host = new URL(config.baseUrl).hostname;
+  } catch {
+    /* Standard */
+  }
+  send(ctx.res, 200, buildCalendar(client, bookings, host), {
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': `inline; filename="buchungen-${client.slug}.ics"`,
+    'Cache-Control': 'no-cache',
+  });
+}
+
+async function stripeWebhook(ctx) {
+  if (!config.stripeWebhookSecret) return sendJson(ctx.res, { error: 'Stripe nicht eingerichtet' }, 404);
+  const raw = ctx.rawBody ?? (await readBody(ctx.req));
+  if (!verifyStripeSignature(raw, ctx.req.headers['stripe-signature'], config.stripeWebhookSecret)) {
+    return sendJson(ctx.res, { error: 'Ungültige Signatur' }, 400);
+  }
+  let event;
+  try {
+    event = JSON.parse(raw);
+  } catch {
+    return sendJson(ctx.res, { error: 'Ungültiges JSON' }, 400);
+  }
+  try {
+    const result = handleStripeEvent(event);
+    sendJson(ctx.res, { received: true, ...result });
+  } catch (err) {
+    logEvent('zahlung', `Stripe-Webhook-Fehler: ${err.message}`);
+    sendJson(ctx.res, { error: 'Verarbeitung fehlgeschlagen' }, 500);
+  }
+}
