@@ -42,6 +42,9 @@ const NAV = [
 ];
 
 /** Gewaehltes Design (dunkel/hell) vor dem ersten Zeichnen setzen – kein Aufblitzen. */
+// Nach dem Absenden: Button sperren (kein Doppel-Absenden) und bei langsamen Aktionen „laeuft …" zeigen.
+export const SUBMIT_GUARD = raw(`<script>document.addEventListener('submit',function(e){var f=e.target,b=e.submitter;if(f.target||e.defaultPrevented)return;setTimeout(function(){if(!b)return;b.disabled=true;b.dataset.guard='1';var t=b.dataset.busy||f.dataset.busy;if(t){b.dataset.label=b.textContent;b.textContent=t;b.classList.add('busy')}},0)});window.addEventListener('pageshow',function(){document.querySelectorAll('button[data-guard]').forEach(function(b){if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;b.classList.remove('busy');delete b.dataset.guard})})</script>`);
+
 export const THEME_INIT = raw("<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
 
 export function csrfField(ctx) {
@@ -49,10 +52,10 @@ export function csrfField(ctx) {
 }
 
 /** Kleines POST-Formular mit nur einem Knopf. */
-export function postButton(ctx, action, label, { cls = 'btn', confirm = '', fields = {} } = {}) {
+export function postButton(ctx, action, label, { cls = 'btn', confirm = '', fields = {}, busy = '' } = {}) {
   return html`<form method="post" action="${action}" class="inline"${confirm ? raw(` onsubmit="return confirm(${html`${JSON.stringify(confirm)}`})"`) : ''}>
     ${csrfField(ctx)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
-    <button class="${cls}">${label}</button></form>`;
+    <button class="${cls}"${busy ? html` data-busy="${busy}"` : ''}>${label}</button></form>`;
 }
 
 export function flash(ctx) {
@@ -94,6 +97,7 @@ export function page(ctx, { title, active, body, actions = '' }) {
     ${body}
   </main>
 </div>
+${SUBMIT_GUARD}
 </body>
 </html>`;
 }
@@ -126,9 +130,9 @@ export function textarea(label, name, value = '', { rows = 4, help = '', placeho
 }
 
 /** options: Objekt {wert: label} oder Array [[wert, label], ...] – Array behaelt die Reihenfolge (z. B. Kunden nach Name). */
-export function select(label, name, options, selected, { help = '' } = {}) {
+export function select(label, name, options, selected, { help = '', required = false } = {}) {
   return html`<label class="field"><span>${label}</span>
-    <select name="${name}">${(Array.isArray(options) ? options : Object.entries(options)).map(([v, l]) => html`<option value="${v}" ${String(v) === String(selected ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>
+    <select name="${name}" ${required ? raw('required') : ''}>${(Array.isArray(options) ? options : Object.entries(options)).map(([v, l]) => html`<option value="${v}" ${String(v) === String(selected ?? '') ? raw('selected') : ''}>${l}</option>`)}</select>
     ${help ? html`<small>${help}</small>` : ''}</label>`;
 }
 

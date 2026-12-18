@@ -117,8 +117,9 @@ body.site{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-
 .ap-login,.ap-lock{max-width:440px;margin:8vh auto}
 .ap-err{background:#fde8e8;color:#8f1d1d}
 .ap .sform{border:0;padding:0;background:transparent}
-.ap .sform select{font:inherit;padding:.7rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.ap .sform select{max-width:100%;font:inherit;padding:.7rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
 .ap-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));align-items:end}
+.ap-grid>*{min-width:0}.ap select,.ap input,.ap textarea{max-width:100%;min-width:0;box-sizing:border-box}
 .ap-top{margin:1.1rem 0}
 .ap-check{display:flex!important;flex-direction:row;align-items:center;gap:.5rem;color:var(--fg)!important}
 .ap-check input{width:1.15rem;height:1.15rem;accent-color:var(--accent)}
@@ -129,4 +130,4 @@ body.site{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-
 .ap-chip:hover{border-color:#dc2626;color:#dc2626}
 .ap-copy{font:inherit;width:min(100%,26rem);padding:.6rem .8rem;border-radius:10px;border:1px solid var(--line);background:var(--card)}
 .ap .pt-table td form{margin:0}
-@media(max-width:640px){.ap-nav{gap:.4rem .8rem;padding-bottom:.4rem}.ap-nav .slogo{flex:1}.ap-nav .slinks{display:flex!important;order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;gap:1.1rem;padding:.2rem 0 .3rem}.ap-day span{white-space:nowrap}.ap-day input[type=time]{width:7.4rem;padding:.4rem .3rem}.ap-day{grid-template-columns:1fr}.ap .pt-table td{display:block;border:0;padding:.15rem .2rem}.ap .pt-table tr{display:block;border-bottom:1px solid var(--line);padding:.5rem 0}}
+@media(max-width:640px){.ap-nav{gap:.4rem .8rem;padding-bottom:.4rem}.ap-nav .slogo{flex:1}.ap-nav .slinks{display:flex!important;order:3;flex:0 0 100%;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;gap:1.1rem;padding:.2rem 1.5rem .3rem 0;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}.ap-day span{white-space:nowrap}.ap-day input[type=time]{width:7.4rem;padding:.4rem .3rem}.ap-day{grid-template-columns:1fr}.ap .pt-table td{display:block;border:0;padding:.15rem .2rem}.ap .pt-table tr{display:block;border-bottom:1px solid var(--line);padding:.5rem 0}}

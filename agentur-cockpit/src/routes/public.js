@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { all, get, logEvent } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, textToHtml } from '../lib/html.js';
-import { CORS_HEADERS, clientIp, rateLimit, readBody, sendHtml, sendJson, send, str } from '../lib/http.js';
+import { clientIp, CORS_HEADERS, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl, createBooking } from '../services/bookings.js';
@@ -172,7 +172,7 @@ ${body}
 
 function bookingPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
-  if (!client) return sendHtml(ctx.res, html`<!DOCTYPE html><meta charset="utf-8"><title>Nicht gefunden</title><p style="font-family:sans-serif;padding:2rem">Seite nicht gefunden.</p>`, 404);
+  if (!client) return sendNotFound(ctx.res);
   const st = serviceState(client);
   const services = clientServices(client.id, { onlyActive: true });
   const hours = parseHoursJson(client.opening_hours_json);
@@ -222,7 +222,7 @@ function bookingPage(ctx) {
 
 function imprintPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
-  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client) return sendNotFound(ctx.res);
   const s = getSettings();
   const body = html`<main class="pmain"><section class="pcard prose">
     <h1>Impressum</h1>
@@ -236,7 +236,7 @@ function imprintPage(ctx) {
 
 function privacyPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
-  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client) return sendNotFound(ctx.res);
   const s = getSettings();
   const forwarded = !!clientMeta(client.id).forward_url;
   const body = html`<main class="pmain"><section class="pcard prose">
@@ -290,7 +290,7 @@ function cancelPage(ctx) {
 }
 
 function cancelConfirm(ctx) {
-  if (!rateLimit(`storno:${clientIp(ctx.req)}`, 20, 60 * 60_000)) return sendHtml(ctx.res, 'Zu viele Anfragen', 429);
+  if (!rateLimit(`storno:${clientIp(ctx.req)}`, 20, 60 * 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const b = get('SELECT * FROM bookings WHERE cancel_token = ?', ctx.params.token);
   if (!b || b.anonymized) return sendHtml(ctx.res, cancelShell('Termin', html`<h1>Termin nicht gefunden</h1>`), 404);
   const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);

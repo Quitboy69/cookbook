@@ -387,7 +387,7 @@ function tasksPage(ctx) {
         })}</tbody></table>`
       : empty('Noch nichts erfasst. Trage z. B. Microsoft-365-Lizenzen, Domains, Router oder Backups ein – Ablaufdaten werden 30 Tage vorher markiert.')}
     <form method="post" action="/admin/it-inventar" class="form box">${csrfField(ctx)}<input type="hidden" name="back" value="/admin/aufgaben#inventar">
-      <div class="row4">${select('Kunde', 'client_id', clientOptions(), clientId || '')}${select('Art', 'kind', ASSET_KINDS, 'lizenz')}${input('Name', 'name', '', { required: true, placeholder: 'Microsoft 365 Business Basic' })}${input('Läuft ab', 'expires_on', '', { type: 'date' })}</div>
+      <div class="row4">${select('Kunde', 'client_id', clientOptions('– Kunde wählen –'), clientId || '', { required: true })}${select('Art', 'kind', ASSET_KINDS, 'lizenz')}${input('Name', 'name', '', { required: true, placeholder: 'Microsoft 365 Business Basic' })}${input('Läuft ab', 'expires_on', '', { type: 'date' })}</div>
       ${input('Details (keine Passwörter!)', 'details', '', { placeholder: '3 Lizenzen, Admin: chef@…' })}
       <button class="btn">Hinzufügen</button></form>
   </section>`;
@@ -437,8 +437,10 @@ function assetCreate(ctx) {
   const name = str(b.name, 200);
   const back = backTo(ctx, '/admin/aufgaben#inventar');
   if (!name) return redirectMsg(ctx.res, back, 'Name fehlt', 'err');
+  const clientId = int(b.client_id, 0);
+  if (!clientId || !get('SELECT id FROM clients WHERE id = ?', clientId)) return redirectMsg(ctx.res, back, 'Bitte den Kunden wählen, zu dem Gerät oder Lizenz gehört.', 'err');
   insertRow('it_assets', {
-    client_id: int(b.client_id, 0) || null,
+    client_id: clientId,
     kind: ASSET_KINDS[b.kind] ? b.kind : 'geraet',
     name,
     details: str(b.details, 1000),

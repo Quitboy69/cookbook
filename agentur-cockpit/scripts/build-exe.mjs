@@ -218,6 +218,13 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
+NEU IN 0.7 (Komplett-Check: jede Seite, jeder Link, jeder Button geprüft)
+   Alle 65 Seiten und jeder Button wurden im echten Browser durchgeklickt und geprüft.
+   Handy-Ansicht: nichts ragt mehr über den Rand, Menü als wischbare Leiste, breite
+   Tabellen scrollen in ihrer Karte. Langsame Aktionen (Firmensuche, Website-Check, KI)
+   zeigen eine Ladeanzeige, Buttons sind gegen Doppelklick gesperrt. Saubere Fehlerseiten
+   statt nackter Text. IT-Inventar: Absturz ohne Kunde behoben. Termin-Quelle auf Deutsch.
+
 NEU IN 0.6 (Kunden-App: eine App für alle deine Firmen)
    Beim Kunden auf "Zugangsdaten erzeugen" klicken – das Cockpit schreibt Benutzername und
    Passwort. Der Betrieb meldet sich unter <deine Adresse>/app an und stellt dort selbst

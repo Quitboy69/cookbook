@@ -14,7 +14,7 @@ import {
   setAdminPassword,
 } from './lib/auth.js';
 import { html } from './lib/html.js';
-import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, serveStatic } from './lib/http.js';
+import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
 import { registerBusiness } from './routes/admin-business.js';
 import { registerCalendar } from './routes/admin-calendar.js';
 import { registerClientExtras } from './routes/admin-client-extras.js';
@@ -123,7 +123,7 @@ function setupBlocked() {
 }
 
 function notFound(res) {
-  sendHtml(res, html`<!DOCTYPE html><meta charset="utf-8"><title>Nicht gefunden</title><p style="font-family:sans-serif;padding:2rem">Seite nicht gefunden.</p>`, 404);
+  sendNotFound(res);
 }
 
 export function createApp() {

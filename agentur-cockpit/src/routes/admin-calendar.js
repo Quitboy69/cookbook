@@ -3,7 +3,7 @@ import { all, get, run } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, toMinutes, today, weekdayKey } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
-import { BookingError, createBooking } from '../services/bookings.js';
+import { BookingError, createBooking, sourceLabel } from '../services/bookings.js';
 import { clientServices } from '../services/clients.js';
 import { parseHoursJson, parseIntervals } from '../services/slots.js';
 import { getSettings } from '../settings.js';
@@ -92,7 +92,7 @@ function calendarPage(ctx) {
             const h = Math.max(4.5, pos(b.end) - top);
             return html`<details class="ev ${b.status === 'storniert' ? 'cancelled' : ''} ${b.attendance ? `att-${b.attendance}` : ''}" style="top:${top}%;height:${h}%;--c:${b.brand_color || '#4f46e5'}">
               <summary><b>${b.start}</b> ${b.customer_name}<br><small>${b.service_name}${clientId ? '' : ` · ${b.client_name}`}</small></summary>
-              <div class="ev-pop"><strong>${b.service_name}</strong><br>${formatDateDE(b.date, { weekday: true })}, ${b.start}–${b.end}<br>${b.customer_name} ${b.customer_phone || ''}<br><small>${b.client_name} · Quelle: ${b.source}${b.note ? ` · ${b.note}` : ''}</small>
+              <div class="ev-pop"><strong>${b.service_name}</strong><br>${formatDateDE(b.date, { weekday: true })}, ${b.start}–${b.end}<br>${b.customer_name} ${b.customer_phone || ''}<br><small>${b.client_name} · Quelle: ${sourceLabel(b.source)}${b.note ? ` · ${b.note}` : ''}</small>
                 ${b.status === 'storniert'
                   ? html`<p><em>storniert</em></p>`
                   : html`<div class="actions">${Object.entries(ATTENDANCE).map(([k, l]) => postButton(ctx, `/admin/buchungen/${b.id}/anwesenheit`, `${b.attendance === k ? '✓ ' : ''}${l}`, { cls: 'btn small', fields: { value: k, back } }))}

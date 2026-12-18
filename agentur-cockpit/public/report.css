@@ -53,4 +53,4 @@ body { margin: 0; background: #e9ebf1; font-family: system-ui, -apple-system, 'S
   .report, .invoice { box-shadow: none; margin: 0; max-width: none; padding: 0; }
   @page { size: A4; margin: 15mm; }
 }
-@media (max-width: 700px) { .report, .invoice { padding: 1rem; margin: 0; } .report header { flex-direction: column; } }
+@media (max-width: 700px) { .report, .invoice { padding: 1rem; margin: 0; overflow-x: auto; } .report header { flex-direction: column; } .bar { flex-wrap: wrap; gap: .5rem .8rem; } }

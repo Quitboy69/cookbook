@@ -223,3 +223,15 @@ export function int(value, fallback = 0, { min = -Infinity, max = Infinity } = {
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
 }
+
+// Einheitliche, schlichte Fehlerseite (404, 429 & Co.) fuer Besucher.
+export function sendErrorPage(res, status, title, text) {
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  sendHtml(res, `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0d1020;color:#e8eaf6}main{max-width:30rem;padding:2rem;text-align:center}b{display:block;font-size:4rem;line-height:1;background:linear-gradient(90deg,#7c8cff,#4fd1c5);-webkit-background-clip:text;background-clip:text;color:transparent}p{color:#a9aecb}</style></head>
+<body><main><b>${status}</b><h1>${esc(title)}</h1><p>${esc(text)}</p></main></body></html>`, status);
+}
+
+export function sendNotFound(res, text = 'Diese Seite gibt es nicht (mehr). Bitte prüfen Sie die Adresse.') {
+  sendErrorPage(res, 404, 'Seite nicht gefunden', text);
+}

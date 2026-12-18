@@ -186,3 +186,10 @@ export function anonymizeOldBookings(retentionDays) {
   );
   return Number(res.changes);
 }
+
+// Woher kam der Termin? (fuer Anzeigen im Cockpit)
+const SOURCE_LABELS = { admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook' };
+export function sourceLabel(source) {
+  return SOURCE_LABELS[source] || source || '–';
+}
+

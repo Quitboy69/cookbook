@@ -76,7 +76,7 @@ function list(ctx) {
   const queue = queuedCount();
 
   const actions = html`<a class="btn primary" href="/admin/leads/suche">+ Leads suchen</a> <a class="btn" href="/admin/leads/neu">Manuell anlegen</a>
-    ${unanalyzed ? postButton(ctx, '/admin/leads/analysieren-alle', `Alle Websites prüfen (${unanalyzed})`, { cls: 'btn' }) : ''}
+    ${unanalyzed ? postButton(ctx, '/admin/leads/analysieren-alle', `Alle Websites prüfen (${unanalyzed})`, { cls: 'btn', busy: 'Wird gestartet …' }) : ''}
     <a class="btn" href="/admin/export/leads.csv" title="Für Excel / Google Sheets">CSV</a>`;
 
   const body = html`
@@ -125,7 +125,7 @@ function searchForm(ctx) {
       ${input('Ort', 'ort', ctx.query.get('ort') || '', { required: true, placeholder: 'z.B. Linz, Rosenheim oder 1070 Wien' })}
       ${select('Branche', 'branche', CAT_OPTIONS, ctx.query.get('branche') || 'friseur')}
       ${input('Umkreis (km)', 'radius', ctx.query.get('radius') || '5', { type: 'number', attrs: 'min="1" max="50" step="1"' })}
-      <button class="btn primary">Firmen suchen</button>
+      <button class="btn primary" data-busy="Suche läuft … (bis zu 1 Minute)">Firmen suchen</button>
       <p class="muted small">Datenquelle: OpenStreetMap (kostenlos). Nicht jede Firma ist dort eingetragen – Lücken kannst du manuell ergänzen.
       Danach „Alle Websites prüfen“ klicken: Firmen <strong>mit</strong> Buchungssystem werden automatisch aussortiert.</p>
     </form>
@@ -238,7 +238,7 @@ function detail(ctx) {
   const mapUrl = lead.lat ? `https://www.openstreetmap.org/?mlat=${lead.lat}&mlon=${lead.lon}#map=18/${lead.lat}/${lead.lon}` : null;
   const recs = recommendPackages(lead, a);
   const actions = html`
-    ${postButton(ctx, `/admin/leads/${lead.id}/analysieren`, a ? 'Erneut prüfen' : 'Website prüfen', { cls: 'btn' })}
+    ${postButton(ctx, `/admin/leads/${lead.id}/analysieren`, a ? 'Erneut prüfen' : 'Website prüfen', { cls: 'btn', busy: 'Prüfe Website …' })}
     ${a ? html`<a class="btn" href="/admin/leads/${lead.id}/report" target="_blank">Website-Check drucken</a>` : ''}
     <a class="btn" href="/admin/leads/${lead.id}/demo-website" target="_blank">Demo-Website ↗</a>
     <a class="btn" href="/admin/angebote/neu?lead=${lead.id}&pakete=${recs.map((x) => x.product.id).join(',')}">Angebot erstellen</a>
@@ -281,7 +281,7 @@ function detail(ctx) {
       <section class="card">
         <h2>KI-Auswertung ${aiEnabled() ? '' : html`<small class="muted">(KI aus – GEMINI_API_KEY in .env setzen)</small>`}</h2>
         ${lead.ai_summary ? html`<div class="prose">${textToHtml(lead.ai_summary)}</div>` : html`<p class="muted">Lass dir eine verständliche Zusammenfassung mit Verkaufsargumenten schreiben.</p>`}
-        ${a && aiEnabled() ? postButton(ctx, `/admin/leads/${lead.id}/ki`, lead.ai_summary ? 'Neu erstellen' : 'KI-Auswertung erstellen', { cls: 'btn' }) : ''}
+        ${a && aiEnabled() ? postButton(ctx, `/admin/leads/${lead.id}/ki`, lead.ai_summary ? 'Neu erstellen' : 'KI-Auswertung erstellen', { cls: 'btn', busy: 'KI schreibt …' }) : ''}
       </section>
 
       <section class="card" id="ansprache">
@@ -290,7 +290,7 @@ function detail(ctx) {
         <form method="post" action="/admin/leads/${lead.id}/ansprache" class="inline-form">
           ${csrfField(ctx)}
           <select name="art">${Object.entries(OUTREACH_KINDS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>
-          <button class="btn">Text erstellen</button>
+          <button class="btn" data-busy="Schreibe …">Text erstellen</button>
         </form>
         ${lead.outreach_text ? html`<textarea class="copy" rows="18" readonly onclick="this.select()">${lead.outreach_text}</textarea>` : ''}
       </section>

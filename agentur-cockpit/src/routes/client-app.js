@@ -1,11 +1,12 @@
 // Kunden-App (/app): EINE App fuer alle Firmen. Jede Firma meldet sich mit den Zugangsdaten an,
 // die das Cockpit fuer sie erzeugt, und verwaltet dort ihre freien Zeiten, Leistungen, Termine
 // und Anfragen. Ist keine Zahlung bestaetigt (Kill-Switch), ist die App automatisch gesperrt.
+import { SUBMIT_GUARD } from '../views/layout.js';
 import { config } from '../config.js';
 import { all, get, insertRow, run, updateRow } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatTimestampDE, fromMinutes, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
-import { clientIp, int, rateLimit, redirect, sendHtml, str } from '../lib/http.js';
+import { clientIp, int, rateLimit, redirect, sendErrorPage, sendHtml, str } from '../lib/http.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, cancelBooking, createBooking } from '../services/bookings.js';
 import { clientMeta } from '../services/catalog.js';
@@ -59,7 +60,7 @@ function shell(ctx, title, body, { active = '', status = 200 } = {}) {
   <div class="slinks">${NAV.map(([href, label]) => html`<a href="${href}" class="${active === href ? 'on' : ''}">${label}</a>`)}</div>
   <form method="post" action="/app/logout">${csrf(ctx)}<button class="sbtn small ghost">Abmelden</button></form></nav>`
       : ''}
-<main class="ap-wrap">${ok ? html`<p class="pt-flash">${ok}</p>` : ''}${err ? html`<p class="pt-flash ap-err">${err}</p>` : ''}${body}</main></body></html>`,
+<main class="ap-wrap">${ok ? html`<p class="pt-flash">${ok}</p>` : ''}${err ? html`<p class="pt-flash ap-err">${err}</p>` : ''}${body}</main>${SUBMIT_GUARD}</body></html>`,
     status,
   );
 }
@@ -76,12 +77,12 @@ function agencyContact() {
 function secure(handler) {
   return async (ctx) => {
     headers(ctx.res);
-    if (!rateLimit(`app:${clientIp(ctx.req)}`, 240, 60_000)) return sendHtml(ctx.res, 'Zu viele Anfragen – bitte kurz warten.', 429);
+    if (!rateLimit(`app:${clientIp(ctx.req)}`, 240, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
     const session = appSession(ctx.req);
     const client = session && get('SELECT * FROM clients WHERE id = ?', session.clientId);
     if (!client) return redirect(ctx.res, '/app');
     if (ctx.req.method === 'POST' && !appCsrfValid(session.id, ctx.body._csrf)) {
-      return sendHtml(ctx.res, 'Sicherheits-Token ungültig. Bitte die Seite neu laden und erneut versuchen.', 403);
+      return sendErrorPage(ctx.res, 403, 'Sitzung abgelaufen', 'Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.');
     }
     ctx.app = { client, session, csrf: appCsrf(session.id) };
     if (!serviceState(client).running) return locked(ctx);
@@ -394,7 +395,7 @@ function inquiriesPage(ctx, client) {
     html`<h1>Anfragen</h1><p class="muted">Nachrichten aus dem Kontaktformular und vom Assistenten auf Ihrer Buchungsseite.</p>
     ${list.length
       ? list.map((i) => html`<article class="pt-inq ${i.status === 'erledigt' ? 'done' : ''} ${i.urgent ? 'urgent' : ''}">
-        <header><strong>${i.name}</strong> · <span class="pt-tag">${INQUIRY_CATEGORIES[i.category]?.label || i.category || 'Anfrage'}</span>${i.urgent ? html` <span class="pt-tag red">dringend</span>` : ''}
+        <header><strong>${i.name}</strong> · <span class="pt-tag">${INQUIRY_CATEGORIES[i.category]?.label || i.category || 'Anfrage'}</span>${i.urgent && i.category !== 'notfall' ? html` <span class="pt-tag red">dringend</span>` : ''}
           <small>${formatTimestampDE(i.created_at, client.timezone)} · ${INQUIRY_STATUS[i.status]}</small></header>
         <p>${i.message}</p>
         <p class="small">${i.phone ? html`📞 <a href="tel:${i.phone}">${i.phone}</a> ` : ''}${i.email ? html`✉️ <a href="mailto:${i.email}">${i.email}</a>` : ''}</p>

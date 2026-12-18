@@ -5,7 +5,7 @@ import { all, get, insertRow, logEvent, run, updateRow } from '../db.js';
 import { getSessionId } from '../lib/auth.js';
 import { addDays, formatDateDE, formatTimestampDE, nowInTz } from '../lib/dates.js';
 import { html, money, raw, textToHtml } from '../lib/html.js';
-import { CORS_HEADERS, clientIp, rateLimit, redirect, sendHtml, sendJson, str } from '../lib/http.js';
+import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
 import { buildFindings } from '../services/analyzer.js';
 import { forwardEvent, logExecution, track, webhookToken } from '../services/automations.js';
@@ -65,7 +65,7 @@ function siteClient(slug) {
 
 function clientSite(ctx) {
   const client = siteClient(ctx.params.slug);
-  if (!client || clientMeta(client.id).site_enabled !== '1') return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client || clientMeta(client.id).site_enabled !== '1') return sendNotFound(ctx.res);
   if (!serviceState(client).running) return unavailable(ctx, client);
   const sent = ctx.query.get('gesendet') === '1';
   sendHtml(ctx.res, renderSite(clientSiteData(client, { sent, sentMail: sent })));
@@ -109,7 +109,7 @@ export async function handleInquiry(client, input, source) {
 
 async function clientSiteInquiry(ctx) {
   const client = siteClient(ctx.params.slug);
-  if (!client || clientMeta(client.id).site_enabled !== '1') return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client || clientMeta(client.id).site_enabled !== '1') return sendNotFound(ctx.res);
   if (!serviceState(client).running) return unavailable(ctx, client);
   const b = ctx.body || {};
   const again = (error, status = 400) => sendHtml(ctx.res, renderSite(clientSiteData(client, { error })), status);
@@ -300,9 +300,9 @@ function shell(title, body, { theme = 't-hell', robots = 'noindex, nofollow', he
 }
 
 function portal(ctx) {
-  if (!rateLimit(`portal:${clientIp(ctx.req)}`, 120, 60_000)) return sendHtml(ctx.res, 'Zu viele Anfragen', 429);
+  if (!rateLimit(`portal:${clientIp(ctx.req)}`, 120, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const client = portalClient(ctx.params.token);
-  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client) return sendNotFound(ctx.res);
   ctx.res.setHeader('X-Frame-Options', 'DENY');
   ctx.res.setHeader('Referrer-Policy', 'no-referrer');
   const s = getSettings();
@@ -362,7 +362,7 @@ function portal(ctx) {
     ${inquiries.length
       ? inquiries.map(
           (i) => html`<article class="pt-inq ${i.status === 'erledigt' ? 'done' : ''} ${i.urgent ? 'urgent' : ''}">
-        <header><strong>${i.name}</strong> · <span class="pt-tag">${INQUIRY_CATEGORIES[i.category]?.label || i.category}</span>${i.urgent ? html` <span class="pt-tag red">dringend</span>` : ''}
+        <header><strong>${i.name}</strong> · <span class="pt-tag">${INQUIRY_CATEGORIES[i.category]?.label || i.category}</span>${i.urgent && i.category !== 'notfall' ? html` <span class="pt-tag red">dringend</span>` : ''}
           <small>${formatTimestampDE(i.created_at, client.timezone)} · ${INQUIRY_STATUS[i.status]}</small></header>
         <p>${i.message}</p>
         <p class="small">${i.phone ? html`📞 <a href="tel:${i.phone}">${i.phone}</a> ` : ''}${i.email ? html`✉️ <a href="mailto:${i.email}">${i.email}</a>` : ''}</p>
@@ -392,9 +392,9 @@ function formatMonth(m) {
 }
 
 function portalInquiryStatus(ctx) {
-  if (!rateLimit(`portal-post:${clientIp(ctx.req)}`, 60, 60_000)) return sendHtml(ctx.res, 'Zu viele Anfragen', 429);
+  if (!rateLimit(`portal-post:${clientIp(ctx.req)}`, 60, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const client = portalClient(ctx.params.token);
-  if (!client) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!client) return sendNotFound(ctx.res);
   if (!serviceState(client).running) return redirect(ctx.res, `/portal/${ctx.params.token}`);
   const status = String(ctx.body.status || '');
   if (!INQUIRY_STATUS[status]) return redirect(ctx.res, `/portal/${ctx.params.token}#anfragen`);
@@ -436,7 +436,7 @@ const PACK_POINTS = {
 };
 
 function landing(ctx) {
-  if (!landingAllowed(ctx)) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!landingAllowed(ctx)) return sendNotFound(ctx.res);
   const s = getSettings();
   const usps = splitList(s.landing_usps);
   const clientsCount = get("SELECT COUNT(*) AS n FROM clients WHERE status IN ('aktiv','ueberfaellig')").n;
@@ -518,12 +518,12 @@ function checkPage(ctx, { error = '', result = null, values = {} } = {}) {
 }
 
 function checkForm(ctx) {
-  if (!landingAllowed(ctx)) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!landingAllowed(ctx)) return sendNotFound(ctx.res);
   sendHtml(ctx.res, checkPage(ctx));
 }
 
 async function checkRun(ctx) {
-  if (!landingAllowed(ctx)) return sendHtml(ctx.res, 'Nicht gefunden', 404);
+  if (!landingAllowed(ctx)) return sendNotFound(ctx.res);
   const b = ctx.body || {};
   const values = { name: str(b.name, 160), url: str(b.url, 300), category: str(b.category, 40), city: str(b.city, 120), email: str(b.email, 200), phone: str(b.phone, 60) };
   const fail = (error, status = 400) => sendHtml(ctx.res, checkPage(ctx, { error, values }), status);

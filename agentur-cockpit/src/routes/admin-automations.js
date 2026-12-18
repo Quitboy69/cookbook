@@ -156,7 +156,7 @@ function dashboard(ctx) {
       <section class="card"><h2>🤖 KI-Assistent</h2>
         <form method="post" action="/admin/automationen/ki" class="form">${csrfField(ctx)}<input type="hidden" name="kunde" value="${c.id}">
           <label class="field"><span>Sag in einem Satz, was passieren soll</span><textarea name="text" rows="4" required placeholder="Wenn ein Notfall reinkommt, sofort Nachricht an mich und Aufgabe anlegen."></textarea></label>
-          <button class="btn primary wide">Workflow bauen lassen</button>
+          <button class="btn primary wide" data-busy="KI baut Workflow …">Workflow bauen lassen</button>
           <small class="muted">${aiEnabled() ? 'KI ist aktiv (Gemini).' : 'Ohne KI-Schlüssel arbeitet eine Stichwort-Logik. Gratis-Schlüssel unter Einstellungen → Verbindungen.'} Der Entwurf ist erst aus – du prüfst und schaltest ein.</small></form></section>
       <section class="card"><h2>Fertige Vorlagen</h2>
         ${PRESETS.map((p, i) => postButton(ctx, '/admin/automationen/vorlage', `${EVENTS[p.event].icon} ${p.name}`, { cls: 'btn small wide', fields: { kunde: c.id, n: i } }))}</section>

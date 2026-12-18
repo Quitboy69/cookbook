@@ -174,7 +174,7 @@ function clientDashboard(ctx, { client, month, nav, t }) {
 
   <section class="card" id="plan"><h2>Redaktionsplan ${monthLabel(month)}</h2>
     <p><a class="btn small" href="/admin/social?kunde=${cid}&monat=${prevMonth}">← ${monthLabel(prevMonth)}</a> <a class="btn small" href="/admin/social?kunde=${cid}&monat=${nextMonth}">${monthLabel(nextMonth)} →</a>
-      ${postButton(ctx, `/admin/social/${cid}/ideen`, `✨ ${aiEnabled() ? 'KI-' : ''}Ideen erzeugen`, { cls: 'btn small', fields: { back: `${back}#plan` } })}</p>
+      ${postButton(ctx, `/admin/social/${cid}/ideen`, `✨ ${aiEnabled() ? 'KI-' : ''}Ideen erzeugen`, { cls: 'btn small', busy: 'Erzeuge Ideen …', fields: { back: `${back}#plan` } })}</p>
     ${posts.length
       ? html`<div class="table-wrap"><table class="table compact"><thead><tr><th>Datum</th><th>Zeit</th><th>Plattform</th><th>Format</th><th>Thema / Text</th><th>Status</th><th>Reichweite</th><th>Likes</th><th></th></tr></thead><tbody>
         ${posts.map((p) => {

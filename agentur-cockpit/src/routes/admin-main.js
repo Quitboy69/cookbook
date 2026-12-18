@@ -5,7 +5,7 @@ import { html, money } from '../lib/html.js';
 import { sendHtml, redirectMsg } from '../lib/http.js';
 import { aiEnabled } from '../services/ai.js';
 import { financeSummary } from '../services/billing.js';
-import { cancelBooking } from '../services/bookings.js';
+import { cancelBooking, sourceLabel } from '../services/bookings.js';
 import { queuedCount } from '../services/leads.js';
 import { upcomingPosts } from '../services/social.js';
 import { dueTasks } from '../services/tasks.js';
@@ -169,7 +169,7 @@ function bookingsPage(ctx) {
         <td><a href="/admin/kunden/${b.client_id}">${b.client_name}</a></td>
         <td>${b.service_name}</td>
         <td>${b.customer_name}<br><small class="muted">${b.customer_phone || ''} ${b.customer_email || ''}</small>${b.note ? html`<br><small>📝 ${b.note}</small>` : ''}</td>
-        <td><small>${b.source}</small>${b.status === 'storniert' ? html`<br><span class="badge s-gekuendigt">storniert</span>` : ''}</td>
+        <td><small>${sourceLabel(b.source)}</small>${b.status === 'storniert' ? html`<br><span class="badge s-gekuendigt">storniert</span>` : ''}</td>
         <td class="right">${b.status === 'bestaetigt' && b.date >= t ? postButton(ctx, `/admin/buchungen/${b.id}/stornieren`, 'Stornieren', { cls: 'btn small danger', confirm: 'Termin wirklich stornieren?', fields: { back } }) : ''}</td>
       </tr>`)}
     </tbody></table></div>`
