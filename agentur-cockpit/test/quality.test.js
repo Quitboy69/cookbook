@@ -75,3 +75,32 @@ test('Langsame Aktionen zeigen eine Ladeanzeige, Buttons werden gegen Doppelklic
   assert.match(page, /data-busy="Suche läuft/);
   assert.match(page, /addEventListener\('submit'/);
 });
+
+test('iPhone-App: Cockpit installierbar (Manifest, Symbol, Vollbild), Tab-Leiste mit „Mehr“', async () => {
+  const m = await fetch(base + '/manifest.webmanifest');
+  assert.equal(m.status, 200);
+  assert.match(m.headers.get('content-type'), /manifest\+json/);
+  const man = await m.json();
+  assert.equal(man.start_url, '/admin');
+  assert.equal(man.display, 'standalone');
+  const icon = await fetch(base + man.icons[0].src);
+  assert.equal(icon.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(base + '/icons/cockpit-180.png')).status, 200);
+  const dash = await (await req('GET', '/admin')).text();
+  assert.match(dash, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(dash, /apple-mobile-web-app-capable/);
+  assert.match(dash, /viewport-fit=cover/);
+  assert.match(dash, /class="tabbar"[\s\S]*href="\/admin\/mehr"/);
+  const more = await (await req('GET', '/admin/mehr')).text();
+  for (const href of ['/admin/finanzen', '/admin/kalender', '/admin/anfragen', '/admin/einstellungen', '/logout']) assert.ok(more.includes(href), href);
+  // Website-Vorschau: Weg zurück ins Cockpit (in der App gibt es keine Browser-Zurück-Taste)
+  const c = get('SELECT id FROM clients');
+  assert.match(await (await req('GET', `/admin/kunden/${c.id}/website`)).text(), new RegExp(`href="/admin/kunden/${c.id}" class="pv-back"`));
+});
+
+test('Kunden-App der Betriebe bleibt wie vorher: keine Cockpit-App-Daten, kein eigenes Manifest', async () => {
+  const app = await (await fetch(base + '/app')).text();
+  assert.match(app, /Anmelden/);
+  assert.doesNotMatch(app, /rel="manifest"|apple-mobile-web-app|viewport-fit=cover|class="tabbar"/);
+  assert.equal((await fetch(base + '/app/manifest.webmanifest')).status, 404);
+});

@@ -85,6 +85,21 @@ Deine Kunden bekommen kein eigenes Programm zum Installieren. Es gibt eine einzi
 
 Die App läuft dort, wo das Cockpit läuft. Damit sich ein Betrieb von seinem Rechner oder Handy anmelden kann, muss das Cockpit online erreichbar sein (siehe „Kostenlos oder sehr günstig online bringen“).
 
+## Cockpit als App auf dem iPhone (14/15) und Mac
+
+Das Cockpit lässt sich wie eine App installieren – mit eigenem Symbol, im Vollbild, ohne App Store.
+Voraussetzung: Es läuft online unter deiner eigenen Adresse mit https (z. B. auf deinem Server).
+
+- **iPhone:** Adresse `https://deine-adresse/admin` in **Safari** öffnen, anmelden, unten auf **Teilen** → **„Zum Home-Bildschirm“**.
+- **Mac:** Safari → Menü **Ablage → Zum Dock hinzufügen** (oder in Chrome auf **Installieren** in der Adressleiste).
+
+Auf dem iPhone gibt es unten eine Tab-Leiste (Start, Kunden, Leads, Workflows, **Mehr** mit allen übrigen Bereichen).
+Abgestimmt auf iPhone 14 und 15: nichts liegt unter Notch, Dynamic Island oder Home-Leiste, Eingabefelder zoomen beim
+Antippen nicht, Querformat wird unterstützt. Alle Daten liegen auf dem Server – am Mac machst du genau dort weiter, wo
+du am iPhone aufgehört hast. Du bleibst 30 Tage angemeldet.
+
+Die **Kunden-App** deiner Betriebe (`/app`) bleibt davon unberührt und funktioniert wie bisher.
+
 ## Automations-Dashboard: Workflows für jede Firma
 
 Unter **Automationen** gibt es ein einziges Dashboard für alle Firmen. Oben wählst du die Firma und steigst ein. Dann siehst du nur ihre Daten:

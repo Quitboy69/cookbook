@@ -443,3 +443,49 @@ input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px
 .btn.busy, button.busy { opacity: .8; cursor: progress; }
 .btn.busy::before, button.busy::before { content: ''; width: .85em; height: .85em; margin-right: .45em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; display: inline-block; vertical-align: -.1em; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------------------------
+   iPhone 14 / 15 (390 bzw. 393 px breit, Notch bzw. Dynamic Island, Home-Leiste).
+   Als App vom Home-Bildschirm: Vollbild, Statusleiste bleibt lesbar, nichts unter Notch/Home-Leiste.
+   --------------------------------------------------------------------------- */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; }
+.tabbar { display: none; }
+@media (max-width: 900px) {
+  /* Hinter Uhrzeit/Akku immer ein ruhiger dunkler Streifen (Statusleiste ist hell beschriftet) */
+  body::before { content: ''; position: fixed; inset: 0 0 auto 0; height: var(--safe-top); background: #0c0f20; z-index: 60; pointer-events: none; }
+  .side { padding: calc(.7rem + var(--safe-top)) calc(.9rem + var(--safe-right)) .7rem calc(.9rem + var(--safe-left)); }
+  .nav-links { display: none !important; } /* ersetzt durch Tab-Leiste + „Mehr“ */
+  .side-foot { display: none !important; } /* Abmelden + Hell/Dunkel stehen unter „Mehr“ */
+  main { padding: 1rem calc(1rem + var(--safe-right)) calc(5.6rem + var(--safe-bottom)) calc(1rem + var(--safe-left)); }
+  .top h1 { font-size: 1.55rem; }
+  /* Tab-Leiste wie in iPhone-Apps */
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; inset: auto 0 0 0; z-index: 50; padding: .3rem calc(.3rem + var(--safe-right)) calc(.3rem + var(--safe-bottom)) calc(.3rem + var(--safe-left)); background: color-mix(in srgb, var(--card, #12152a) 84%, transparent); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--line); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem; min-height: 50px; font-size: .68rem; font-weight: 500; color: var(--muted); text-decoration: none; border-radius: 12px; }
+  .tabbar a:active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .tabbar svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .tabbar a.active { color: var(--accent, #8b7cff); }
+  /* iOS zoomt bei Schrift unter 16 px beim Antippen ins Feld – deshalb 16 px */
+  input:not([type=checkbox]):not([type=radio]), select, textarea { font-size: 16px !important; }
+  /* Fingerfreundliche Tippflächen (Apple empfiehlt ca. 44 px) */
+  .btn, button.btn, .actions .btn { min-height: 42px; display: inline-flex; align-items: center; justify-content: center; }
+  .btn.small { min-height: 36px; }
+}
+/* Querformat auf dem iPhone: Notch/Dynamic Island seitlich */
+@media (max-width: 900px) and (orientation: landscape) { .tabbar a { min-height: 42px; } }
+
+/* „Mehr“-Seite */
+.more-group { margin-bottom: 1.2rem; }
+.more-group h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 .5rem; }
+.more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .6rem; }
+.more-tile { display: flex; align-items: center; gap: .7rem; min-height: 56px; padding: .8rem .9rem; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; font-weight: 600; }
+.more-tile svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.more-tile:active { transform: scale(.98); }
+.more-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.more-actions form { margin: 0; }
+
+.install-card { margin-bottom: 1rem; }
+.install-steps ol { margin: .4rem 0 0; padding-left: 1.2rem; color: var(--muted); }
+.install-steps li { margin: .2rem 0; }
+.install-steps b { color: var(--fg, inherit); }

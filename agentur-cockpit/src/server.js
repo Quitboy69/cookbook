@@ -21,6 +21,7 @@ import { registerClientExtras } from './routes/admin-client-extras.js';
 import { registerAutomations } from './routes/admin-automations.js';
 import { registerClients } from './routes/admin-clients.js';
 import { registerClientApp } from './routes/client-app.js';
+import { registerPwa } from './routes/pwa.js';
 import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerMain } from './routes/admin-main.js';
@@ -46,6 +47,7 @@ export function buildRouter() {
   registerSocial(r);
   registerClientExtras(r);
   registerAutomations(r);
+  registerPwa(r);
   registerClientApp(r);
 
   r.get('/login', (ctx) => {

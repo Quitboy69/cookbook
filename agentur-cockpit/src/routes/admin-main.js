@@ -12,10 +12,11 @@ import { dueTasks } from '../services/tasks.js';
 import { progress } from '../views/charts.js';
 import { mailConfigured } from '../services/notify.js';
 import { getSettings } from '../settings.js';
-import { empty, page, postButton, statusBadge } from '../views/layout.js';
+import { empty, morePage, page, postButton, statusBadge } from '../views/layout.js';
 
 export function registerMain(r) {
   r.get('/admin', dashboard);
+  r.get('/admin/mehr', (ctx) => sendHtml(ctx.res, morePage(ctx)));
   r.get('/admin/buchungen', bookingsPage);
   r.post('/admin/buchungen/:id/stornieren', (ctx) => {
     cancelBooking(Number(ctx.params.id));

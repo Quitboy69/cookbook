@@ -218,6 +218,13 @@ DEINE DATEN
    Dort liegt auch jeden Tag eine automatische Sicherung (Ordner "backups").
    Update: neue exe einfach über die alte kopieren – deine Daten bleiben.
 
+NEU IN 0.8 (Cockpit als App auf iPhone 14/15 und Mac)
+   Läuft das Cockpit online (eigene Adresse mit https), legst du es auf dem iPhone über Safari →
+   Teilen → "Zum Home-Bildschirm" als App mit eigenem Symbol ab. Unten eine Tab-Leiste (Start,
+   Kunden, Leads, Workflows, Mehr), nichts unter Notch/Dynamic Island/Home-Leiste, kein Zoom beim
+   Antippen von Feldern, Querformat. Website-Vorschau mit "← Cockpit"-Knopf. Die Kunden-App
+   deiner Betriebe bleibt unverändert.
+
 NEU IN 0.7 (Komplett-Check: jede Seite, jeder Link, jeder Button geprüft)
    Alle 65 Seiten und jeder Button wurden im echten Browser durchgeklickt und geprüft.
    Handy-Ansicht: nichts ragt mehr über den Rand, Menü als wischbare Leiste, breite

@@ -154,7 +154,7 @@ function oneTimeInvoice(ctx) {
 function sitePreview(ctx) {
   const c = load(ctx);
   if (!c) return redirectMsg(ctx.res, '/admin/kunden', 'Kunde nicht gefunden', 'err');
-  sendHtml(ctx.res, renderSite(clientSiteData(c, { preview: true, theme: ctx.query.get('theme') })));
+  sendHtml(ctx.res, renderSite(clientSiteData(c, { preview: true, theme: ctx.query.get('theme'), back: `/admin/kunden/${c.id}` })));
 }
 
 function siteSave(ctx) {

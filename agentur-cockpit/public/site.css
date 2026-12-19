@@ -73,6 +73,7 @@ body.site{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-
 .preview-bar{position:sticky;top:0;z-index:20;background:#111827;color:#fff;padding:.5rem 1rem;font-size:.85rem;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
 .preview-bar a{color:#c7d2fe;text-decoration:none;padding:.1rem .5rem;border-radius:6px;border:1px solid #374151}.preview-bar a.on{background:#4f46e5;color:#fff;border-color:#4f46e5}
 .preview-bar + .snav{top:2.2rem}
+.preview-bar a.pv-back{border-color:#6366f1;color:#fff;font-weight:600;margin-right:.3rem}
 /* Agentur-Startseite */
 .lp-pack{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
 .lp-pack .scard ul{padding-left:1.1rem;color:var(--muted);font-size:.92rem}

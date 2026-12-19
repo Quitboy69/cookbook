@@ -238,7 +238,19 @@ function invoice(ctx) {
 
 function settingsPage(ctx) {
   const s = getSettings();
-  const body = html`<form method="post" action="/admin/einstellungen" class="form">
+  const local = baseUrlIsLocal();
+  const install = html`<section class="card install-card" id="app">
+    <h2>📱 Cockpit als App auf iPhone 14/15 & Mac</h2>
+    ${local
+      ? html`<p class="warn">Dafür muss das Cockpit online erreichbar sein (eigene Adresse mit https, z. B. auf deinem Server). Im Moment läuft es nur auf diesem Computer.</p>`
+      : html`<p>Adresse: <code>${config.baseUrl}/admin</code> – überall dieselben Daten, du machst am Mac genau dort weiter, wo du am Handy aufgehört hast.</p>`}
+    <div class="grid3 install-steps">
+      <div><strong>iPhone / iPad</strong><ol><li>Adresse in <b>Safari</b> öffnen und anmelden</li><li>Unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil)</li><li><b>„Zum Home-Bildschirm“</b> → Hinzufügen</li></ol></div>
+      <div><strong>Mac</strong><ol><li>Safari: Menü <b>Ablage → Zum Dock hinzufügen</b></li><li>oder Chrome: Symbol <b>Installieren</b> rechts in der Adressleiste</li></ol></div>
+      <div><strong>Gut zu wissen</strong><ol><li>Du bleibst 30 Tage angemeldet</li><li>Unten die Tab-Leiste, unter <b>Mehr</b> findest du alle Bereiche</li></ol></div>
+    </div>
+  </section>`;
+  const body = html`${install}<form method="post" action="/admin/einstellungen" class="form">
   ${csrfField(ctx)}
   <div class="grid2">
     <section class="card">

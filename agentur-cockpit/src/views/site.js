@@ -68,7 +68,7 @@ ${d.heroUrl ? html`<meta property="og:image" content="${d.heroUrl}">` : ''}
 ${jsonLd({ ...d, hours: d.hours || {} })}
 </head>
 <body class="site t-${theme}">
-${d.preview ? html`<div class="preview-bar">Vorschau für <strong>${d.name}</strong> – so könnte die neue Website aussehen. Design:
+${d.preview ? html`<div class="preview-bar">${d.back ? html`<a href="${d.back}" class="pv-back">← Cockpit</a>` : ''}Vorschau für <strong>${d.name}</strong> – so könnte die neue Website aussehen. Design:
   ${Object.keys(SITE_THEMES).map((k) => html`<a href="?theme=${k}" class="${k === theme ? 'on' : ''}">${k}</a>`)}</div>` : ''}
 <nav class="snav"><a class="slogo" href="#top">${d.name}</a>
   <div class="slinks"><a href="#leistungen">Leistungen</a><a href="#zeiten">Öffnungszeiten</a><a href="#kontakt">Kontakt</a></div>

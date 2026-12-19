@@ -429,5 +429,5 @@ function report(ctx) {
 function demoWebsite(ctx) {
   const lead = get('SELECT * FROM leads WHERE id = ?', Number(ctx.params.id));
   if (!lead) return redirectMsg(ctx.res, '/admin/leads', 'Lead nicht gefunden', 'err');
-  sendHtml(ctx.res, renderSite(leadSiteData(lead, { theme: ctx.query.get('theme') })));
+  sendHtml(ctx.res, renderSite(leadSiteData(lead, { theme: ctx.query.get('theme'), back: `/admin/leads/${lead.id}` })));
 }

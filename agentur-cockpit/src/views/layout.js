@@ -17,6 +17,7 @@ const ICONS = {
   finanzen: '<path d="M2 20h20M5 20V10M11 20V4M17 20v-7"/>',
   leistungen: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
   protokoll: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
+  mehr: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   einstellungen: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
 
@@ -41,10 +42,23 @@ const NAV = [
   ['/admin/einstellungen', 'Einstellungen', 'einstellungen'],
 ];
 
-/** Gewaehltes Design (dunkel/hell) vor dem ersten Zeichnen setzen – kein Aufblitzen. */
+// Kopfzeilen fuer das installierbare Cockpit (iPhone 14/15: Home-Bildschirm, Vollbild, Statusleiste).
+export function appHead() {
+  return raw(`<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/cockpit-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/cockpit-192.png">
+<meta name="theme-color" content="#0d1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cockpit">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">`);
+}
+
 // Nach dem Absenden: Button sperren (kein Doppel-Absenden) und bei langsamen Aktionen „laeuft …" zeigen.
 export const SUBMIT_GUARD = raw(`<script>document.addEventListener('submit',function(e){var f=e.target,b=e.submitter;if(f.target||e.defaultPrevented)return;setTimeout(function(){if(!b)return;b.disabled=true;b.dataset.guard='1';var t=b.dataset.busy||f.dataset.busy;if(t){b.dataset.label=b.textContent;b.textContent=t;b.classList.add('busy')}},0)});window.addEventListener('pageshow',function(){document.querySelectorAll('button[data-guard]').forEach(function(b){if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;b.classList.remove('busy');delete b.dataset.guard})})</script>`);
 
+/** Gewaehltes Design (dunkel/hell) vor dem ersten Zeichnen setzen – kein Aufblitzen. */
 export const THEME_INIT = raw("<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
 
 export function csrfField(ctx) {
@@ -64,15 +78,27 @@ export function flash(ctx) {
   return html`${ok ? html`<div class="flash ok">${ok}</div>` : ''}${err ? html`<div class="flash err">${err}</div>` : ''}`;
 }
 
+// Tab-Leiste unten auf dem iPhone (14/15): die vier wichtigsten Bereiche + „Mehr“ mit allem anderen.
+const TABS = [
+  ['/admin', 'Start', 'dashboard'],
+  ['/admin/kunden', 'Kunden', 'kunden'],
+  ['/admin/leads', 'Leads', 'leads'],
+  ['/admin/automationen', 'Workflows', 'automationen'],
+  ['/admin/mehr', 'Mehr', 'mehr'],
+];
+const THEME_TOGGLE = "var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}";
+
 export function page(ctx, { title, active, body, actions = '' }) {
   const s = getSettings();
+  const tab = TABS.some(([, , key]) => key === active) ? active : 'mehr';
   return html`<!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · ${s.agency_name}</title>
+${appHead()}
 <link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}
 </head>
 <body>
@@ -88,7 +114,7 @@ export function page(ctx, { title, active, body, actions = '' }) {
     </div>
     <div class="side-foot">
       <form method="post" action="/logout" class="logout">${csrfField(ctx)}<button class="link">Abmelden</button></form>
-      <button type="button" class="link" title="Helles / dunkles Design" onclick="var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}">◐</button>
+      <button type="button" class="link" title="Helles / dunkles Design" aria-label="Helles / dunkles Design" onclick="${THEME_TOGGLE}">◐</button>
     </div>
   </nav>
   <main>
@@ -97,9 +123,27 @@ export function page(ctx, { title, active, body, actions = '' }) {
     ${body}
   </main>
 </div>
+<nav class="tabbar" aria-label="Schnellzugriff">${TABS.map(([href, label, key]) => html`<a href="${href}" class="${key === tab ? 'active' : ''}"${key === tab ? raw(' aria-current="page"') : ''}>${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}<span>${label}</span></a>`)}</nav>
 ${SUBMIT_GUARD}
 </body>
 </html>`;
+}
+
+/** „Mehr“-Seite fuer das iPhone: alle Bereiche als grosse Kacheln, dazu Design und Abmelden. */
+export function morePage(ctx) {
+  const groups = [];
+  for (const [href, label, key] of NAV) {
+    if (!key) groups.push({ name: href, items: [] });
+    else groups[groups.length - 1].items.push([href, label, key]);
+  }
+  const body = html`${groups.map((g) => html`<section class="more-group"><h2>${g.name}</h2><div class="more-grid">
+    ${g.items.map(([href, label, key]) => html`<a class="more-tile" href="${href}">${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}<span>${label}</span></a>`)}
+  </div></section>`)}
+  <section class="more-group"><h2>Konto</h2><div class="more-actions">
+    <button type="button" class="btn" onclick="${THEME_TOGGLE}">◐ Hell / Dunkel</button>
+    <form method="post" action="/logout">${csrfField(ctx)}<button class="btn danger">Abmelden</button></form>
+  </div></section>`;
+  return page(ctx, { title: 'Mehr', active: 'mehr', body });
 }
 
 export function statusBadge(status) {
@@ -144,9 +188,9 @@ export function empty(text) {
 export function setupPage(error = '') {
   const s = getSettings();
   return html`<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Einrichtung · Agentur-Cockpit</title><link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
+<title>Einrichtung · Agentur-Cockpit</title>${appHead()}<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
 <body class="login-body">
 <form method="post" action="/einrichtung" class="login card">
   <div class="brand big"><span class="logo">◆</span> Willkommen!</div>
@@ -164,9 +208,9 @@ export function setupPage(error = '') {
 export function loginPage(error = '', next = '') {
   const s = getSettings();
   return html`<!DOCTYPE html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Anmelden · ${s.agency_name}</title><link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
+<title>Anmelden · ${s.agency_name}</title>${appHead()}<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
 <body class="login-body">
 <form method="post" action="/login${next ? `?next=${encodeURIComponent(next)}` : ''}" class="login card">
   <div class="brand big"><span class="logo">◆</span> ${s.agency_name}</div>

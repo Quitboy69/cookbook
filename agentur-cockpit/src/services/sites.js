@@ -85,6 +85,7 @@ export function clientSiteData(client, opts = {}) {
     ctaLabel: meta.site_cta || '',
     branding: s.widget_branding === '1' ? s.agency_name : '',
     preview: !!opts.preview,
+    back: opts.back || '',
     sent: !!opts.sent,
     sentMail: !!opts.sentMail,
     error: opts.error || '',
@@ -131,5 +132,6 @@ export function leadSiteData(lead, opts = {}) {
     ctaLabel: '',
     branding: s.agency_name,
     preview: true,
+    back: opts.back || '',
   };
 }
