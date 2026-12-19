@@ -23,6 +23,7 @@ import {
   teamMembers,
 } from '../settings.js';
 import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
+import { lanAddresses } from '../lib/lan.js';
 
 export function registerFinance(r) {
   r.get('/admin/finanzen', finance);
@@ -283,6 +284,7 @@ function settingsPage(ctx) {
       <h2>Sonstiges</h2>
       ${select('Standard-Zeitzone für neue Kunden', 'default_timezone', { 'Europe/Berlin': 'Deutschland', 'Europe/Vienna': 'Österreich', 'Europe/Zurich': 'Schweiz' }, s.default_timezone)}
       ${input('Kundendaten in Buchungen anonymisieren nach (Tagen)', 'retention_days', s.retention_days, { type: 'number', help: 'DSGVO: alte Termine werden automatisch anonymisiert (min. 30).' })}
+      ${DESKTOP ? phoneField(s) : ''}
     </section>
     <section class="card" id="team">
       <h2>Team & Ziel</h2>
@@ -425,6 +427,24 @@ function changePassword(ctx) {
   redirectMsg(ctx.res, '/admin/einstellungen', 'Passwort geändert. Andere Geräte wurden abgemeldet.');
 }
 
+/** Desktop: Cockpit auch vom Handy im selben WLAN oeffnen (wirkt nach einem Neustart des Cockpits). */
+function phoneField(s) {
+  const on = s.phone_lan === '1';
+  const active = process.env.COCKPIT_LAN === '1';
+  const urls = lanAddresses().slice(0, 2).map((ip) => `http://${ip}:${config.port}`);
+  let status = '';
+  if (on && active) {
+    status = urls.length
+      ? html`<p class="small"><strong>Aktiv.</strong> Am iPhone in Safari eintippen: ${urls.map((u, i) => html`${i ? ' oder ' : ''}<code>${u}</code>`)} → anmelden → Teilen → „Zum Home-Bildschirm“.</p>`
+      : html`<p class="small">Aktiv – aber dieser PC ist gerade in keinem WLAN.</p>`;
+  } else if (on) {
+    status = html`<p class="small"><strong>Noch ein Schritt:</strong> Cockpit-Fenster schließen und das Programm neu starten. Fragt Windows nach, auf „Zugriff zulassen“ klicken.</p>`;
+  } else if (active) {
+    status = html`<p class="small">Wird beim nächsten Start ausgeschaltet.</p>`;
+  }
+  return html`${select('Cockpit am Handy öffnen (selbes WLAN)', 'phone_lan', { 0: 'Aus (nur an diesem PC)', 1: 'An' }, s.phone_lan, { help: 'Nur im eigenen WLAN (zu Hause, Büro) – nicht in öffentlichen WLANs. Der PC muss an sein und das Cockpit laufen.' })}${status}`;
+}
+
 function saveSettingsHandler(ctx) {
   const values = {};
   for (const key of Object.keys(SETTING_DEFAULTS)) {
@@ -441,6 +461,7 @@ function saveSettingsHandler(ctx) {
     if (values[k] !== '' && !/^\d+$/.test(values[k])) delete values[k];
   }
   if ('landing_enabled' in values) values.landing_enabled = values.landing_enabled === '1' ? '1' : '0';
+  if ('phone_lan' in values) values.phone_lan = values.phone_lan === '1' ? '1' : '0';
   if ('team_members' in values) values.team_members = values.team_members.split(',').map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 12).join(', ');
   if (!values.agency_name) delete values.agency_name;
   saveSettings(values);

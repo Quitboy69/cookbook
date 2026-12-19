@@ -8,11 +8,15 @@ import path from 'node:path';
 import { getAsset, isSea } from 'node:sea';
 import { config } from './config.js';
 import { passwordConfigured } from './lib/auth.js';
+import { lanAddresses } from './lib/lan.js';
 import { useEmbeddedAssets } from './lib/http.js';
 import { startServer } from './server.js';
+import { getSettings } from './settings.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const HOST = '127.0.0.1';
+// Schalter in den Einstellungen: "Cockpit am Handy öffnen (selbes WLAN)"
+let listenHost = HOST;
 
 function logError(err) {
   try {
@@ -69,7 +73,7 @@ function portFree(port) {
   return new Promise((resolve) => {
     const srv = net.createServer();
     srv.once('error', () => resolve(false));
-    srv.listen(port, HOST, () => srv.close(() => resolve(true)));
+    srv.listen(port, listenHost, () => srv.close(() => resolve(true)));
   });
 }
 
@@ -97,6 +101,8 @@ async function main() {
     });
   }
 
+  if (getSettings().phone_lan === '1') listenHost = '0.0.0.0';
+
   console.log('');
   console.log(`  Agentur-Cockpit ${VERSION}`);
   console.log('  ------------------------------------------------');
@@ -115,9 +121,15 @@ async function main() {
   config.port = choice.port;
   startServer({
     port: choice.port,
-    host: HOST,
+    host: listenHost,
     onListening: () => {
       console.log(`  Laeuft auf:   ${url}`);
+      if (listenHost !== HOST) {
+        process.env.COCKPIT_LAN = '1';
+        const ips = lanAddresses().slice(0, 2);
+        for (const ip of ips) console.log(`  Am Handy:     http://${ip}:${choice.port}   (selbes WLAN)`);
+        if (!ips.length) console.log('  Am Handy:     dieser PC ist gerade in keinem WLAN');
+      }
       console.log(`  Deine Daten:  ${config.dataDir}`);
       console.log('');
       console.log('  >> Dieses Fenster offen lassen, solange du arbeitest.');

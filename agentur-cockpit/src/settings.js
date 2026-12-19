@@ -30,6 +30,7 @@ export const SETTING_DEFAULTS = {
   default_timezone: 'Europe/Berlin',
   retention_days: '180',
   widget_branding: '1',
+  phone_lan: '0',
   team_members: '',
   goal_clients: '3',
   landing_enabled: '0',
