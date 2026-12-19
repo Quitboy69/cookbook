@@ -150,16 +150,14 @@ Damit die Assistenten, Websites und Formulare deiner Kunden rund um die Uhr lauf
 | **Hetzner Cloud (Deutschland/Finnland)** | ca. 4–6 €/Monat | Sobald der erste Kunde zahlt – empfohlen (EU-Server, DSGVO) |
 | Eigene Domain (.at/.de) | ca. 5–15 €/Jahr | Wirkt professioneller, optional |
 
-**Auf einem Server mit Docker:**
+**Auf einem Server mit Docker (z. B. Hostinger VPS):** Schritt für Schritt in [HOSTINGER-KI-AUFTRAG.md](HOSTINGER-KI-AUFTRAG.md). Die Datei kannst du auch direkt dem Hostinger-KI-Assistenten geben.
 
 ```bash
-git clone <dein-repo> && cd agentur-cockpit
-cp .env.example .env        # ADMIN_PASSWORD, SESSION_SECRET, BASE_URL=https://deine-domain eintragen
-nano Caddyfile               # deine Domain eintragen
-docker compose up -d         # startet Cockpit + kostenloses HTTPS (Let's Encrypt)
+cp .env.server.example .env  # ADMIN_PASSWORD eintragen (BASE_URL steht schon drin)
+docker compose up -d --build # startet Cockpit + kostenloses HTTPS (Let's Encrypt, Domains im Caddyfile)
 ```
 
-**Sicherungen:** `npm run backup` (bzw. `docker compose exec cockpit node scripts/backup.js`) legt eine Kopie unter `data/backups/` an. Richte das täglich ein, zum Beispiel per Cron, und kopiere die Sicherungen auch woandershin. Ohne Backup kann ein Serverausfall alle Kundendaten kosten.
+**Sicherungen:** `npm run backup` (bzw. `docker compose exec cockpit node scripts/backup.js`) legt eine Kopie unter `data/backups/` an (auf dem Server im Docker-Volume, abholen mit `docker compose cp cockpit:/data/backups ./backups`). Richte das täglich ein, zum Beispiel per Cron, und kopiere die Sicherungen auch woandershin. Ohne Backup kann ein Serverausfall alle Kundendaten kosten.
 
 ---
 

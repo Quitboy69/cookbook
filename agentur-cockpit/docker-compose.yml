@@ -1,5 +1,7 @@
-# Start auf einem Server:  docker compose up -d
-# Vorher: .env anlegen (npm run setup oder .env.example kopieren) und BASE_URL auf deine Domain setzen.
+# vollgebucht Agentur-Cockpit auf einem Server (z. B. Hostinger VPS) – Anleitung: HOSTINGER-KI-AUFTRAG.md
+#   1) cp .env.server.example .env   und ADMIN_PASSWORD eintragen
+#   2) docker compose up -d --build
+# Die Kundendaten liegen im Docker-Volume "cockpit_data". NIE "docker compose down -v" ausfuehren!
 services:
   cockpit:
     build: .
@@ -10,12 +12,11 @@ services:
       DATA_DIR: /data
       TRUST_PROXY: "1"
     volumes:
-      - ./data:/data
+      - cockpit_data:/data
     ports:
       - "127.0.0.1:3000:3000"
 
-  # Kostenloses HTTPS-Zertifikat automatisch (Let's Encrypt).
-  # In der Datei Caddyfile deine Domain eintragen.
+  # Kostenloses HTTPS-Zertifikat automatisch (Let's Encrypt). Die Domains stehen in der Datei Caddyfile.
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -25,8 +26,11 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
+      - caddy_config:/config
     depends_on:
       - cockpit
 
 volumes:
+  cockpit_data:
   caddy_data:
+  caddy_config:
