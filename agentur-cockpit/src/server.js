@@ -105,7 +105,7 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 function isLocalSetupRequest(req) {
   if (config.trustProxy) return false;
   if (!LOOPBACK.has(req.socket.remoteAddress)) return false;
-  if (req.headers['x-forwarded-for'] || req.headers.forwarded) return false;
+  if (req.headers['x-forwarded-for'] || req.headers.forwarded || req.headers['cf-connecting-ip']) return false;
   const host = String(req.headers.host || '').replace(/:\d+$/, '');
   if (!['localhost', '127.0.0.1', '[::1]'].includes(host)) return false;
   const origin = req.headers.origin;

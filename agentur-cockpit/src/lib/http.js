@@ -56,12 +56,19 @@ export class Router {
   }
 }
 
+const LOOPBACK_IPS = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
 export function clientIp(req) {
+  const remote = req.socket?.remoteAddress || 'unknown';
   if (config.trustProxy) {
     const fwd = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'];
     if (fwd) return String(fwd).split(',')[0].trim();
+  } else if (LOOPBACK_IPS.has(remote) && req.headers['cf-connecting-ip']) {
+    // Cloudflare-Tunnel auf demselben PC: der echte Besucher steht in CF-Connecting-IP
+    // (nur von diesem PC aus vertrauenswuerdig – Geraete im WLAN koennen das nicht faelschen)
+    return String(req.headers['cf-connecting-ip']).trim().slice(0, 64);
   }
-  return req.socket.remoteAddress || 'unknown';
+  return remote;
 }
 
 export async function readBody(req, limit = 1_000_000) {

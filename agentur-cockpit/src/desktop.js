@@ -13,7 +13,7 @@ import { useEmbeddedAssets } from './lib/http.js';
 import { startServer } from './server.js';
 import { getSettings } from './settings.js';
 
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 const HOST = '127.0.0.1';
 // Schalter in den Einstellungen: "Cockpit am Handy öffnen (selbes WLAN)"
 let listenHost = HOST;

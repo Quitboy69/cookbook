@@ -15,6 +15,7 @@ const { fold, buildCalendar } = await import('../src/services/ics.js');
 const { verifyStripeSignature } = await import('../src/services/stripe.js');
 const { keywordAnswer } = await import('../src/services/ai.js');
 const { isPrivateIp } = await import('../src/lib/safe-fetch.js');
+const { clientIp } = await import('../src/lib/http.js');
 
 test('html`` escaped Werte, raw() nicht', () => {
   const evil = '<script>alert("x")</script>';
@@ -151,4 +152,13 @@ test('Interne Adressen werden blockiert', () => {
     assert.equal(isPrivateIp(ip), true, ip);
   }
   for (const ip of ['8.8.8.8', '104.20.23.154', '2a00:1450:4001::200e']) assert.equal(isPrivateIp(ip), false, ip);
+});
+
+test('clientIp: Cloudflare-Tunnel vom selben PC liefert den echten Besucher', () => {
+  const req = (remoteAddress, headers = {}) => ({ socket: { remoteAddress }, headers });
+  assert.equal(clientIp(req('127.0.0.1', { 'cf-connecting-ip': '203.0.113.9' })), '203.0.113.9');
+  assert.equal(clientIp(req('::1', { 'cf-connecting-ip': '2001:db8::7' })), '2001:db8::7');
+  // Geraete im WLAN duerfen sich nicht als jemand anderes ausgeben
+  assert.equal(clientIp(req('192.168.1.50', { 'cf-connecting-ip': '203.0.113.9' })), '192.168.1.50');
+  assert.equal(clientIp(req('127.0.0.1')), '127.0.0.1');
 });

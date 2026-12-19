@@ -146,9 +146,19 @@ Damit die Assistenten, Websites und Formulare deiner Kunden rund um die Uhr lauf
 | Variante | Kosten | Geeignet |
 |---|---|---|
 | **Eigener PC zum Testen** | 0 € | Demos, Ausprobieren (läuft nur, solange der PC an ist) |
+| **Eigener PC + Cloudflare Tunnel + eigene Domain** | 0 € (nur Strom) | Start: Cockpit weltweit unter https://app.deine-domain, solange der PC läuft (Anleitung unten) |
 | **Oracle Cloud „Always Free“ VM** + kostenlose Subdomain (z. B. DuckDNS) | 0 € (Kreditkarte nur zur Verifizierung) | Start ohne Geld |
 | **Hetzner Cloud (Deutschland/Finnland)** | ca. 4–6 €/Monat | Sobald der erste Kunde zahlt – empfohlen (EU-Server, DSGVO) |
 | Eigene Domain (.at/.de) | ca. 5–15 €/Jahr | Wirkt professioneller, optional |
+
+**Gratis mit dem eigenen PC (Cloudflare Tunnel):** Das Windows-Programm läuft auf deinem PC, Cloudflare macht es kostenlos unter deiner Domain mit https erreichbar. Kein Router-Umbau nötig.
+
+1. Kostenloses Konto bei cloudflare.com → Domain hinzufügen → Free-Plan. Cloudflare zeigt zwei Nameserver.
+2. Beim Domain-Anbieter (z. B. Hostinger → Domains → Nameserver ändern) diese zwei eintragen. Die Domain bleibt dort registriert.
+3. Cloudflare → Zero Trust → Networks → Tunnels → Tunnel erstellen (Cloudflared) → Windows → Programm installieren und den angezeigten Befehl als Administrator ausführen.
+4. Im Tunnel unter „Public Hostname“: `app` + deine Domain → Typ HTTP → `localhost:3000` (und dasselbe ohne Subdomain für die Agentur-Seite).
+5. Im Cockpit: Einstellungen → Verbindungen → Öffentliche Adresse `https://app.deine-domain` → speichern.
+6. PC nicht in den Ruhezustand schicken (Energieoptionen) – sonst ist alles offline.
 
 **Auf einem Server mit Docker (z. B. Hostinger VPS):** Schritt für Schritt in [HOSTINGER-KI-AUFTRAG.md](HOSTINGER-KI-AUFTRAG.md). Die Datei kannst du auch direkt dem Hostinger-KI-Assistenten geben.
 
