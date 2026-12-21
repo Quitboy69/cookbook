@@ -4,7 +4,7 @@
 // und wird mit der Unterschrift zum echten Kunden.
 import { all, get, insertRow, isDemoClient as isDemo, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
-import { addDays, fromMinutes, longDay, nowInTz, today, weekdayKey } from '../lib/dates.js';
+import { addDays, fromMinutes, localDay, longDay, nowInTz, today, weekdayKey } from '../lib/dates.js';
 import { money } from '../lib/html.js';
 import { t } from '../lib/i18n.js';
 import { reachable } from '../lib/lan.js';
@@ -71,7 +71,7 @@ export function listShows() {
   return all("SELECT c.* FROM clients c JOIN client_meta m ON m.client_id = c.id AND m.key = 'demo' AND m.value = '1' ORDER BY c.id DESC").map((c) => ({
     ...c,
     day: clientMeta(c.id).show_tag,
-    deletesOn: addDays(c.created_at.slice(0, 10), KEEP_DAYS),
+    deletesOn: addDays(localDay(c.created_at), KEEP_DAYS),
   }));
 }
 

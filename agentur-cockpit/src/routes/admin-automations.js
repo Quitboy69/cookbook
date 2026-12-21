@@ -5,14 +5,14 @@ import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { formatTimestampDE } from '../lib/dates.js';
 import { escapeHtml, html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
-import { aiEnabled } from '../services/ai.js';
+import { aiEnabled, aiName } from '../services/ai.js';
 import { WORKFLOWS, webhookToken } from '../services/automations.js';
 import { serviceState } from '../services/billing.js';
 import { clientMeta } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES } from '../services/inquiries.js';
 import { mailConfigured, telegramConfigured } from '../services/notify.js';
 import { ACTIONS, EVENTS, PLACEHOLDERS, PRESETS, conditionLabel, draftRule, getRule, listRules, runRules, sampleData, saveRule } from '../services/rules.js';
-import { csrfField, empty, input, page, postButton, select, statusBadge } from '../views/layout.js';
+import { csrfField, empty, input, micButton, page, postButton, select, statusBadge } from '../views/layout.js';
 
 export function registerAutomations(r) {
   r.get('/admin/automationen', dashboard);
@@ -155,9 +155,9 @@ function dashboard(ctx) {
         <a class="btn wide ${isNew ? 'primary' : ''}" style="margin-top:.6rem" href="${url(c.id, 0, '&neu=1')}">+ Neuer Workflow</a></section>
       <section class="card"><h2>🤖 KI-Assistent</h2>
         <form method="post" action="/admin/automationen/ki" class="form">${csrfField(ctx)}<input type="hidden" name="kunde" value="${c.id}">
-          <label class="field"><span>Sag in einem Satz, was passieren soll</span><textarea name="text" rows="4" required placeholder="Wenn ein Notfall reinkommt, sofort Nachricht an mich und Aufgabe anlegen."></textarea></label>
+          <label class="field"><span>Sag in einem Satz, was passieren soll</span><textarea name="text" rows="4" required placeholder="Wenn ein Notfall reinkommt, sofort Nachricht an mich und Aufgabe anlegen."></textarea></label>${micButton('text', { cls: 'btn wide' })}
           <button class="btn primary wide" data-busy="KI baut Workflow …">Workflow bauen lassen</button>
-          <small class="muted">${aiEnabled() ? 'KI ist aktiv (Gemini).' : 'Ohne KI-Schlüssel arbeitet eine Stichwort-Logik. Gratis-Schlüssel unter Einstellungen → Verbindungen.'} Der Entwurf ist erst aus – du prüfst und schaltest ein.</small></form></section>
+          <small class="muted">${aiEnabled() ? html`KI ist aktiv (${aiName()}).` : 'Ohne KI-Schlüssel arbeitet eine Stichwort-Logik. Gratis-Schlüssel unter Einstellungen → Verbindungen.'} Der Entwurf ist erst aus – du prüfst und schaltest ein.</small></form></section>
       <section class="card"><h2>Fertige Vorlagen</h2>
         ${PRESETS.map((p, i) => postButton(ctx, '/admin/automationen/vorlage', `${EVENTS[p.event].icon} ${p.name}`, { cls: 'btn small wide', fields: { kunde: c.id, n: i } }))}</section>
     </aside>
@@ -190,7 +190,7 @@ function dashboard(ctx) {
         <small class="muted">${running ? html`<i class="dot"></i> Alle Dienste laufen` : html`<i class="dot off"></i> Pausiert`}</small>
         <h3 style="margin:1rem 0 .2rem">Verbindungen</h3>
         ${conn('E-Mail-Versand', mailConfigured())}${conn('Telegram aufs Handy', telegramConfigured())}
-        ${conn('KI-Assistent (Gemini)', aiEnabled())}${conn('Online erreichbar', baseIsLive())}
+        ${conn('KI-Assistent', aiEnabled())}${conn('Online erreichbar', baseIsLive())}
         ${mailConfigured() && telegramConfigured() && aiEnabled() && baseIsLive() ? '' : html`<small class="muted">Noch nicht verbunden? Es geht nichts verloren: E-Mails stehen im Protokoll, Nachrichten an dich als Aufgabe im Cockpit, der KI-Assistent nutzt Stichwörter. Verbinden kostet nichts.</small>`}</section>
       <section class="card"><h2>Webhook-Auslöser</h2>
         ${hooks.map(([path, label, on]) => html`<div class="hook"><div><code>${path}</code><br><small class="muted">${label}</small></div><span class="badge ${on ? 's-aktiv' : ''}">${on ? 'Aktiv' : 'Aus'}</span></div>`)}

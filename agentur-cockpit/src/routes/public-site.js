@@ -8,7 +8,7 @@ import { html, money, raw, textToHtml } from '../lib/html.js';
 import { publish } from '../lib/live.js';
 import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { ONLINE_SOURCES } from '../services/bookings.js';
-import { aiEnabled, answerQuestion } from '../services/ai.js';
+import { aiKind, answerQuestion } from '../services/ai.js';
 import { buildFindings } from '../services/analyzer.js';
 import { forwardEvent, logExecution, track, webhookToken } from '../services/automations.js';
 import { serviceState } from '../services/billing.js';
@@ -594,8 +594,8 @@ function agencyPrivacy(ctx) {
   const body = html`${agencyNav(s)}<main class="ssec sprose"><h1>Datenschutz</h1>
   <h2>Verantwortlicher</h2><p>${s.agency_name}, ${s.agency_street}, ${s.agency_postcode} ${s.agency_city}${s.agency_email ? `, ${s.agency_email}` : ''}</p>
   <h2>Website-Check und Kontakt</h2><p>Wenn Sie den kostenlosen Website-Check nutzen, speichern wir den Namen Ihres Betriebs, die Website-Adresse und – falls angegeben – Ort, E-Mail und Telefonnummer, um Ihnen das Ergebnis zu zeigen und Sie dazu zu kontaktieren (Art. 6 Abs. 1 lit. b DSGVO, vorvertragliche Maßnahmen). Dafür wird Ihre öffentliche Website automatisch abgerufen.</p>
-  ${aiEnabled() ? html`<p>Für Zusammenfassungen kann der Inhalt Ihrer öffentlichen Website an einen KI-Dienst (Google Gemini) übermittelt werden. Ihre Kontaktdaten werden dabei nicht übermittelt.</p>` : ''}
-  <h2>Speicherdauer</h2><p>Kommt keine Zusammenarbeit zustande, löschen wir Ihre Angaben spätestens nach ${s.retention_days} Tagen auf Wunsch auch früher.</p>
+  ${aiKind() === 'gemini' ? html`<p>Für Zusammenfassungen kann der Inhalt Ihrer öffentlichen Website an einen KI-Dienst (Google Gemini) übermittelt werden. Ihre Kontaktdaten werden dabei nicht übermittelt.</p>` : ''}
+  <h2>Speicherdauer</h2><p>Kommt keine Zusammenarbeit zustande, löschen wir Ihre Angaben spätestens nach ${s.retention_days} Tagen, auf Wunsch auch früher.</p>
   <h2>Cookies</h2><p>Diese Seite verwendet keine Tracking- oder Werbe-Cookies.</p>
   <h2>Ihre Rechte</h2><p>Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch sowie Beschwerde bei der Datenschutzbehörde (in Österreich: dsb.gv.at).</p>
   </main>${agencyFooter(s)}`;

@@ -2,7 +2,7 @@ import { all, get, insertRow, logEvent, run, updateRow } from '../db.js';
 import { formatDateDE, formatTimestampDE, isDateString } from '../lib/dates.js';
 import { html, raw, textToHtml } from '../lib/html.js';
 import { redirect, redirectMsg, sendHtml, str } from '../lib/http.js';
-import { OUTREACH_KINDS, aiEnabled, generateOutreach, summarizeAnalysis } from '../services/ai.js';
+import { aiEnabled, aiName, generateOutreach, OUTREACH_KINDS, summarizeAnalysis } from '../services/ai.js';
 import { convertLead } from '../services/clients.js';
 import { CATEGORIES, findAndImportLeads, initialLeadScore } from '../services/leadfinder.js';
 import { LEAD_STATUS, analyzeLead, processAnalysisQueue, queuedCount } from '../services/leads.js';
@@ -10,7 +10,7 @@ import { priceLabel, recommendPackages } from '../services/catalog.js';
 import { leadSiteData } from '../services/sites.js';
 import { getSettings } from '../settings.js';
 import { renderSite } from '../views/site.js';
-import { csrfField, empty, input, leadBadge, page, postButton, scorePill, select, textarea } from '../views/layout.js';
+import { csrfField, empty, input, leadBadge, micButton, page, postButton, scanButton, scorePill, select, textarea } from '../views/layout.js';
 
 const CAT_OPTIONS = Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.label]));
 const LEVEL_LABEL = { kritisch: 'Kritisch', wichtig: 'Wichtig', tipp: 'Tipp', chance: 'Chance' };
@@ -149,6 +149,7 @@ async function search(ctx) {
 function leadForm(ctx, lead = {}, action) {
   return html`<form method="post" action="${action}" class="form">
     ${csrfField(ctx)}
+    ${lead.id ? '' : html`<p>${scanButton('Visitenkarte oder Schild einlesen', { scan: 'kontakt' })}</p>`}
     ${input('Firmenname', 'name', lead.name, { required: true })}
     ${select('Branche', 'category', CAT_OPTIONS, lead.category || 'friseur')}
     <div class="row">${input('Telefon', 'phone', lead.phone, { type: 'tel' })}${input('E-Mail', 'email', lead.email, { type: 'email' })}</div>
@@ -183,8 +184,11 @@ function leadData(body) {
   };
 }
 
+// Vom Mac- und Windows-Programm: markierte Adresse aus einem anderen Programm uebernehmen
+const PREFILL = ['name', 'phone', 'email', 'website', 'street', 'postcode', 'city'];
+
 function newForm(ctx) {
-  const body = html`<section class="card narrow">${leadForm(ctx, {}, '/admin/leads/neu')}</section>`;
+  const body = html`<section class="card narrow">${leadForm(ctx, Object.fromEntries(PREFILL.map((k) => [k, str(ctx.query.get(k), 200)])), '/admin/leads/neu')}</section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Lead anlegen', active: 'leads', body }));
 }
 
@@ -279,7 +283,7 @@ function detail(ctx) {
       </section>
 
       <section class="card">
-        <h2>KI-Auswertung ${aiEnabled() ? '' : html`<small class="muted">(KI aus – GEMINI_API_KEY in .env setzen)</small>`}</h2>
+        <h2>KI-Auswertung ${aiEnabled() ? html`<small class="muted">${aiName()}</small>` : html`<small class="muted">Die KI ist aus. <a href="/admin/einstellungen#verbindungen">Kostenlos einrichten</a></small>`}</h2>
         ${lead.ai_summary ? html`<div class="prose">${textToHtml(lead.ai_summary)}</div>` : html`<p class="muted">Lass dir eine verständliche Zusammenfassung mit Verkaufsargumenten schreiben.</p>`}
         ${a && aiEnabled() ? postButton(ctx, `/admin/leads/${lead.id}/ki`, lead.ai_summary ? 'Neu erstellen' : 'KI-Auswertung erstellen', { cls: 'btn', busy: 'KI schreibt …' }) : ''}
       </section>
@@ -296,6 +300,14 @@ function detail(ctx) {
       </section>
     </div>
     <div>
+      <section class="card" id="notiz">
+        <h2>Gesprächsnotiz</h2>
+        <p class="muted">Halte gleich nach dem Besuch fest, was wichtig war. Nennst du einen Tag für den nächsten Kontakt, wird daraus die Wiedervorlage.</p>
+        <form method="post" action="/admin/leads/${lead.id}/notiz" class="form">${csrfField(ctx)}
+          <textarea name="text" rows="4" required aria-label="Gesprächsnotiz" placeholder="Frau Huber ist die Chefin, Termine stehen noch im Buch. Nächste Woche Donnerstag wieder melden."></textarea>
+          <div class="actions">${micButton('text')}<button class="btn primary" data-busy="Speichere …">Notiz speichern</button></div>
+        </form>
+      </section>
       <section class="card">
         <h2>Daten & Status</h2>
         ${leadForm(ctx, lead, `/admin/leads/${lead.id}`)}

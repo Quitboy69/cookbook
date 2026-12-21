@@ -20,7 +20,7 @@ import {
 import { normalizeHoursText, parseHoursJson } from '../services/slots.js';
 import { getSettings, smallBusinessNote } from '../settings.js';
 import { signature } from '../views/letter.js';
-import { appHead, csrfField, empty, input, page, postButton, scorePill, select } from '../views/layout.js';
+import { appHead, csrfField, empty, input, page, postButton, scanButton, scorePill, select } from '../views/layout.js';
 import { onlineStart } from './admin-online.js';
 import { parseAnalysis } from './admin-leads.js';
 import { MAP_SOURCE, jsonScript } from './admin-live.js';
@@ -138,6 +138,7 @@ function form(ctx, d, action, title) {
     <input type="hidden" name="website" value="${d.website || ''}"></div></section>
   <section class="card"><h2>Öffnungszeiten</h2><div class="hours">${WEEKDAY_ORDER.map((k) => input(WEEKDAY_LABELS[k], `h_${k}`, d.hours[k], { placeholder: 'geschlossen' }))}</div><p class="muted small">So eintragen: 09:00-12:00, 13:00-18:00. Leer heißt geschlossen.</p></section></div>
   <section class="card"><h2>Leistungen und Preise</h2><p class="muted">Am besten von der Preisliste im Schaufenster oder auf der Website übernehmen. Je genauer, desto mehr wirkt die Vorführung wie der eigene Betrieb.</p>
+    <p>${scanButton('Preisliste einlesen', { scan: 'leistungen zeiten kontakt', form: '#show-form', name: d.name })}</p>
     <div class="table-wrap"><table class="table compact"><thead><tr><th>Leistung</th><th>Minuten</th><th>Preis €</th></tr></thead><tbody>${rows.map((s, i) => html`<tr><td><input name="s_name_${i}" value="${s.name}" aria-label="Leistung"></td><td style="width:7rem"><input name="s_min_${i}" type="number" min="5" max="600" step="5" value="${s.minutes}" aria-label="Minuten"></td><td style="width:8rem"><input name="s_preis_${i}" inputmode="decimal" value="${s.cents === null || s.cents === undefined ? '' : money(s.cents, { withSymbol: false })}" placeholder="auf Anfrage" aria-label="Preis"></td></tr>`)}</tbody></table></div></section></div>
   <section class="card"><h2>Im Angebot vorausgewählt</h2><div class="sh-pakete">${products({ onlyActive: true }).map((p) => html`<label><input type="checkbox" name="p_${p.id}" value="1" ${d.items.has(p.id) ? raw('checked') : ''}><span>${p.name}</span><b>${money(p.price_cents)} ${BILLING[p.billing]}</b></label>`)}</div>
     <div class="actions" style="margin-top:1.2rem"><button class="btn primary">${fresh ? 'Vorführung vorbereiten' : 'Speichern'}</button><a class="btn" href="/admin/show">Abbrechen</a></div>
@@ -196,7 +197,7 @@ async function readyPage(ctx, c) {
       ${check(hasCity, 'Stadt in 3D ist geladen und läuft auch ohne Internet', 'Die Stadt in 3D lädt noch oder ist nicht erreichbar. Dann startet die Vorführung mit einem Nachthimmel.')}
       ${check(at, at ? REACH[at.kind][0] : '', html`Handys erreichen diesen Computer nicht. ${onlineStart(ctx, `/admin/show/${c.id}/bereit`)}`)}
     </ul>
-    <div class="actions"><a class="btn primary sh-start" href="/admin/show/${c.id}">Vorführung starten</a><a class="btn" href="/admin/show/${c.id}/anpassen">Anpassen</a>${postButton(ctx, `/admin/show/${c.id}/neu-beginnen`, 'Beispieltag neu füllen', { cls: 'btn' })}</div>
+    <div class="actions"><a class="btn primary sh-start" href="/admin/show/${c.id}" data-buehne="/fern/${remoteToken(c.id)}">Vorführung starten</a><a class="btn" href="/admin/show/${c.id}/anpassen">Anpassen</a>${postButton(ctx, `/admin/show/${c.id}/neu-beginnen`, 'Beispieltag neu füllen', { cls: 'btn' })}</div>
     <p class="muted small">Weiter mit der Leertaste, den Pfeiltasten oder einem Presenter. F öffnet das Vollbild, N zeigt die Stichworte in einem eigenen Fenster.</p></section>
   <section class="card sh-fern"><h2>Dein Handy als Fernbedienung</h2>
     ${remote ? html`<div class="sh-qr">${raw(qrSvg(remote, { label: t('Fernbedienung öffnen') }))}</div><p>Scannen, dann liegt das Handy in deiner Hand und zeigt dir zu jeder Szene, was du sagen kannst. Weiterblättern geht dort auch.</p><p class="muted small">Der Code gilt 12 Stunden und erlaubt nur das Blättern, keinen Zugriff auf das Cockpit. Nicht dem Betrieb zeigen.</p>`
@@ -340,7 +341,7 @@ function quotePage(ctx, error = '') {
     <ul class="an-liste">${items.map((i) => html`<li><div><strong>${i.name}</strong>${i.description ? html`<small>${i.description}</small>` : ''}</div><b>${money(i.price_cents * (i.qty || 1))}<small>${BILLING[i.billing]}</small></b></li>`)}</ul>
     <dl class="an-summe">${total.monthly ? html`<div><dt>Monatlich, monatlich kündbar</dt><dd>${money(total.monthly)}</dd></div>` : ''}${total.once ? html`<div><dt>Einmalig</dt><dd>${money(total.once)}</dd></div>` : ''}</dl>
     <p class="an-hinweis">${s.small_business === '1' ? smallBusinessNote(s) : 'Alle Preise zuzüglich der gesetzlichen Umsatzsteuer.'} Zahlbar binnen ${s.payment_terms_days} Tagen nach Rechnung.</p>
-    ${done ? html`<div class="an-fertig"><h2>Unterschrieben</h2><p>${q.signed_name ? html`${q.signed_name}, ${formatDateDE(String(q.signed_at || q.decided_at).slice(0, 10))}` : 'Dieses Angebot ist angenommen.'}</p>${signature(q)}</div>`
+    ${done ? html`<div class="an-fertig"><h2>Unterschrieben</h2><p>${q.signed_name ? html`${q.signed_name}, ${formatDateDE(q.signed_at || q.decided_at)}` : 'Dieses Angebot ist angenommen.'}</p>${signature(q)}</div>`
       : old ? html`<div class="an-fertig"><h2>Abgelaufen</h2><p>Dieses Angebot ist nicht mehr gültig. Bitte melden Sie sich bei ${s.agency_name}${s.agency_phone ? html`, <a href="tel:${s.agency_phone}">${s.agency_phone}</a>` : ''}.</p></div>`
       : html`<form method="post" id="unterschrift" class="an-form">${error ? html`<p class="an-fehler" role="alert">${error}</p>` : ''}
         <label>Vor- und Nachname<input name="name" required minlength="3" autocomplete="name" value="${str(ctx.body?.name, 100) || rec.contact_person || ''}"></label>

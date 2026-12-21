@@ -85,6 +85,21 @@ export function createSession(res, req = res.req) {
   return id;
 }
 
+// Einmal-Karte fuer das Mac- und Windows-Programm: Es hat sich vorher am Geraet ausgewiesen (Touch ID oder Kennwort).
+const tickets = new Map();
+const TICKET_MS = 30_000;
+export function createLoginTicket() {
+  for (const [key, until] of tickets) if (until < Date.now()) tickets.delete(key);
+  const token = randomBytes(24).toString('base64url');
+  tickets.set(token, Date.now() + TICKET_MS);
+  return token;
+}
+export function useLoginTicket(token) {
+  const until = tickets.get(String(token)) || 0;
+  tickets.delete(String(token));
+  return until > Date.now();
+}
+
 export function getSessionId(req) {
   const value = parseCookies(req)[COOKIE];
   if (!value) return null;

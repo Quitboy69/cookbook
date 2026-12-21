@@ -9,7 +9,7 @@ import { PAYMENT_METHODS, STATUS_LABELS, serviceState } from '../services/billin
 import { AREAS, clientItems, quoteItems, settleInvoice } from '../services/catalog.js';
 import { barChart, donut, lineChart, progress } from '../views/charts.js';
 import { letterHead, recipientBlock } from '../views/letter.js';
-import { aiEnabled } from '../services/ai.js';
+import { aiEnabled, aiName } from '../services/ai.js';
 import { mailConfigured } from '../services/notify.js';
 import {
   CONNECTION_KEYS,
@@ -344,7 +344,7 @@ function connectionsForm(ctx) {
         : html`<p class="muted small">Buchungsseiten, Widget und Kalender-Links verwenden gerade <strong>${config.baseUrl}</strong>${baseIsLive() ? '' : html`. Der <a href="/admin/online">Online-Zugang</a> ist aber ausgeschaltet`}.</p>`}
       ${connField('Öffentliche Adresse (BASE_URL)', 'base_url', s, { placeholder: config.baseUrl, help: 'Nur nötig, wenn das Cockpit auf einem Server läuft. Sonst leer lassen.' })}
       <h2>KI (optional, kostenloses Kontingent)</h2>
-      <p class="muted small">Status: ${aiEnabled() ? 'aktiv' : 'aus – das Cockpit nutzt dann Textvorlagen'}. Den Schlüssel gibt es kostenlos bei Google AI Studio.</p>
+      <p class="muted small">Status: ${aiEnabled() ? html`aktiv (${aiName()})` : 'aus – das Cockpit nutzt dann Textvorlagen'}. Den Schlüssel gibt es kostenlos bei Google AI Studio.</p>
       ${connField('Gemini API-Schlüssel', 'gemini_api_key', s, { placeholder: 'AIza…' })}
       ${connField('Gemini-Modell', 'gemini_model', s, { placeholder: 'gemini-flash-lite-latest' })}
     </section>

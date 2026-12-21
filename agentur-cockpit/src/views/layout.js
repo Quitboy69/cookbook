@@ -1,6 +1,7 @@
 import { baseIsLive } from '../config.js';
-import { html, raw } from '../lib/html.js';
+import { escapeHtml, html, raw } from '../lib/html.js';
 import { LANGS, lang, t } from '../lib/i18n.js';
+import { SHELL, shellCan } from '../lib/shell.js';
 import { STATUS_LABELS } from '../services/billing.js';
 import { LEAD_STATUS } from '../services/leads.js';
 import { getSettings } from '../settings.js';
@@ -8,6 +9,8 @@ import { getSettings } from '../settings.js';
 const UI_LANGS = Object.entries(LANGS).filter(([, l]) => l.ui);
 
 const ICONS = {
+  scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M7 12h10"/>',
+  mikro: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>',
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   leads: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   angebote: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
@@ -71,7 +74,7 @@ export function appHead() {
 export const SUBMIT_GUARD = raw(`<script>document.addEventListener('submit',function(e){var f=e.target,b=e.submitter;if(f.target||e.defaultPrevented)return;setTimeout(function(){if(!b)return;b.disabled=true;b.dataset.guard='1';var t=b.dataset.busy||f.dataset.busy;if(t){b.dataset.label=b.textContent;b.textContent=t;b.classList.add('busy')}},0)});window.addEventListener('pageshow',function(){document.querySelectorAll('button[data-guard]').forEach(function(b){if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;b.classList.remove('busy');delete b.dataset.guard})})</script>`);
 
 /** Gewaehltes Design (dunkel/hell) und Diskret-Modus vor dem ersten Zeichnen setzen – kein Aufblitzen. */
-export const THEME_INIT = raw("<script>try{var h=document.documentElement;h.dataset.theme=localStorage.getItem('theme')||'dark';if(localStorage.getItem('diskret')==='1')h.dataset.diskret='1'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
+export const THEME_INIT = raw("<script>try{var h=document.documentElement;h.dataset.theme=localStorage.getItem('theme')||'dark';if(window.cockpitGeraet)h.dataset.geraet=cockpitGeraet.name;if(localStorage.getItem('diskret')==='1')h.dataset.diskret='1'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
 
 const svg = (key) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`);
 
@@ -79,6 +82,7 @@ const svg = (key) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ke
 export function cockpitData(ctx) {
   const data = {
     csrf: ctx.csrf,
+    lesen: shellCan('lesen'),
     pages: [
       ...NAV.filter(([, , key]) => key).map(([url, title]) => ({ group: t('Bereiche'), title: t(title), url })),
       { group: t('Bereiche'), title: t('Stadtpuls'), sub: t('Live-Ansicht im Vollbild'), url: '/admin/live' },
@@ -101,6 +105,22 @@ export function langPicker(back, list = UI_LANGS) {
 
 export function csrfField(ctx) {
   return html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
+}
+
+/** Knopf fuer Preisliste, Schild oder Visitenkarte. scan: was gebraucht wird (leistungen zeiten kontakt); url: dort speichern, sonst ins Formular eintragen. */
+export function scanButton(label, { scan, url, category, name, replace, form, title, cls = 'btn' }) {
+  const data = { scan, url, branche: category, name, ersetzen: replace ? '1' : null, form, titel: title && t(title) };
+  return html`<button type="button" class="${cls}" ${raw(Object.entries(data).filter(([, v]) => v).map(([k, v]) => `data-${k}="${escapeHtml(v)}"`).join(' '))}>${svg('scan')}${label}</button><link rel="stylesheet" href="/assets/scan.css"><script type="module" src="/assets/scan.js"></script>`;
+}
+
+/** Diktieren in ein Textfeld – nur im Mac- und Windows-Programm sichtbar */
+export function micButton(field, { cls = 'btn' } = {}) {
+  return html`<button type="button" class="${cls} mikro" data-braucht="diktat" data-diktat="${field}" data-fertig="${t('Fertig')}" data-fehler="${t('Diktat nicht möglich')}" hidden>${svg('mikro')}<span>Sprechen</span></button>`;
+}
+
+/** Teilen ueber das Betriebssystem: AirDrop, Nachrichten, WhatsApp … */
+export function shareButton(url, title, { cls = 'btn small' } = {}) {
+  return html`<button type="button" class="${cls}" data-braucht="teilen" data-teilen="${url}" data-titel="${title}" hidden>Teilen</button>`;
 }
 
 /** Kleines POST-Formular mit nur einem Knopf. */
@@ -262,6 +282,7 @@ export function loginPage(ctx, error = '', next = '') {
   ${error ? html`<div class="flash err">${error}</div>` : ''}
   <label class="field"><span>Passwort</span><input type="password" name="password" autofocus required autocomplete="current-password"></label>
   <button class="btn primary wide">Anmelden</button>
+  ${SHELL ? html`<button type="button" class="btn wide" data-braucht="touchid" data-anmelden="${next || '/admin'}" hidden>${SHELL === 'mac' ? 'Mit Touch ID anmelden' : 'Mit Windows Hello anmelden'}</button><script type="module" src="/assets/geraet.js"></script>` : ''}
   ${langPicker(`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`)}
 </form>
 </body></html>`;

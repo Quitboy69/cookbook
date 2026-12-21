@@ -12,10 +12,12 @@ import {
   passwordFromEnv,
   passwordMatches,
   setAdminPassword,
+  useLoginTicket,
 } from './lib/auth.js';
 import { html } from './lib/html.js';
-import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, parseCookies, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
+import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, parseCookies, rateLimit, readBody, readBuffer, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
 import { LANGS, LANG_COOKIE, acceptedLang, isLang, tr, withLang } from './lib/i18n.js';
+import { SHELL } from './lib/shell.js';
 import { registerBusiness } from './routes/admin-business.js';
 import { registerCalendar } from './routes/admin-calendar.js';
 import { registerClientExtras } from './routes/admin-client-extras.js';
@@ -32,6 +34,7 @@ import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
 import { registerPublicNet } from './routes/public-net.js';
 import { registerRetter } from './routes/admin-retter.js';
+import { registerScan } from './routes/admin-scan.js';
 import { registerShow } from './routes/admin-show.js';
 import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
@@ -59,6 +62,7 @@ export function buildRouter() {
   registerAutomations(r);
   registerRetter(r);
   registerLive(r);
+  registerScan(r);
   registerShow(r);
   registerOnline(r);
   registerPwa(r);
@@ -105,6 +109,15 @@ export function buildRouter() {
     createSession(ctx.res, ctx.req);
     redirectMsg(ctx.res, '/admin', 'Willkommen! Dein Cockpit ist eingerichtet.');
   });
+  // Mac- und Windows-Programm: nach Touch ID oder Kennwort am Geraet ohne weiteres Passwort hinein
+  if (SHELL) {
+    r.get('/programm/:token', (ctx) => {
+      if (!isLocalSetupRequest(ctx.req) || !useLoginTicket(ctx.params.token)) return redirect(ctx.res, '/login');
+      if (!getSessionId(ctx.req)) createSession(ctx.res, ctx.req);
+      const target = String(ctx.query.get('ziel') || '');
+      redirect(ctx.res, /^\/admin(\/|$|\?|#)/.test(target) ? target : '/admin');
+    });
+  }
   r.post('/logout', (ctx) => {
     destroySession(ctx.req, ctx.res);
     redirect(ctx.res, '/login');
@@ -150,7 +163,7 @@ function notFound(res) {
   sendNotFound(res);
 }
 
-const COCKPIT_PATHS = /^\/(admin|login|logout|einrichtung)(\/|$)/;
+const COCKPIT_PATHS = /^\/(admin|login|logout|einrichtung|programm)(\/|$)/;
 
 /** Ueber den Online-Zugang sind nur die oeffentlichen Seiten erreichbar, das Cockpit erst nach Freigabe. true = beantwortet */
 function internetGuard(req, res, pathname) {
@@ -220,9 +233,11 @@ export function createApp() {
       }
 
       if (req.method === 'POST') {
-        ctx.rawBody = await readBody(req, pathname.startsWith('/webhooks/') ? 2_000_000 : 300_000);
-        ctx.body = pathname.startsWith('/webhooks/') ? {} : await parseBody(req, ctx.rawBody);
-        if (isAdmin && !csrfValid(ctx.sessionId, ctx.body._csrf)) {
+        const photo = isAdmin && pathname === '/admin/einlesen/bild';
+        if (photo) ctx.file = await readBuffer(req, 30_000_000);
+        else ctx.rawBody = await readBody(req, pathname.startsWith('/webhooks/') ? 2_000_000 : 300_000);
+        ctx.body = photo || pathname.startsWith('/webhooks/') ? {} : await parseBody(req, ctx.rawBody);
+        if (isAdmin && !csrfValid(ctx.sessionId, ctx.body._csrf || req.headers['x-csrf'])) {
           return sendHtml(res, html`<p>Sicherheits-Token ungültig. Bitte Seite neu laden und erneut versuchen.</p>`, 403);
         }
       }

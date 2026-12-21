@@ -6,11 +6,11 @@ import { html, money, parseMoney, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { PAYMENT_METHODS, STATUS_LABELS, recordPayment, serviceState, setClientStatus } from '../services/billing.js';
 import { BookingError, createBooking } from '../services/bookings.js';
-import { clientServices, createClient } from '../services/clients.js';
+import { SERVICE_TEMPLATES, clientServices, createClient } from '../services/clients.js';
 import { CATEGORIES } from '../services/leadfinder.js';
 import { normalizeHoursText, parseHoursJson } from '../services/slots.js';
 import { getSettings } from '../settings.js';
-import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
+import { csrfField, empty, input, page, postButton, scanButton, select, shareButton, statusBadge, textarea } from '../views/layout.js';
 import { clientExtras } from './admin-client-extras.js';
 import { cancelButtons, retterSection } from './admin-retter.js';
 
@@ -66,6 +66,7 @@ function list(ctx) {
 function newForm(ctx) {
   const body = html`<section class="card narrow"><form method="post" action="/admin/kunden/neu" class="form">
     ${csrfField(ctx)}
+    <p>${scanButton('Visitenkarte oder Schild einlesen', { scan: 'kontakt' })}</p>
     ${input('Firmenname', 'name', '', { required: true })}
     ${select('Branche', 'category', CAT_OPTIONS, 'friseur', { help: 'Bestimmt die Start-Leistungen (Preise danach anpassen).' })}
     <div class="row">${input('Telefon', 'phone', '', { type: 'tel' })}${input('E-Mail (für Buchungs-Benachrichtigungen)', 'email', '', { type: 'email' })}</div>
@@ -172,7 +173,7 @@ function detail(ctx) {
       <h2>Einbindung</h2>
       <h3>1. Buchungsseite (ohne eigene Website nutzbar)</h3>
       <p>Link für Google-Profil, Instagram-Bio, WhatsApp-Status:</p>
-      ${codeBox(pageUrl)}
+      ${codeBox(pageUrl)}${shareButton(pageUrl, c.name)}
       <h3>2. Chat-Assistent auf der Kunden-Website</h3>
       <p class="muted small">Diesen Code vor <code>&lt;/body&gt;</code> einfügen (WordPress: Plugin „WPCode“, Wix/Jimdo: „Eigener Code“).</p>
       ${codeBox(snippet)}
@@ -186,6 +187,7 @@ function detail(ctx) {
 
   <section class="card" id="leistungen">
     <h2>Leistungen & Preise</h2>
+    <p>${scanButton('Preisliste einlesen', { scan: 'leistungen zeiten', url: `/admin/kunden/${c.id}/einlesen`, category: c.category || '', name: c.name, replace: isTemplate(c, services) })}</p>
     <div class="table-wrap"><table class="table services">
       <thead><tr><th>Leistung</th><th>Dauer (Min)</th><th>Preis (€)</th><th>Beschreibung</th><th>Aktiv</th><th></th></tr></thead>
       <tbody>
@@ -356,6 +358,9 @@ function update(ctx) {
   }
   redirectMsg(ctx.res, back, 'Nichts geändert', 'err');
 }
+
+/** Stehen noch die Vorschlaege der Branche da? Dann ersetzt eine eingelesene Preisliste sie. */
+const isTemplate = (c, services) => services.every((s) => (SERVICE_TEMPLATES[c.category] || SERVICE_TEMPLATES.friseur).some(([name]) => name === s.name));
 
 function serviceData(b) {
   const price = str(b.price, 20);

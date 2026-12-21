@@ -2,18 +2,41 @@ import { config } from '../config.js';
 import { CATEGORIES } from './leadfinder.js';
 
 /**
- * KI ueber Google Gemini (REST, ohne SDK). Ohne GEMINI_API_KEY liefern alle
+ * KI ueber Google Gemini (REST, ohne SDK) oder auf dem Computer selbst (Mac-Programm). Ohne beides liefern alle
  * Funktionen brauchbare Vorlagen-Texte – die Software laeuft also auch ganz ohne KI.
  *
  * Wichtig: Personenbezogene Daten von Endkund:innen (Name, Telefon) werden NIE an die KI geschickt.
  * Die Terminbuchung selbst laeuft komplett ohne KI (zuverlaessig, keine erfundenen Termine).
  */
-export function aiEnabled() {
-  return Boolean(config.gemini.apiKey);
+let local = null;
+/** KI, die auf dem Computer selbst laeuft (Apple Intelligence auf dem Mac): { name, ask(anfrage) -> { text } } oder null */
+export function setLocalAI(provider) {
+  local = provider;
+}
+/** Wer schreibt gerade die Texte? 'gemini' (Internet), 'geraet' (bleibt auf dem Computer) oder null (Vorlagen) */
+export const aiKind = () => (config.gemini.apiKey ? 'gemini' : local ? 'geraet' : null);
+export const aiEnabled = () => aiKind() !== null;
+export const aiName = () => (config.gemini.apiKey ? 'Google Gemini' : local?.name || '');
+
+/** Mit Schluessel schreibt Gemini, sonst oder bei einer Stoerung die KI auf dem Computer. */
+export async function generate(request) {
+  if (!aiEnabled()) throw new Error('Die KI ist nicht eingerichtet.');
+  if (!config.gemini.apiKey) return askLocal(request);
+  try {
+    return await askGemini(request);
+  } catch (err) {
+    if (!local) throw err;
+    return askLocal(request).catch(() => { throw err; });
+  }
 }
 
-export async function generate({ system, prompt, temperature = 0.5, maxOutputTokens = 4096, timeoutMs = 45000 }) {
-  if (!aiEnabled()) throw new Error('Kein GEMINI_API_KEY gesetzt');
+async function askLocal({ system = '', prompt, temperature = 0.5, maxOutputTokens = 1200, timeoutMs = 60000 }) {
+  const { text } = await local.ask({ system, prompt, temperature, maxOutputTokens: Math.min(maxOutputTokens, 1200), timeoutMs: Math.max(timeoutMs, 30000) });
+  if (!String(text || '').trim()) throw new Error('KI hat keine Antwort geliefert');
+  return String(text).trim();
+}
+
+async function askGemini({ system, prompt, temperature = 0.5, maxOutputTokens = 4096, timeoutMs = 45000 }) {
   const url = `${config.gemini.baseUrl}/v1beta/models/${encodeURIComponent(config.gemini.model)}:generateContent`;
   const res = await fetch(url, {
     method: 'POST',

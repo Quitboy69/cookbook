@@ -1,5 +1,6 @@
 // Auf jeder Cockpit-Seite: Live-Ereignisse, Hinweise, Klang, Diskret-Modus und Schnellsuche (⌘K bzw. Strg+K).
 import { klang } from '/assets/klang.js';
+import '/assets/geraet.js';
 import { el, price } from '/assets/netz.js';
 
 const cfg = JSON.parse(document.getElementById('cockpit')?.textContent || '{"pages":[]}');
@@ -85,7 +86,6 @@ export function setDiscreet(on) {
 // ---------------------------------------------------------------- Hinweise
 const PLUS = new Set(['buchung', 'gerettet', 'zahlung']);
 export const amount = (e) => (e.cents > 0 && PLUS.has(e.type) ? `+${price(e.cents)}` : '');
-export const link = (e) => (e.leadId ? `/admin/leads/${e.leadId}` : e.clientId ? `/admin/kunden/${e.clientId}${['luecke', 'blitz', 'gerettet', 'warteliste'].includes(e.type) ? '#retter' : ''}` : '/admin/buchungen');
 let stack = null;
 export function toast({ type = 'info', title, name = '', text = '', cents = 0, url = '' }) {
   stack ||= document.body.appendChild(el('div', { class: 'hinweise', role: 'status', 'aria-live': 'polite' }));
@@ -98,7 +98,7 @@ export function toast({ type = 'info', title, name = '', text = '', cents = 0, u
   const bye = () => { card.classList.add('weg'); setTimeout(() => card.remove(), 350); };
   setTimeout(bye, 8000);
 }
-if (document.body.dataset.modus !== 'voll') onEvent((e) => toast({ ...e, url: link(e) }));
+if (document.body.dataset.modus !== 'voll') onEvent(toast);
 onEvent((e) => { if (soundOn()) klang(e.type); });
 
 // ---------------------------------------------------------------- Schnellsuche

@@ -32,10 +32,14 @@ const TEXT = {
   neukunde: () => ['Neuer Kunde', []],
 };
 
-/** Ueberschrift und Zeile fuer Fenster, Mitteilungen und Feed – ueberall derselbe Text. */
+const RETTER = new Set(['luecke', 'blitz', 'gerettet', 'warteliste']);
+/** Seite im Cockpit, die zu diesem Ereignis gehoert */
+const pathOf = (e) => (e.leadId ? `/admin/leads/${e.leadId}` : e.clientId ? `/admin/kunden/${e.clientId}${RETTER.has(e.type) ? '#retter' : ''}` : '/admin/buchungen');
+
+/** Ueberschrift, Zeile und Ziel fuer Fenster, Mitteilungen und Feed – ueberall dasselbe. */
 export function describe(event) {
   const [title, parts] = TEXT[event.type]?.(event) || [event.type, []];
-  return { title, text: parts.filter(Boolean).join(', ') };
+  return { title, text: parts.filter(Boolean).join(', '), url: pathOf(event) };
 }
 
 /** Ereignis an alle verbundenen Fenster senden. Wirft nie. */

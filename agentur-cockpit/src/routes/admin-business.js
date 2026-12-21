@@ -221,7 +221,7 @@ ${ctx.query.get('err') ? html`<p class="noprint" style="text-align:center;backgr
 <article class="invoice">
   ${letterHead(s)}
   ${recipientBlock(rec)}
-  <table class="meta"><tr><td>Angebotsnummer</td><td><strong>${q.number}</strong></td></tr><tr><td>Datum</td><td>${formatDateDE(q.created_at.slice(0, 10))}</td></tr><tr><td>Gültig bis</td><td>${formatValidUntil(q)}</td></tr></table>
+  <table class="meta"><tr><td>Angebotsnummer</td><td><strong>${q.number}</strong></td></tr><tr><td>Datum</td><td>${formatDateDE(q.created_at)}</td></tr><tr><td>Gültig bis</td><td>${formatValidUntil(q)}</td></tr></table>
   <h1>${q.title}</h1>
   ${q.intro ? html`<p>Guten Tag${rec.contact_person ? ` ${rec.contact_person}` : ''},</p>${textToHtml(q.intro)}` : ''}
   <table class="items"><thead><tr><th>Leistung</th><th class="num">Menge</th><th class="nowrap">Abrechnung</th><th class="right">Betrag</th></tr></thead><tbody>
@@ -232,7 +232,7 @@ ${ctx.query.get('err') ? html`<p class="noprint" style="text-align:center;backgr
   </tfoot></table>
   <p>${small ? smallBusinessNote(s) : 'Alle Preise zuzüglich der gesetzlichen Umsatzsteuer.'}</p>
   ${q.signature
-    ? html`<p>Angenommen und unterschrieben:</p><p>${signature(q)}<small>${formatDateDE(q.signed_at.slice(0, 10))}, ${q.signed_name}, ${rec.name || ''}</small></p>`
+    ? html`<p>Angenommen und unterschrieben:</p><p>${signature(q)}<small>${formatDateDE(q.signed_at)}, ${q.signed_name}, ${rec.name || ''}</small></p>`
     : html`<p>Zur Annahme genügt eine kurze Antwort per E-Mail oder Ihre Unterschrift:</p>
   <p style="margin-top:2.5rem">______________________________<br><small>Datum, Unterschrift ${rec.name || ''}</small></p>`}
   <footer class="inv-foot"><div>${s.agency_name}<br>${s.owner_name}</div><div>${s.tax_number ? html`Steuernr.: ${s.tax_number}<br>` : ''}${s.vat_id ? html`USt-IdNr.: ${s.vat_id}` : ''}</div><div>${s.bank_name}<br>${s.iban ? html`IBAN: ${s.iban}` : ''}</div></footer>

@@ -4,7 +4,7 @@ import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, diffDays, formatDateDE, formatD
 import { html, money, textToHtml } from '../lib/html.js';
 import { clientIp, CORS_HEADERS, int, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { linkBase } from '../lib/lan.js';
-import { aiEnabled, answerQuestion } from '../services/ai.js';
+import { aiEnabled, aiKind, answerQuestion } from '../services/ai.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl, createBooking } from '../services/bookings.js';
 import { clientServices, hoursSummary } from '../services/clients.js';
@@ -298,7 +298,7 @@ function privacyPage(ctx) {
     <p>Die Daten werden ausschließlich zur Durchführung und Organisation Ihres Termins bzw. zur Beantwortung Ihrer Anfrage verwendet (Art. 6 Abs. 1 lit. b DSGVO). Haben Sie eine E-Mail-Adresse angegeben, erhalten Sie eine Bestätigung und gegebenenfalls eine Terminerinnerung.</p>
     <h2>Dienstleister</h2>
     <p>Das Buchungssystem wird im Auftrag von ${client.name} durch ${s.agency_name} betrieben (Auftragsverarbeitung gemäß Art. 28 DSGVO).
-    ${aiEnabled() ? ' Fragen, die Sie in das Chat-Feld eingeben, sowie der Text von Kontaktanfragen (ohne Name und Kontaktdaten) können zur automatischen Beantwortung bzw. für einen Antwortvorschlag an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine sensiblen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}
+    ${aiKind() === 'gemini' ? ' Fragen, die Sie in das Chat-Feld eingeben, sowie der Text von Kontaktanfragen (ohne Name und Kontaktdaten) können zur automatischen Beantwortung bzw. für einen Antwortvorschlag an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine sensiblen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}
     ${viaCloudflare(ctx.req) ? ' Die Seiten werden verschlüsselt über das Netz von Cloudflare (Cloudflare, Inc., USA) ausgeliefert. Dabei verarbeitet Cloudflare technische Zugriffsdaten wie Ihre IP-Adresse.' : ''}
     ${forwarded ? ` Kontaktanfragen werden zusätzlich an ein von ${client.name} genutztes System (z. B. Kundenverwaltung) übermittelt.` : ''}</p>
     <h2>Speicherdauer</h2>
@@ -307,7 +307,7 @@ function privacyPage(ctx) {
     <p>Die Website und die Buchung verwenden keine Tracking- oder Werbe-Cookies. Eine Karte von Google Maps wird erst geladen, wenn Sie auf „Karte laden“ klicken; dabei werden Daten (z. B. Ihre IP-Adresse) an Google übertragen.</p>
     <h2>Ihre Rechte</h2>
     <p>Sie haben das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Wenden Sie sich dazu an den oben genannten Verantwortlichen.</p>
-    <p class="small muted">Stand: ${formatDateDE(new Date().toISOString().slice(0, 10))}</p>
+    <p class="small muted">Stand: ${formatDateDE(nowInTz(client.timezone).date)}</p>
   </section></main>`;
   sendHtml(ctx.res, publicShell(client, { title: `Datenschutz – ${client.name}`, body, robots: 'noindex' }));
 }

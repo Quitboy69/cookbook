@@ -287,8 +287,8 @@ export function settleInvoice(paymentId, date = today()) {
   // Rechnung ueber einen Abo-Zeitraum: Mit der Zahlung laeuft der Dienst bis zu dessen Ende
   if (p.period_to) {
     run(
-      "UPDATE clients SET paid_until = MAX(COALESCE(paid_until, ''), ?), status = CASE WHEN status IN ('ueberfaellig','pausiert','test') AND ? >= date('now') THEN 'aktiv' ELSE status END, auto_paused = 0, updated_at = datetime('now') WHERE id = ? AND status != 'gekuendigt'",
-      p.period_to, p.period_to, p.client_id,
+      "UPDATE clients SET paid_until = MAX(COALESCE(paid_until, ''), ?), status = CASE WHEN status IN ('ueberfaellig','pausiert','test') AND ? >= ? THEN 'aktiv' ELSE status END, auto_paused = 0, updated_at = datetime('now') WHERE id = ? AND status != 'gekuendigt'",
+      p.period_to, p.period_to, today(), p.client_id,
     );
   }
   logEvent('zahlung', `Rechnung ${p.invoice_no} bezahlt (${money(p.amount_cents)})`, { clientId: p.client_id });

@@ -5,7 +5,7 @@ import { addDays, diffDays, formatDateDE, longDay, monthName, today } from '../l
 import { html, money } from '../lib/html.js';
 import { count, t } from '../lib/i18n.js';
 import { sendHtml } from '../lib/http.js';
-import { aiEnabled } from '../services/ai.js';
+import { aiEnabled, aiName } from '../services/ai.js';
 import { financeSummary } from '../services/billing.js';
 import { queuedCount } from '../services/leads.js';
 import { nextMoves } from '../services/next-move.js';
@@ -95,7 +95,7 @@ function home(ctx) {
     <section class="card"><h2>Systemstatus</h2><ul class="list">
       <li>Kunden-Bots: ${baseIsLive() ? html`<span class="badge s-aktiv">online</span> ${config.baseUrl.replace(/^https?:\/\//, '')}` : html`<span class="badge s-ueberfaellig">nur auf diesem Computer</span> <a href="/admin/online">Online gehen →</a>`}</li>
       <li>E-Mails: ${mailConfigured() ? html`<span class="badge s-aktiv">werden verschickt</span>` : html`<span class="badge">nur im Protokoll</span> <a href="/admin/einstellungen#verbindungen">Einrichten →</a>`}</li>
-      <li>KI: ${aiEnabled() ? html`<span class="badge s-aktiv">an</span>` : html`<span class="badge">aus, Vorlagen werden genutzt</span>`}</li></ul></section></div>
+      <li>KI: ${aiEnabled() ? html`<span class="badge s-aktiv">an</span> ${aiName()}` : html`<span class="badge">aus, Vorlagen werden genutzt</span>`}</li></ul></section></div>
   </div>
   ${jsonScript('puls-daten', state)}<script type="module" src="/assets/puls.js"></script>`;
   sendHtml(ctx.res, page(ctx, { title: 'Übersicht', active: 'dashboard', hero, body, head: html`<link rel="stylesheet" href="/assets/puls.css">` }));

@@ -469,6 +469,20 @@ a.co-card:hover { text-decoration: none; transform: translateY(-3px); border-col
   .tour { grid-template-columns: 1fr; }
   .tour-karte { position: relative; top: 0; height: 46vh; min-height: 320px; }
 }
+/* Symbole in Knoepfen, Diktat */
+.btn > svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn[hidden] { display: none; }
+.mikro.spricht { background: #c2185b; border-color: #c2185b; color: #fff; }
+.mikro.spricht svg { animation: spricht 1s ease-in-out infinite; }
+@keyframes spricht { 50% { transform: scale(1.35); } }
+
+/* Im Mac-Programm liegen die drei Fensterknoepfe ueber der Seitenleiste */
+@media (min-width: 901px) {
+  html[data-geraet=mac] .side { padding-top: 2.9rem; }
+  html[data-geraet=mac] main { padding-top: 2.2rem; }
+}
+@media (max-width: 900px) { html[data-geraet=mac] .side { padding-left: 5.6rem; } }
+
 /* ---------------------------------------------------------------------------
    Handy, besonders iPhone 14 / 15 (390 bzw. 393 px breit, Notch bzw. Dynamic Island, Home-Leiste).
    Als App vom Home-Bildschirm: Vollbild, Statusleiste bleibt lesbar, nichts unter Notch/Home-Leiste.

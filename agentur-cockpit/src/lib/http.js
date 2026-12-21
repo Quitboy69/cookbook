@@ -72,7 +72,7 @@ export function clientIp(req) {
   return remote;
 }
 
-export async function readBody(req, limit = 1_000_000) {
+export async function readBuffer(req, limit) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
@@ -80,8 +80,9 @@ export async function readBody(req, limit = 1_000_000) {
     if (size > limit) throw new HttpError(413, 'Anfrage zu groß');
     chunks.push(chunk);
   }
-  return Buffer.concat(chunks).toString('utf8');
+  return Buffer.concat(chunks);
 }
+export const readBody = async (req, limit = 1_000_000) => (await readBuffer(req, limit)).toString('utf8');
 
 /** Formular- oder JSON-Body als Objekt. */
 export async function parseBody(req, raw = null) {

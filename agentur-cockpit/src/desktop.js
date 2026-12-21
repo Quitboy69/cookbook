@@ -10,7 +10,9 @@ import { config } from './config.js';
 import { passwordConfigured } from './lib/auth.js';
 import { lanAddresses } from './lib/lan.js';
 import { useEmbeddedAssets } from './lib/http.js';
+import { SHELL, listenToShell, tellShell } from './lib/shell.js';
 import { startServer } from './server.js';
+import { connectShell } from './services/shell.js';
 import { getSettings } from './settings.js';
 
 const VERSION = '0.8.2';
@@ -29,6 +31,11 @@ function logError(err) {
 /** Fehler anzeigen und das Fenster offen lassen, damit man ihn lesen kann. */
 function fatal(message, err) {
   if (err) logError(err);
+  if (SHELL) {
+    tellShell('fehler', { text: message, datei: path.join(config.dataDir, 'fehler.log') });
+    setTimeout(() => process.exit(1), 200);
+    return;
+  }
   console.error(`\n  FEHLER: ${message}`);
   if (err) console.error(`  ${err.message || err}`);
   console.error(`\n  Details: ${path.join(config.dataDir, 'fehler.log')}`);
@@ -105,12 +112,12 @@ async function main() {
 
   if (getSettings().phone_lan === '1') listenHost = '0.0.0.0';
 
-  console.log('');
-  console.log(`  Agentur-Cockpit ${VERSION}`);
-  console.log('  ------------------------------------------------');
+  if (SHELL) listenToShell();
+  else console.log(`\n  Agentur-Cockpit ${VERSION}\n  ------------------------------------------------`);
 
   const choice = await choosePort();
   if (!choice) return fatal(`Kein freier Port zwischen ${config.port} und ${config.port + 10} gefunden.`);
+  if (SHELL && choice.alreadyRunning) return fatal('Das Cockpit läuft schon in einem anderen Fenster. Bitte beende es dort zuerst.');
 
   const url = `http://localhost:${choice.port}/${passwordConfigured() ? 'admin' : 'einrichtung'}`;
   if (choice.alreadyRunning) {
@@ -125,9 +132,10 @@ async function main() {
     port: choice.port,
     host: listenHost,
     onListening: () => {
+      if (listenHost !== HOST) process.env.COCKPIT_LAN = '1';
+      if (SHELL) return connectShell();
       console.log(`  Laeuft auf:   ${url}`);
       if (listenHost !== HOST) {
-        process.env.COCKPIT_LAN = '1';
         const ips = lanAddresses().slice(0, 2);
         for (const ip of ips) console.log(`  Am Handy:     http://${ip}:${choice.port}   (selbes WLAN)`);
         if (!ips.length) console.log('  Am Handy:     dieser PC ist gerade in keinem WLAN');

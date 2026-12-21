@@ -8,7 +8,7 @@ import { qrSvg } from '../lib/qr.js';
 import { heuteEnabled } from '../services/network.js';
 import { TunnelError, cancelLogin, claimAddress, cleanHost, connectAccount, releaseAddress, startTunnel, stopTunnel, tunnelState } from '../services/tunnel.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
-import { csrfField, input, page, postButton } from '../views/layout.js';
+import { csrfField, input, page, postButton, shareButton } from '../views/layout.js';
 import { landingEnabled } from './public-site.js';
 
 export function registerOnline(r) {
@@ -74,7 +74,7 @@ function fixedAddress() {
 }
 
 const sign = (word) => html`<span class="schild-faden" aria-hidden="true"></span><span class="schild-karte">${word}</span>`;
-const copy = (text) => html`<button type="button" class="btn small" data-kopieren="${text}">Kopieren</button>`;
+const copy = (text) => html`<button type="button" class="btn small" data-kopieren="${text}">Kopieren</button>${/^https?:/.test(text) ? shareButton(text, getSettings().agency_name) : ''}`;
 
 /** Der Schalter: ein Ladenschild, das sich beim Klick umdreht. */
 function statusCard(ctx, s) {

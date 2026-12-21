@@ -114,9 +114,17 @@ export function zonedToUtc(dateStr, timeStr, tz) {
   return new Date(ts);
 }
 
+/** Kalendertag vor Ort zu einem Zeitstempel der Datenbank (Weltzeit): kurz nach Mitternacht ist dort schon morgen */
+export function localDay(stamp, tz = 'Europe/Vienna') {
+  const s = String(stamp);
+  if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:/.test(s)) return s.slice(0, 10);
+  const d = new Date(s.replace(' ', 'T') + (s.endsWith('Z') ? '' : 'Z'));
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : nowInTz(tz, d).date;
+}
+
 export function formatDateDE(dateStr, { weekday = false } = {}) {
   if (!dateStr) return '–';
-  const s = String(dateStr).slice(0, 10);
+  const s = localDay(dateStr);
   if (!isDateString(s)) return String(dateStr);
   const [y, m, d] = s.split('-');
   const base = `${d}.${m}.${y}`;

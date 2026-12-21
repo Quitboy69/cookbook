@@ -1,7 +1,7 @@
 // Stadtpuls: die Stadt bei Nacht, in der jede Buchung aufleuchtet – als Vollbild und klein auf der Uebersicht.
 import { mountCity } from '/assets/city.js';
 import { el, price } from '/assets/netz.js';
-import { amount, discreet, link, onEvent, setDiscreet, setSound, soundOn } from '/assets/live.js';
+import { amount, discreet, onEvent, setDiscreet, setSound, soundOn } from '/assets/live.js';
 
 const state = JSON.parse(document.getElementById('puls-daten').textContent);
 const full = document.body.dataset.modus === 'voll';
@@ -87,7 +87,7 @@ const ago = (at) => {
 let events = state.feed;
 function entry(e) {
   const plus = amount(e);
-  return el('a', { class: `er ${e.type}`, href: link(e) }, el('strong', {}, e.title), plus ? el('b', { class: 'geheim' }, plus) : null,
+  return el('a', { class: `er ${e.type}`, href: e.url }, el('strong', {}, e.title), plus ? el('b', { class: 'geheim' }, plus) : null,
     el('span', {}, el('i', { class: 'geheim' }, discreet() ? '' : e.name || ''), e.text ? ` ${e.text}` : ''), el('time', { 'data-at': e.at }, ago(e.at)));
 }
 function list() {
