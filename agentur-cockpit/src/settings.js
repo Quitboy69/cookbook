@@ -16,7 +16,7 @@ export const SETTING_DEFAULTS = {
   iban: '',
   bic: '',
   bank_name: '',
-  country: 'DE',
+  country: 'AT',
   small_business: '1',
   vat_rate: '20',
   small_business_note: '',
@@ -27,7 +27,7 @@ export const SETTING_DEFAULTS = {
   default_plan_name: 'Starter',
   trial_days: '14',
   grace_days: '7',
-  default_timezone: 'Europe/Berlin',
+  default_timezone: 'Europe/Vienna',
   retention_days: '180',
   widget_branding: '1',
   phone_lan: '0',
@@ -99,7 +99,7 @@ export function saveInternalSettings(values) {
 setSettingsLookup((key) => getSettings()[key]);
 
 export function smallBusinessNote(s = getSettings()) {
-  return s.small_business_note || SMALL_BUSINESS_NOTES[s.country] || SMALL_BUSINESS_NOTES.DE;
+  return s.small_business_note || SMALL_BUSINESS_NOTES[s.country] || SMALL_BUSINESS_NOTES.AT;
 }
 
 export function teamMembers(s = getSettings()) {

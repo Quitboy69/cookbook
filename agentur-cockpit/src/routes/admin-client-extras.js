@@ -6,7 +6,7 @@ import { formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
-import { AREAS, BILLING, addMonthlyItem, clientItems, clientMeta, createOneTimeInvoice, products, removeMonthlyItem, setClientMeta } from '../services/catalog.js';
+import { AREAS, BILLING, addMonthlyItem, clientItems, clientMeta, createOneTimeInvoice, products, publicText, removeMonthlyItem, setClientMeta } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS } from '../services/inquiries.js';
 import { createLogin, loginInfo, removeLogin } from '../services/client-auth.js';
 import { clientSiteData } from '../services/sites.js';
@@ -145,7 +145,7 @@ function oneTimeInvoice(ctx) {
   const name = p ? p.name : str(b.name, 200);
   const price = parseMoney(b.price) ?? p?.price_cents ?? null;
   if (!name || price === null || price <= 0) return redirectMsg(ctx.res, `/admin/kunden/${c.id}#pakete`, 'Bezeichnung und Preis angeben', 'err');
-  const id = createOneTimeInvoice(c.id, [{ name, description: p?.description || '', billing: p?.billing || 'einmalig', price_cents: price, qty: int(b.qty, 1, { min: 1, max: 999 }) }], {
+  const id = createOneTimeInvoice(c.id, [{ name, description: publicText(p?.description), billing: p?.billing || 'einmalig', price_cents: price, qty: int(b.qty, 1, { min: 1, max: 999 }) }], {
     open: b.paid !== '1',
   });
   redirectMsg(ctx.res, `/admin/rechnung/${id}`, 'Rechnung erstellt');

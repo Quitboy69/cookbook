@@ -2,7 +2,7 @@
 // Das Cockpit hoert per Server-Sent Events zu; Mac- und Windows-Programm bekommen dieselben Ereignisse.
 // Enthaelt nie Namen oder Kontaktdaten von Endkund:innen.
 import { EventEmitter } from 'node:events';
-import { get } from '../db.js';
+import { isDemoClient } from '../db.js';
 import { getSettings } from '../settings.js';
 import { addDays, formatDateDE, today } from './dates.js';
 
@@ -42,7 +42,7 @@ export function describe(event) {
 export function publish(type, data = {}) {
   const event = { id: nextId++, type, at: Date.now(), ...data };
   // Betriebe aus Vorfuehrungen: nur die Vorfuehrung selbst zeigt diese Ereignisse
-  if (event.clientId && get("SELECT 1 AS x FROM client_meta WHERE client_id = ? AND key = 'demo' AND value = '1'", event.clientId)) event.demo = true;
+  if (event.clientId && isDemoClient(event.clientId)) event.demo = true;
   Object.assign(event, describe(event));
   recent.push(event);
   if (recent.length > 60) recent.shift();
@@ -53,6 +53,9 @@ export function publish(type, data = {}) {
   }
   return event;
 }
+
+/** Nur ein Anstoss fuer offene Fenster (z. B. naechste Szene der Vorfuehrung) – kein Eintrag im Verlauf. */
+export const signal = (type, data = {}) => bus.emit('event', { id: 0, type, at: Date.now(), signal: true, ...data });
 
 export const recentEvents = () => recent.slice();
 
@@ -75,7 +78,7 @@ export function serveLive(req, res, filter = (e) => e) {
   res.write('retry: 3000\n\n');
   const write = (event) => {
     const out = filter(event);
-    if (out) res.write(`id: ${out.id}\ndata: ${JSON.stringify(out)}\n\n`);
+    if (out) res.write(`${out.id ? `id: ${out.id}\n` : ''}data: ${JSON.stringify(out)}\n\n`);
   };
   // Nach kurzer Unterbrechung verpasste Ereignisse nachliefern
   const last = Number(req.headers['last-event-id'] || 0);

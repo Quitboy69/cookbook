@@ -1,5 +1,5 @@
 // Anfragen-Automation: Kontaktformular -> Kategorie -> Eingangsbestaetigung -> Uebersicht -> Antwortentwurf.
-import { all, get, insertRow, logEvent, run } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, logEvent, run } from '../db.js';
 import { publish } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
@@ -128,7 +128,7 @@ export async function receiveInquiry(client, input, { source = 'formular', autoA
 }
 
 export function inquiryCounts() {
-  return get("SELECT SUM(status = 'neu') AS neu, SUM(status = 'in_arbeit') AS in_arbeit, SUM(urgent = 1 AND status != 'erledigt') AS dringend FROM inquiries");
+  return get(`SELECT SUM(status = 'neu') AS neu, SUM(status = 'in_arbeit') AS in_arbeit, SUM(urgent = 1 AND status != 'erledigt') AS dringend FROM inquiries WHERE client_id IN ${REAL_CLIENTS}`);
 }
 
 export function listInquiries({ clientId = null, status = '' } = {}) {
@@ -137,7 +137,7 @@ export function listInquiries({ clientId = null, status = '' } = {}) {
   if (clientId) {
     where.push('i.client_id = ?');
     params.push(clientId);
-  }
+  } else where.push(`i.client_id IN ${REAL_CLIENTS}`);
   if (status) {
     where.push('i.status = ?');
     params.push(status);

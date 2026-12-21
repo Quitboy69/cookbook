@@ -1,9 +1,10 @@
 import { all, get, insertRow, logEvent, run, tx } from '../db.js';
-import { addDays, formatDateDE, today } from '../lib/dates.js';
+import { addDays, addMonths, formatDateDE, today } from '../lib/dates.js';
+import { randomToken } from '../lib/auth.js';
 import { money } from '../lib/html.js';
 import { getSettings } from '../settings.js';
 import { nextInvoiceNumber } from './billing.js';
-import { convertLead } from './clients.js';
+import { adoptDemo, convertLead } from './clients.js';
 
 /** Geschaeftsbereiche der Agentur (aus dem Businessplan). */
 export const AREAS = {
@@ -18,32 +19,55 @@ export const AREAS = {
 export const BILLING = { monatlich: 'pro Monat', einmalig: 'einmalig', stunde: 'pro Stunde' };
 
 /**
- * Startkatalog – Preise aus dem Plan (Spannen stehen in der Beschreibung).
- * Alles ist unter "Leistungen" frei aenderbar.
+ * Startkatalog. Alles ist unter "Leistungen & Preise" frei aenderbar.
+ * [Bereich, Name, Abrechnung, Preis, Text fuer Angebote und Website, Beitraege pro Monat, Notiz nur fuer die Agentur]
  */
 export const DEFAULT_PRODUCTS = [
-  ['buchung', 'Online-Terminbuchung + Buchungsbot', 'monatlich', 4900, 'Buchungsseite, Website-Widget mit Assistent, Bestätigungen, Erinnerungen, Kalender-Abo. Inkl. Hosting & Betreuung.'],
-  ['buchung', 'Terminverwaltung Basis', 'monatlich', 3900, 'Online-Buchung ohne Website-Assistent – Einstieg für kleine Betriebe.'],
-  ['automation', 'KI-Chatbot für die Website', 'einmalig', 45000, 'Beantwortet Kundenfragen rund um die Uhr (Öffnungszeiten, Preise, FAQ). Spanne laut Plan: 300–600 €.'],
-  ['automation', 'Automatisierungssystem (Anfragen → CRM)', 'einmalig', 99000, 'Kontaktformular → automatische Kategorie → Eingangsbestätigung → Übersicht für den Betrieb → Antwortentwurf. Spanne: 500–1.500 €.'],
-  ['automation', 'Größeres Automatisierungsprojekt', 'einmalig', 225000, 'Individuelle Abläufe (z. B. Angebote, Rechnungen, E-Mail-Antworten). Spanne: 1.500–3.000 €.'],
-  ['automation', 'Monatliche Betreuung Automationen', 'monatlich', 9900, 'Überwachung, Anpassungen, Support. Spanne: 50–200 € pro Monat.'],
-  ['website', 'Professionelle Website', 'einmalig', 79900, 'Modernes Design, mobil optimiert, Kontaktformular, Google-Maps-Karte, SEO-Grundlagen, Impressum & Datenschutz (Inhalte vom Kunden geprüft).'],
-  ['website', 'Website im Abo (inkl. Hosting & Wartung)', 'monatlich', 7900, 'Ohne Einmalkosten: Website + Hosting + Änderungen. Ideal ohne Startkapital beim Kunden.'],
-  ['website', 'Website-Wartung', 'monatlich', 4900, 'Updates, kleine Änderungen, Sicherheit. Spanne: 49–99 € pro Monat.'],
+  ['buchung', 'Online-Terminbuchung + Buchungsbot', 'monatlich', 4900, 'Buchungsseite, Assistent für Ihre Website, Bestätigungen, Erinnerungen, Warteliste mit Lücken-Retter und Kalender-Abo. Hosting und Betreuung inklusive.'],
+  ['buchung', 'Terminverwaltung Basis', 'monatlich', 3900, 'Online-Buchung ohne Website-Assistent, gedacht für kleine Betriebe.'],
+  ['automation', 'KI-Chatbot für die Website', 'einmalig', 45000, 'Beantwortet Fragen Ihrer Kundschaft rund um die Uhr: Öffnungszeiten, Preise, häufige Fragen.', null, 'Übliche Spanne: 300–600 €'],
+  ['automation', 'Automatisierungssystem (Anfragen → CRM)', 'einmalig', 99000, 'Kontaktformular mit automatischer Einordnung, Eingangsbestätigung, Übersicht und Antwortentwurf für jede Anfrage.', null, 'Übliche Spanne: 500–1.500 €'],
+  ['automation', 'Größeres Automatisierungsprojekt', 'einmalig', 225000, 'Individuelle Abläufe, zum Beispiel für Angebote, Rechnungen oder E-Mail-Antworten.', null, 'Übliche Spanne: 1.500–3.000 €'],
+  ['automation', 'Monatliche Betreuung Automationen', 'monatlich', 9900, 'Überwachung, Anpassungen und Support.', null, 'Übliche Spanne: 50–200 € pro Monat'],
+  ['website', 'Professionelle Website', 'einmalig', 79900, 'Modernes Design, für Handys optimiert, mit Kontaktformular, Karte und Suchmaschinen-Grundlagen. Impressum und Datenschutzerklärung geben Sie vor der Veröffentlichung frei.'],
+  ['website', 'Website im Abo (inkl. Hosting & Wartung)', 'monatlich', 7900, 'Website, Hosting und laufende Änderungen in einem Monatspreis, ohne Einmalkosten.', null, 'Passt gut, wenn beim Betrieb kein Startkapital da ist.'],
+  ['website', 'Website-Wartung', 'monatlich', 4900, 'Updates, kleine Änderungen und Sicherheit.', null, 'Übliche Spanne: 49–99 € pro Monat'],
   ['social', 'Social Media Basic', 'monatlich', 29900, 'Content-Planung, 8 Beiträge pro Monat, Veröffentlichung.', 8],
-  ['social', 'Social Media Standard', 'monatlich', 59900, '12 Beiträge + 4 Reels/TikToks pro Monat, Videobearbeitung, Planung.', 16],
-  ['social', 'Social Media Premium', 'monatlich', 99900, '20 Beiträge + 8 Reels/TikToks pro Monat, Shootings, Auswertung.', 28],
+  ['social', 'Social Media Standard', 'monatlich', 59900, '12 Beiträge und 4 kurze Videos pro Monat, Videobearbeitung, Planung.', 16],
+  ['social', 'Social Media Premium', 'monatlich', 99900, '20 Beiträge und 8 kurze Videos pro Monat, Aufnahmen vor Ort, Auswertung.', 28],
   ['it', 'Microsoft 365 & E-Mail einrichten', 'einmalig', 24900, 'Konten, Postfächer, Domains, Geräte verbinden.'],
-  ['it', 'Backup-Lösung einrichten', 'einmalig', 19900, 'Automatische Sicherung (Cloud + lokal), Wiederherstellung getestet.'],
+  ['it', 'Backup-Lösung einrichten', 'einmalig', 19900, 'Automatische Sicherung in der Cloud und vor Ort, Wiederherstellung getestet.'],
   ['it', 'IT-Betreuung', 'monatlich', 7900, 'Ansprechpartner für Computer, Software, Cloud-Speicher und kleines Firmennetzwerk.'],
-  ['it', 'IT-Einsatz nach Aufwand', 'stunde', 4900, 'Einrichtung von Computern, Software und Netzwerken. Nur Leistungen, die du sicher beherrschst!'],
+  ['it', 'IT-Einsatz nach Aufwand', 'stunde', 4900, 'Einrichtung von Computern, Software und Netzwerken.', null, 'Nur anbieten, was du sicher beherrschst.'],
 ];
+/** Fruehere Starttexte enthielten interne Hinweise ("Spanne laut Plan"), die so auch in Angeboten standen. */
+const OLD_TEXTS = {
+  'Buchungsseite, Website-Widget mit Assistent, Bestätigungen, Erinnerungen, Kalender-Abo. Inkl. Hosting & Betreuung.': 0,
+  'Online-Buchung ohne Website-Assistent – Einstieg für kleine Betriebe.': 1,
+  'Beantwortet Kundenfragen rund um die Uhr (Öffnungszeiten, Preise, FAQ). Spanne laut Plan: 300–600 €.': 2,
+  'Kontaktformular → automatische Kategorie → Eingangsbestätigung → Übersicht für den Betrieb → Antwortentwurf. Spanne: 500–1.500 €.': 3,
+  'Individuelle Abläufe (z. B. Angebote, Rechnungen, E-Mail-Antworten). Spanne: 1.500–3.000 €.': 4,
+  'Überwachung, Anpassungen, Support. Spanne: 50–200 € pro Monat.': 5,
+  'Modernes Design, mobil optimiert, Kontaktformular, Google-Maps-Karte, SEO-Grundlagen, Impressum & Datenschutz (Inhalte vom Kunden geprüft).': 6,
+  'Ohne Einmalkosten: Website + Hosting + Änderungen. Ideal ohne Startkapital beim Kunden.': 7,
+  'Updates, kleine Änderungen, Sicherheit. Spanne: 49–99 € pro Monat.': 8,
+  '12 Beiträge + 4 Reels/TikToks pro Monat, Videobearbeitung, Planung.': 10,
+  '20 Beiträge + 8 Reels/TikToks pro Monat, Shootings, Auswertung.': 11,
+  'Automatische Sicherung (Cloud + lokal), Wiederherstellung getestet.': 13,
+  'Einrichtung von Computern, Software und Netzwerken. Nur Leistungen, die du sicher beherrschst!': 15,
+};
+/** Text einer Position ohne interne Hinweise – auch in Angeboten und Rechnungen von frueher. */
+export const publicText = (text) => (text in OLD_TEXTS ? DEFAULT_PRODUCTS[OLD_TEXTS[text]][4] : text || '');
 
+let textsChecked = false;
 export function ensureDefaultProducts() {
-  if (get('SELECT COUNT(*) n FROM products').n > 0) return;
-  DEFAULT_PRODUCTS.forEach(([area, name, billing, price, description, quota], i) => {
-    insertRow('products', { area, name, billing, price_cents: price, description, quota: quota ?? null, sort: i });
+  if (get('SELECT COUNT(*) n FROM products').n > 0) {
+    if (!textsChecked) for (const [old, i] of Object.entries(OLD_TEXTS)) run('UPDATE products SET description = ?, hint = ? WHERE description = ?', DEFAULT_PRODUCTS[i][4], DEFAULT_PRODUCTS[i][6] || null, old);
+    textsChecked = true;
+    return;
+  }
+  DEFAULT_PRODUCTS.forEach(([area, name, billing, price, description, quota, hint], i) => {
+    insertRow('products', { area, name, billing, price_cents: price, description, quota: quota ?? null, hint: hint || null, sort: i });
   });
 }
 
@@ -106,7 +130,7 @@ export function socialQuota(clientId) {
 // ---------- Einmal-Rechnungen ----------
 
 /** Rechnung fuer einmalige Leistungen (veraendert das Abo nicht). */
-export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung', date = today(), note = '', open = true } = {}) {
+export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung', date = today(), note = '', open = true, periodTo = null } = {}) {
   const amount = items.reduce((sum, i) => sum + i.price_cents * (i.qty || 1), 0);
   if (amount <= 0) return null;
   return tx(() => {
@@ -115,8 +139,8 @@ export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung',
       client_id: clientId,
       amount_cents: amount,
       paid_at: date,
-      period_from: null,
-      period_to: null,
+      period_from: periodTo ? date : null,
+      period_to: periodTo,
       method,
       invoice_no: invoiceNo,
       note,
@@ -125,7 +149,7 @@ export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung',
       settled_on: open ? null : date,
     });
     const client = get('SELECT name FROM clients WHERE id = ?', clientId);
-    logEvent('rechnung', `${client?.name}: Rechnung ${invoiceNo} über ${money(amount)} (einmalig${open ? ', offen' : ', bezahlt'})`, { clientId });
+    logEvent('rechnung', `${client?.name}: Rechnung ${invoiceNo} über ${money(amount)} (${periodTo ? 'erster Monat' : 'einmalig'}${open ? ', offen' : ', bezahlt'})`, { clientId });
     return id;
   });
 }
@@ -141,9 +165,10 @@ export function nextQuoteNumber(year = today().slice(0, 4)) {
   return `${prefix}${String(n).padStart(4, '0')}`;
 }
 
-export function quoteItems(quote) {
+/** Positionen eines Angebots oder einer Rechnung. */
+export function quoteItems(row) {
   try {
-    return JSON.parse(quote.items_json || '[]');
+    return JSON.parse(row.items_json || '[]').map((i) => ({ ...i, description: publicText(i.description) }));
   } catch {
     return [];
   }
@@ -171,8 +196,9 @@ export function createQuote({ clientId = null, leadId = null, title, intro = '',
 /**
  * Angebot annehmen: Lead wird (falls noetig) zum Kunden, monatliche Positionen kommen ins Abo,
  * einmalige Positionen werden als Rechnung erstellt.
+ * `start` (Unterschrift vor Ort oder online): Das Abo beginnt sofort, der erste Monat steht gleich mit auf der Rechnung.
  */
-export function acceptQuote(quoteId) {
+export function acceptQuote(quoteId, { start = false } = {}) {
   // Alles oder nichts: sonst koennten Pakete bei einem Fehler doppelt ins Abo kommen.
   return tx(() => {
     const q = get('SELECT * FROM quotes WHERE id = ?', quoteId);
@@ -184,13 +210,61 @@ export function acceptQuote(quoteId) {
     }
     if (!clientId) throw new Error('Angebot hat keinen Empfänger');
     const items = quoteItems(q);
-    for (const i of items.filter((x) => x.billing === 'monatlich')) {
+    const monthly = items.filter((x) => x.billing === 'monatlich');
+    const client = get('SELECT * FROM clients WHERE id = ?', clientId);
+    const fresh = client.status === 'test' && !clientItems(clientId).length && !get('SELECT 1 AS x FROM payments WHERE client_id = ?', clientId);
+    // Wer noch nichts bezahlt, startet mit dem Preis aus dem Angebot – nicht mit Startpreis plus Angebot
+    if (fresh && (start || !q.client_id || monthly.some((x) => x.area === 'buchung'))) run('UPDATE clients SET monthly_price_cents = 0 WHERE id = ?', clientId);
+    for (const i of monthly) {
       addMonthlyItem(clientId, { productId: i.product_id, area: i.area, name: i.name, priceCents: i.price_cents * (i.qty || 1), quota: i.quota ?? null, quoteId });
     }
     const once = items.filter((x) => x.billing !== 'monatlich');
-    const invoiceId = once.length ? createOneTimeInvoice(clientId, once, { note: `zu Angebot ${q.number}` }) : null;
+    const now = today(client.timezone);
+    const first = start && fresh && monthly.length > 0;
+    const billed = first ? [...monthly.map((x) => ({ ...x, billing: 'einmalig', abo: true, name: `${x.name} (erster Monat)` })), ...once] : once;
+    const invoiceId = billed.length ? createOneTimeInvoice(clientId, billed, { date: now, note: `zu Angebot ${q.number}`, periodTo: first ? addDays(addMonths(now, 1), -1) : null }) : null;
+    if (first) {
+      run("UPDATE clients SET status = 'aktiv', paid_until = ?, started_at = ?, updated_at = datetime('now') WHERE id = ?", addDays(now, Number(getSettings().payment_terms_days) || 14), now, clientId);
+    }
     run("UPDATE quotes SET status = 'angenommen', client_id = ?, decided_at = datetime('now') WHERE id = ?", clientId, quoteId);
     logEvent('angebot', `Angebot ${q.number} angenommen`, { clientId });
+    return { clientId, invoiceId };
+  });
+}
+
+// ---------- Unterschrift (Vorfuehrung oder Link) ----------
+
+/** Unterschrift als SVG-Pfad: nur Zahlen und M/L/Q, damit nichts anderes auf die Seite kommt. */
+export const isSignature = (path) => typeof path === 'string' && path.length >= 20 && path.length <= 40_000 && /^M[MLQ\d ,.-]+$/.test(path);
+
+/** Fester, nicht erratbarer Link, ueber den ein Betrieb das Angebot ansehen und unterschreiben kann. */
+export function quoteToken(quoteId) {
+  const known = get('SELECT token FROM quotes WHERE id = ?', quoteId)?.token;
+  if (known) return known;
+  const token = randomToken(18);
+  run('UPDATE quotes SET token = ? WHERE id = ?', token, quoteId);
+  return token;
+}
+export const quoteByToken = (token) => (/^[\w-]{20,}$/.test(String(token)) ? get('SELECT * FROM quotes WHERE token = ?', String(token)) || null : null);
+
+/** Angebot mit Unterschrift annehmen: Interessent oder Vorfuehrung wird zum Kunden, der Dienst startet sofort. */
+export function signQuote(quoteId, { name, path, netz = false }) {
+  const who = String(name || '').trim().slice(0, 100);
+  if (who.length < 3) throw new Error('Bitte Vor- und Nachnamen angeben.');
+  if (!isSignature(path)) throw new Error('Bitte im Feld unterschreiben.');
+  return tx(() => {
+    const q = get('SELECT * FROM quotes WHERE id = ?', quoteId);
+    if (!q) throw new Error('Angebot nicht gefunden');
+    if (q.status === 'angenommen') throw new Error('Dieses Angebot ist bereits unterschrieben.');
+    if (q.valid_until && q.valid_until < today()) throw new Error('Dieses Angebot ist abgelaufen. Bitte fordern Sie ein neues an.');
+    if (q.client_id && clientMeta(q.client_id).demo === '1') adoptDemo(q.client_id);
+    run("UPDATE quotes SET signed_name = ?, signature = ?, signed_at = datetime('now') WHERE id = ?", who, path, quoteId);
+    const { clientId, invoiceId } = acceptQuote(quoteId, { start: true });
+    const client = get('SELECT * FROM clients WHERE id = ?', clientId);
+    if (!client.contact_person) run('UPDATE clients SET contact_person = ? WHERE id = ?', who, clientId);
+    if (netz) setClientMeta(clientId, { netz: '1' });
+    if (client.lead_id) run("UPDATE leads SET status = 'gewonnen', client_id = ?, next_action_at = NULL, updated_at = datetime('now') WHERE id = ?", clientId, client.lead_id);
+    logEvent('angebot', `${client.name}: Angebot ${q.number} unterschrieben von ${who}`, { clientId });
     return { clientId, invoiceId };
   });
 }
@@ -210,6 +284,13 @@ export function settleInvoice(paymentId, date = today()) {
   const p = get('SELECT * FROM payments WHERE id = ?', paymentId);
   if (!p || !p.open) return false;
   run('UPDATE payments SET open = 0, settled_on = ? WHERE id = ?', date, paymentId);
+  // Rechnung ueber einen Abo-Zeitraum: Mit der Zahlung laeuft der Dienst bis zu dessen Ende
+  if (p.period_to) {
+    run(
+      "UPDATE clients SET paid_until = MAX(COALESCE(paid_until, ''), ?), status = CASE WHEN status IN ('ueberfaellig','pausiert','test') AND ? >= date('now') THEN 'aktiv' ELSE status END, auto_paused = 0, updated_at = datetime('now') WHERE id = ? AND status != 'gekuendigt'",
+      p.period_to, p.period_to, p.client_id,
+    );
+  }
   logEvent('zahlung', `Rechnung ${p.invoice_no} bezahlt (${money(p.amount_cents)})`, { clientId: p.client_id });
   return true;
 }

@@ -31,6 +31,7 @@ import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
 import { registerPublicNet } from './routes/public-net.js';
 import { registerRetter } from './routes/admin-retter.js';
+import { registerShow } from './routes/admin-show.js';
 import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
 import { startJobs } from './services/jobs.js';
@@ -56,6 +57,7 @@ export function buildRouter() {
   registerAutomations(r);
   registerRetter(r);
   registerLive(r);
+  registerShow(r);
   registerPwa(r);
   registerClientApp(r);
 
@@ -144,7 +146,7 @@ function notFound(res) {
   sendNotFound(res);
 }
 
-const UI_PATHS = /^\/(admin|login|logout|einrichtung|app|sprache)(\/|$)/;
+const UI_PATHS = /^\/(admin|login|logout|einrichtung|app|sprache|fern)(\/|$)/;
 
 /** Cockpit und Kunden-App: gewaehlte Sprache, sonst Deutsch. Buchungsseiten: gewaehlt, sonst die des Browsers. */
 function requestLang(req, url) {

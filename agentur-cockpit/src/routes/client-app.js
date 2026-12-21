@@ -2,16 +2,16 @@
 // die das Cockpit fuer sie erzeugt, und verwaltet dort ihre freien Zeiten, Leistungen, Termine
 // und Anfragen. Ist keine Zahlung bestaetigt (Kill-Switch), ist die App automatisch gesperrt.
 import { SUBMIT_GUARD, langPicker } from '../views/layout.js';
-import { config } from '../config.js';
 import { all, get, insertRow, run, updateRow } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatTimestampDE, fromMinutes, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, sendErrorPage, sendHtml, str } from '../lib/http.js';
+import { linkBase } from '../lib/lan.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, ONLINE_SOURCES, cancelBooking, createBooking } from '../services/bookings.js';
 import { clientMeta } from '../services/catalog.js';
 import {
-  APP_MIN_PASSWORD, appCsrf, appCsrfValid, appSession, authenticate, changePassword, createAppSession, destroyAppSession, loginInfo,
+  APP_MIN_PASSWORD, appCsrf, appCsrfValid, appSession, authenticate, changePassword, createAppSession, destroyAppSession, loginInfo, peekAppStart, useAppStart,
 } from '../services/client-auth.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS } from '../services/inquiries.js';
 import { mailConfigured, sendMail } from '../services/notify.js';
@@ -23,6 +23,8 @@ import { registerClientAppRetter, retterTile } from './client-app-retter.js';
 export function registerClientApp(r) {
   r.get('/app', entry);
   r.post('/app/login', login);
+  r.get('/app/start/:token', startPage);
+  r.post('/app/start/:token', startUse);
   r.post('/app/logout', logout);
   r.get('/app/termine', secure(bookingsPage));
   r.post('/app/termine', secure(bookingAdd));
@@ -137,6 +139,25 @@ function login(ctx) {
   redirect(ctx.res, '/app');
 }
 
+// Anmeldung per QR-Code nach der Unterschrift. Erst der Knopf loest den Code ein, damit eine Linkvorschau ihn nicht verbraucht.
+function startPage(ctx) {
+  headers(ctx.res);
+  const client = peekAppStart(ctx.params.token);
+  shell(ctx, 'Anmelden', client
+    ? html`<section class="ap-card ap-login"><h1>${client.name}</h1><p class="muted">Willkommen. Hier sehen Sie Ihre Termine, pflegen Zeiten und Preise und beantworten Anfragen.</p>
+      <form method="post" class="sform"><button class="sbtn">Zu meiner App</button></form></section>`
+    : html`<section class="ap-card ap-login"><h1>Dieser Code ist abgelaufen</h1><p class="muted">Bitte melden Sie sich mit Benutzername und Passwort an.</p><p><a class="sbtn" href="/app">Zur Anmeldung</a></p></section>`, { status: client ? 200 : 410 });
+}
+
+function startUse(ctx) {
+  headers(ctx.res);
+  if (!rateLimit(`app-login:${clientIp(ctx.req)}`, 10, 15 * 60_000)) return loginForm(ctx, 'Zu viele Versuche. Bitte 15 Minuten warten.', 429);
+  const client = useAppStart(ctx.params.token);
+  if (!client) return startPage(ctx);
+  createAppSession(ctx.res, ctx.req, client.id);
+  redirect(ctx.res, '/app');
+}
+
 function logout(ctx) {
   headers(ctx.res);
   const session = appSession(ctx.req);
@@ -168,7 +189,7 @@ function home(ctx, client) {
   const hours = parseHoursJson(client.opening_hours_json);
   const noHours = WEEKDAY_ORDER.every((k) => !hours[k]);
   const noServices = !get('SELECT 1 AS x FROM services WHERE client_id = ? AND active = 1', client.id);
-  const link = `${config.baseUrl}/b/${client.slug}`;
+  const link = `${linkBase(ctx.req)}/b/${client.slug}`;
   shell(
     ctx,
     client.name,
@@ -449,7 +470,7 @@ function accountPage(ctx, client) {
     <section class="ap-card"><h2>${client.name}</h2>
       <p>Benutzername: <strong>${info?.username || ''}</strong><br>
       Status: <strong>${st.status === 'ueberfaellig' ? 'Zahlung offen' : st.status === 'test' ? 'Probezeit' : 'Aktiv'}</strong>${client.paid_until ? html` · läuft bis ${formatDateDE(client.paid_until)}` : ''}</p>
-      <p class="small">Buchungsseite: <a href="/b/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/b/${client.slug}</a>${meta.site_enabled === '1' ? html`<br>Website: <a href="/w/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/w/${client.slug}</a>` : ''}</p>
+      <p class="small">Buchungsseite: <a href="/b/${client.slug}" target="_blank" rel="noopener">${linkBase(ctx.req)}/b/${client.slug}</a>${meta.site_enabled === '1' ? html`<br>Website: <a href="/w/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/w/${client.slug}</a>` : ''}</p>
       <p class="muted small">Fragen zu Vertrag, Rechnung oder Technik: ${agencyContact()}</p></section>
     <section class="ap-card" id="sprache"><h2>Sprache</h2>${langPicker('/app/konto')}</section>
     <section class="ap-card"><h2>Passwort ändern</h2>

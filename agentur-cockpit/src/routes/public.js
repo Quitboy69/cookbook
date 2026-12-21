@@ -1,8 +1,9 @@
 import { config } from '../config.js';
-import { all, get, logEvent } from '../db.js';
+import { all, get, isDemoClient, logEvent } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, diffDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, textToHtml } from '../lib/html.js';
 import { clientIp, CORS_HEADERS, int, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { linkBase } from '../lib/lan.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl, createBooking } from '../services/bookings.js';
@@ -74,6 +75,7 @@ function widgetConfig(ctx) {
   if (!st.running) return json(ctx, { active: false, name: client.name, phone: client.phone || null });
   const s = getSettings();
   const services = clientServices(client.id, { onlyActive: true });
+  const base = linkBase(ctx.req);
   json(ctx, {
     active: true,
     demo: st.status === 'test',
@@ -84,8 +86,8 @@ function widgetConfig(ctx) {
     greeting: client.greeting || `Hallo! Willkommen bei ${client.name}.`,
     hours: hoursSummary(client),
     services: services.map((sv) => ({ id: sv.id, name: sv.name, duration: sv.duration_min, price: sv.price_cents, description: sv.description || '' })),
-    privacyUrl: client.privacy_url || `${config.baseUrl}/b/${client.slug}/datenschutz`,
-    pageUrl: `${config.baseUrl}/b/${client.slug}`,
+    privacyUrl: client.privacy_url || `${base}/b/${client.slug}/datenschutz`,
+    pageUrl: `${base}/b/${client.slug}`,
     branding: s.widget_branding === '1' ? { name: s.agency_name, url: s.agency_website || null } : null,
     ai: aiEnabled(),
     waitlist: retterConfig(client).on,
@@ -135,7 +137,7 @@ function widgetSlots(ctx) {
   json(ctx, { date, label: formatDateDE(date, { weekday: true }), slots });
 }
 
-export const bookingAnswer = (booking) => ({
+export const bookingAnswer = (booking, base) => ({
   ok: true,
   booking: {
     service: booking.service_name,
@@ -143,15 +145,14 @@ export const bookingAnswer = (booking) => ({
     label: formatDateDE(booking.date, { weekday: true }),
     start: booking.start,
     end: booking.end,
-    cancelUrl: cancelUrl(booking),
+    cancelUrl: cancelUrl(booking, base),
   },
 });
 
 /** Gemeinsame Pruefungen fuer Formulare des Assistenten: Spam-Falle, Zustimmung, verstaendliche Fehler. */
 function widgetForm(ctx, action) {
-  if (limited(ctx, 'book', 10, 60 * 60_000)) return;
   const client = loadForBooking(ctx);
-  if (!client) return;
+  if (!client || limited(ctx, 'book', isDemoClient(client.id) ? 120 : 10, 60 * 60_000)) return;
   const b = ctx.body || {};
   if (b.website) return json(ctx, { error: 'Abgelehnt' }, 400); // Honeypot gegen Spam-Bots
   if (!b.consent) return json(ctx, { error: 'Bitte der Datenverarbeitung zustimmen.' }, 400);
@@ -164,14 +165,14 @@ function widgetForm(ctx, action) {
 }
 
 /** Antwort samt passender freier Termine in der Naehe (nur wenn der Betrieb im Stadt-Netzwerk mitmacht). */
-const withCombo = (client, booking) => ({ ...bookingAnswer(booking), combo: comboLinks(client, booking) });
+const withCombo = (ctx, client, booking) => ({ ...bookingAnswer(booking, linkBase(ctx.req)), combo: comboLinks(client, booking) });
 
 function widgetBook(ctx) {
-  widgetForm(ctx, (client, b) => withCombo(client, createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' })));
+  widgetForm(ctx, (client, b) => withCombo(ctx, client, createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' })));
 }
 
 function widgetBlitz(ctx) {
-  widgetForm(ctx, (client, b) => withCombo(client, bookBlitz(client, b)));
+  widgetForm(ctx, (client, b) => withCombo(ctx, client, bookBlitz(client, b)));
 }
 
 function widgetWaitlist(ctx) {
@@ -195,7 +196,7 @@ async function widgetQuestion(ctx) {
 // ---------------------------------------------------------------------------
 // Buchungsseite (Mini-Website fuer den Kunden)
 // ---------------------------------------------------------------------------
-function publicShell(client, { title, body, robots = 'index' }) {
+function publicShell(client, { title, body, robots = 'index', cls = '' }) {
   const color = /^#[0-9a-f]{6}$/i.test(client.brand_color || '') ? client.brand_color : '#4f46e5';
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -204,7 +205,7 @@ function publicShell(client, { title, body, robots = 'index' }) {
 <meta name="robots" content="${robots}">
 <meta property="og:title" content="${client.name} – Termin online buchen">
 <link rel="stylesheet" href="/assets/public.css">
-</head><body style="--brand:${color}">
+</head><body class="${cls}" style="--brand:${color}">
 ${body}
 <footer class="pfoot">
   <a href="/b/${client.slug}">Start</a> · <a href="/b/${client.slug}/impressum">Impressum</a> · <a href="${client.privacy_url || `/b/${client.slug}/datenschutz`}">Datenschutz</a>
@@ -230,7 +231,8 @@ function bookingPage(ctx) {
     }));
   }
 
-  const body = html`
+  const demo = isDemoClient(client.id);
+  const body = html`${demo ? html`<p class="demo-hinweis">Vorführung: Alle Buchungen hier sind Beispiele.</p>` : ''}
   <header class="hero">
     <p class="cat">${CATEGORIES[client.category]?.label || ''}${client.city ? ` in ${client.city}` : ''}</p>
     <h1>${client.name}</h1>
@@ -259,7 +261,7 @@ function bookingPage(ctx) {
     </div>
   </main>
   <script src="/widget.js" data-key="${client.bot_key}" data-inline="#widget-inline" data-source="seite" async></script>`;
-  sendHtml(ctx.res, publicShell(client, { title: `${client.name} – Termin online buchen`, body }));
+  sendHtml(ctx.res, publicShell(client, { title: `${client.name} – Termin online buchen`, body, robots: demo ? 'noindex, nofollow' : 'index', cls: demo && ctx.query.get('buehne') ? 'kompakt' : '' }));
 }
 
 function imprintPage(ctx) {

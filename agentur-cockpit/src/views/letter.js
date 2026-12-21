@@ -1,4 +1,4 @@
-import { html } from '../lib/html.js';
+import { html, raw } from '../lib/html.js';
 
 /**
  * Briefkopf fuer Rechnung und Angebot (DIN-5008-artig).
@@ -19,3 +19,6 @@ export function letterHead(s) {
 export function recipientBlock(r = {}) {
   return html`<div class="to">${lines([r.name, r.contact_person, r.street, filled([r.postcode, r.city]).join(' ')])}</div>`;
 }
+
+/** Gespeicherte Unterschrift als Bild. Der Pfad wurde beim Speichern geprueft (nur Zahlen und M/L/Q). */
+export const signature = (q) => (q.signature ? raw(`<svg class="unterschrift" viewBox="0 0 600 200" role="img" aria-label="Unterschrift"><path d="${q.signature}" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`) : '');

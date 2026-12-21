@@ -105,3 +105,24 @@ export function appCsrfValid(sessionId, token) {
   const expected = appCsrf(sessionId);
   return token.length === expected.length && timingSafeEqual(Buffer.from(token), Buffer.from(expected));
 }
+
+// Einmal-Anmeldung per QR-Code: gilt 20 Minuten und genau einmal, liegt nur im Arbeitsspeicher.
+const starts = new Map();
+const START_MS = 20 * 60_000;
+
+export function createAppStart(clientId) {
+  const token = randomBytes(18).toString('base64url');
+  for (const [key, s] of starts) if (s.until < Date.now() || s.clientId === clientId) starts.delete(key);
+  starts.set(token, { clientId, until: Date.now() + START_MS });
+  return token;
+}
+export const peekAppStart = (token) => {
+  const s = starts.get(String(token));
+  return s && s.until > Date.now() ? get('SELECT * FROM clients WHERE id = ?', s.clientId) || null : null;
+};
+/** Einloesen: gibt die Firma zurueck, danach ist der Code wertlos. */
+export function useAppStart(token) {
+  const client = peekAppStart(token);
+  starts.delete(String(token));
+  return client;
+}

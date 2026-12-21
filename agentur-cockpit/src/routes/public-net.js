@@ -9,6 +9,7 @@ import { getSessionId } from '../lib/auth.js';
 import { addDays, diffDays, formatDateDE, isDateString, nowInTz, toMinutes } from '../lib/dates.js';
 import { html, money, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { linkBase } from '../lib/lan.js';
 import { BookingError, cancelUrl, createBooking } from '../services/bookings.js';
 import { cityFile } from '../services/city.js';
 import { customerEvent } from '../services/ics.js';
@@ -275,7 +276,7 @@ function heuteBook(ctx) {
     const client = netShop(b.slug, { demo: a.demo });
     if (!client) throw new BookingError('Dieser Betrieb ist gerade nicht online buchbar.');
     const booking = b.gap_id ? bookBlitz(client, b) : createBooking(client, b, { source: 'heute' });
-    return { ...bookingAnswer(booking), shop: client.name, calendar: `/termin/${booking.cancel_token}.ics`, route: routeUrl(client), combo: comboLinks(client, booking) };
+    return { ...bookingAnswer(booking, linkBase(ctx.req)), shop: client.name, calendar: `/termin/${booking.cancel_token}.ics`, route: routeUrl(client), combo: comboLinks(client, booking) };
   });
 }
 
@@ -294,7 +295,7 @@ function heutePlan(ctx) {
 function heuteCombo(ctx) {
   netForm(ctx, (b, a) => ({
     ok: true,
-    bookings: bookCombo(b, { demo: a.demo }).map(({ client, booking }) => ({ shop: client.name, ...bookingAnswer(booking).booking, calendar: `/termin/${booking.cancel_token}.ics` })),
+    bookings: bookCombo(b, { demo: a.demo }).map(({ client, booking }) => ({ shop: client.name, ...bookingAnswer(booking, linkBase(ctx.req)).booking, calendar: `/termin/${booking.cancel_token}.ics` })),
   }));
 }
 

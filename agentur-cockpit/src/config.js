@@ -84,11 +84,29 @@ function value(settingKey, fallback = '') {
 
 const isFalse = (v) => v === '0' || v === 'false';
 
+/** Zeigt diese Adresse nur auf den eigenen Computer? */
+export function isLocalUrl(url) {
+  try {
+    const host = new URL(url).hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.local');
+  } catch {
+    return true;
+  }
+}
+
+let runtimeBase = '';
+/** Vom Online-Schalter: voruebergehende oeffentliche Adresse. Eine eigene Domain in den Einstellungen hat Vorrang. */
+export function setRuntimeBase(url) {
+  runtimeBase = String(url || '').replace(/\/+$/, '');
+}
+
 export const config = {
   port: Number(env.PORT || 3000),
   host: env.HOST || '127.0.0.1',
   get baseUrl() {
-    return value('base_url', `http://localhost:${this.port}`).trim().replace(/\/+$/, '');
+    const fixed = value('base_url').trim().replace(/\/+$/, '');
+    if (fixed && !isLocalUrl(fixed)) return fixed;
+    return runtimeBase || fixed || `http://localhost:${this.port}`;
   },
   trustProxy: env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true',
   dataDir,
@@ -145,11 +163,4 @@ export const config = {
 };
 
 /** Zeigt die oeffentliche Adresse nur auf diesen PC (Kunden-Bots dann nicht erreichbar)? */
-export function baseUrlIsLocal() {
-  try {
-    const host = new URL(config.baseUrl).hostname;
-    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.local');
-  } catch {
-    return true;
-  }
-}
+export const baseUrlIsLocal = () => isLocalUrl(config.baseUrl);

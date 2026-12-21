@@ -398,8 +398,18 @@ function migrate(db) {
   addColumn('bookings', 'price_cents', 'INTEGER'); // Preis zum Zeitpunkt der Buchung (mit Vorteil)
   addColumn('bookings', 'gap_id', 'INTEGER'); // gerettete Luecke
   addColumn('bookings', 'combo', 'TEXT'); // gemeinsame Kennung von Kombi-Terminen (ohne Bezug zum anderen Betrieb)
+  addColumn('products', 'hint', 'TEXT'); // Notiz nur fuer die Agentur
+  addColumn('quotes', 'signed_name', 'TEXT');
+  addColumn('quotes', 'signature', 'TEXT'); // Unterschrift als SVG-Pfad
+  addColumn('quotes', 'signed_at', 'TEXT');
+  addColumn('quotes', 'token', 'TEXT'); // Link zum Unterschreiben (/angebot/<token>)
   addColumn('clients', 'lat', 'REAL');
   addColumn('clients', 'lon', 'REAL');
+  // Frueher war Deutschland voreingestellt. Vierstellige Postleitzahlen gibt es dort nicht: Oesterreich, sonst stehen
+  // der falsche Steuerhinweis auf Rechnungen und die falsche Vorwahl in WhatsApp-Links.
+  db.exec(`UPDATE settings SET value = 'AT' WHERE key = 'country' AND value = 'DE' AND EXISTS (SELECT 1 FROM settings WHERE key = 'agency_postcode' AND trim(value) GLOB '[1-9][0-9][0-9][0-9]');
+    UPDATE settings SET value = 'Europe/Vienna' WHERE key = 'default_timezone' AND value = 'Europe/Berlin' AND EXISTS (SELECT 1 FROM settings WHERE key = 'country' AND value = 'AT');
+    UPDATE clients SET timezone = 'Europe/Vienna' WHERE timezone = 'Europe/Berlin' AND trim(postcode) GLOB '[1-9][0-9][0-9][0-9]'`);
 }
 
 let db = null;
@@ -429,15 +439,17 @@ export const all = (sql, ...params) => stmt(sql).all(...params);
 export const get = (sql, ...params) => stmt(sql).get(...params);
 export const run = (sql, ...params) => stmt(sql).run(...params);
 
+/** Gehoert dieser Betrieb zu einer Vorfuehrung? */
+export const isDemoClient = (id) => Boolean(get("SELECT 1 AS x FROM client_meta WHERE client_id = ? AND key = 'demo' AND value = '1'", id));
+/** Alle echten Kunden ohne die Betriebe aus Vorfuehrungen – fuer Zahlen, Listen und Auswertungen: `client_id IN ${REAL_CLIENTS}`. */
+export const REAL_CLIENTS = "(SELECT id FROM clients WHERE id NOT IN (SELECT client_id FROM client_meta WHERE key = 'demo' AND value = '1'))";
+
 let txDepth = 0;
 
 /**
  * Fuehrt fn (synchron) in einer Transaktion aus. Verschachtelt nutzbar:
  * innere Aufrufe werden zu SAVEPOINTs, ein Fehler rollt nur ihren Teil zurueck.
  */
-/** Alle echten Kunden ohne die Betriebe aus Vorfuehrungen – fuer Zahlen, Listen und Auswertungen: `client_id IN ${REAL_CLIENTS}`. */
-export const REAL_CLIENTS = "(SELECT id FROM clients WHERE id NOT IN (SELECT client_id FROM client_meta WHERE key = 'demo' AND value = '1'))";
-
 export function tx(fn) {
   const c = conn();
   const nested = txDepth > 0;

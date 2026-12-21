@@ -92,7 +92,7 @@ export function hoursSummary(client) {
 }
 
 /** Neuen Kunden anlegen (startet in der Probezeit). */
-export function createClient(data, { withTemplates = true } = {}) {
+export function createClient(data, { withTemplates = true, demo = false } = {}) {
   const s = getSettings();
   const tz = data.timezone || s.default_timezone || 'Europe/Berlin';
   return tx(() => {
@@ -124,8 +124,30 @@ export function createClient(data, { withTemplates = true } = {}) {
         insertRow('services', { client_id: id, name, duration_min: duration, price_cents: price, sort: i });
       });
     }
-    logEvent('kunde', `Kunde "${data.name}" angelegt (Probezeit)`, { clientId: id });
+    if (demo) insertRow('client_meta', { client_id: id, key: 'demo', value: '1' });
+    else logEvent('kunde', `Kunde "${data.name}" angelegt (Probezeit)`, { clientId: id });
     return id;
+  });
+}
+
+const DEMO_KEYS = "('demo','show_tag','show_absage','show_zahlen','show_pakete')";
+
+/** Offene Vorfuehrung zu diesem Lead (oder undefined). */
+export const demoForLead = (leadId) => get("SELECT c.* FROM clients c JOIN client_meta m ON m.client_id = c.id AND m.key = 'demo' AND m.value = '1' WHERE c.lead_id = ? ORDER BY c.id DESC LIMIT 1", leadId);
+
+/** Aus der Vorfuehrung wird ein echter Kunde: Beispieldaten weg, Einstellungen bleiben. */
+export function adoptDemo(clientId) {
+  const s = getSettings();
+  return tx(() => {
+    for (const table of ['bookings', 'waitlist', 'gaps', 'inquiries', 'executions', 'events']) run(`DELETE FROM ${table} WHERE client_id = ?`, clientId);
+    run(`DELETE FROM client_meta WHERE client_id = ? AND key IN ${DEMO_KEYS}`, clientId);
+    const c = get('SELECT * FROM clients WHERE id = ?', clientId);
+    run(
+      "UPDATE clients SET status = 'test', paid_until = ?, min_notice_hours = 2, plan_name = ?, monthly_price_cents = CASE WHEN monthly_price_cents = 0 THEN ? ELSE monthly_price_cents END, notify_email = CASE WHEN notify_email = '' THEN email ELSE notify_email END, updated_at = datetime('now') WHERE id = ?",
+      addDays(today(c.timezone), Number(s.trial_days) || 14), s.default_plan_name || 'Starter', Number(s.default_price_cents) || 0, clientId,
+    );
+    logEvent('kunde', `Kunde "${c.name}" aus der Vorführung übernommen`, { clientId, leadId: c.lead_id });
+    return clientId;
   });
 }
 
@@ -134,8 +156,8 @@ export function convertLead(leadId) {
   const lead = get('SELECT * FROM leads WHERE id = ?', leadId);
   if (!lead) throw new Error('Lead nicht gefunden');
   if (lead.client_id && get('SELECT id FROM clients WHERE id = ?', lead.client_id)) return lead.client_id;
-  const hours = osmOpeningHoursToJson(lead.opening_hours);
-  const id = createClient({
+  const demo = demoForLead(leadId);
+  const id = demo ? adoptDemo(demo.id) : createClient({
     lead_id: lead.id,
     name: lead.name,
     category: lead.category,
@@ -145,7 +167,7 @@ export function convertLead(leadId) {
     phone: lead.phone,
     email: lead.email,
     website: lead.website,
-    opening_hours: hours || DEFAULT_HOURS,
+    opening_hours: osmOpeningHoursToJson(lead.opening_hours) || DEFAULT_HOURS,
   });
   run("UPDATE leads SET client_id = ?, status = CASE WHEN status IN ('gewonnen') THEN status ELSE 'interessiert' END, updated_at = datetime('now') WHERE id = ?", id, leadId);
   return id;

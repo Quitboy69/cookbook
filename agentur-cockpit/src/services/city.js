@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
-import { get } from '../db.js';
+import { REAL_CLIENTS, get } from '../db.js';
 import { getSettings } from '../settings.js';
 import { slugify } from './clients.js';
 import { geocode } from './leadfinder.js';
@@ -360,7 +360,7 @@ const cityDir = () => path.join(config.dataDir, 'stadt');
 /** Welcher Ort? Einstellung "Heute frei" -> Ort der Agentur -> haeufigster Ort der Kunden -> Wels. */
 export function cityName() {
   const s = getSettings();
-  const common = get("SELECT city FROM clients WHERE city != '' GROUP BY city ORDER BY COUNT(*) DESC LIMIT 1")?.city;
+  const common = get(`SELECT city FROM clients WHERE city != '' AND id IN ${REAL_CLIENTS} GROUP BY city ORDER BY COUNT(*) DESC LIMIT 1`)?.city;
   return (s.heute_ort || s.agency_city || common || WELS.name).trim();
 }
 
@@ -397,8 +397,8 @@ export async function downloadCity(centre) {
   return buildCity(tiles, centre);
 }
 
-let running = null;
-let failedAt = 0;
+const running = new Map();
+const failedAt = new Map();
 let memory = null;
 
 function cached(file) {
@@ -409,28 +409,53 @@ function cached(file) {
   return memory;
 }
 
-/** Fertige Stadtdatei (gzip). Laedt beim ersten Mal; klappt das nicht, gibt es null und nach 2 Minuten einen neuen Versuch. load: false = nur, was schon da ist. */
-export async function cityFile({ load = true } = {}) {
-  const name = cityName();
-  const file = path.join(cityDir(), `${slugify(name)}-v${VERSION}.bin.gz`);
+/** Mitte einer gespeicherten Stadtdatei (steht im Kopf der Datei). */
+function headOf(hit) {
+  const data = zlib.gunzipSync(hit.data);
+  return JSON.parse(data.subarray(4, 4 + data.readUInt32LE(0)).toString('utf8'));
+}
+
+/** Liegt der Ort noch gut im Bild der eigenen Stadt? */
+export function inMainCity(place) {
+  const hit = cached(path.join(cityDir(), `${slugify(cityName())}-v${VERSION}.bin.gz`));
+  const at = hit ? headOf(hit) : cityName().toLowerCase() === 'wels' ? WELS : null;
+  if (!at) return false;
+  const north = (place.lat - at.lat) * 111_320;
+  const east = (place.lon - at.lon) * 111_320 * Math.cos((at.lat * Math.PI) / 180);
+  return Math.hypot(north, east) < RADIUS * 0.8;
+}
+
+/**
+ * Fertige Stadtdatei (gzip). Laedt beim ersten Mal; klappt das nicht, gibt es null und nach 2 Minuten einen neuen Versuch.
+ * load: false = nur, was schon da ist. place: { lat, lon, name } = Umgebung eines Betriebs, der ausserhalb der eigenen Stadt liegt.
+ */
+export async function cityFile({ load = true, place = null } = {}) {
+  const other = place && Number.isFinite(place.lat) && Number.isFinite(place.lon) && !inMainCity(place);
+  const name = other ? place.name || 'ort' : cityName();
+  // Auf rund 700 m gerundet: Betriebe im selben Ort teilen sich eine Datei
+  const centre = other ? { lat: Math.round(place.lat * 150) / 150, lon: Math.round(place.lon * 100) / 100, name } : null;
+  const prefix = other ? `ort-${slugify(name)}-${centre.lat.toFixed(3)}-${centre.lon.toFixed(2)}-v` : `${slugify(name)}-v`;
+  const file = path.join(cityDir(), `${prefix}${VERSION}.bin.gz`);
   const hit = cached(file);
   if (!load || (hit && hit.age < MAX_AGE_DAYS)) return hit;
-  if (Date.now() - failedAt < 120_000) return hit;
-  running ||= (async () => {
-    try {
-      const data = zlib.gzipSync(await downloadCity(await centreOf(name)), { level: 9 });
-      mkdirSync(cityDir(), { recursive: true });
-      for (const old of readdirSync(cityDir())) if (old.startsWith(`${slugify(name)}-v`)) rmSync(path.join(cityDir(), old));
-      writeFileSync(file, data);
-      memory = null;
-      return cached(file);
-    } catch (err) {
-      failedAt = Date.now();
-      console.warn('[stadt]', err.message);
-      return hit;
-    } finally {
-      running = null;
-    }
-  })();
-  return running;
+  if (Date.now() - (failedAt.get(file) || 0) < 120_000) return hit;
+  if (!running.has(file)) {
+    running.set(file, (async () => {
+      try {
+        const data = zlib.gzipSync(await downloadCity(centre || (await centreOf(name))), { level: 9 });
+        mkdirSync(cityDir(), { recursive: true });
+        for (const old of readdirSync(cityDir())) if (old.startsWith(prefix)) rmSync(path.join(cityDir(), old));
+        writeFileSync(file, data);
+        memory = null;
+        return cached(file);
+      } catch (err) {
+        failedAt.set(file, Date.now());
+        console.warn('[stadt]', err.message);
+        return hit;
+      } finally {
+        running.delete(file);
+      }
+    })());
+  }
+  return running.get(file);
 }

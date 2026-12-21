@@ -4,13 +4,13 @@ import { addDays, diffDays, formatDateDE, formatTimestampDE, isDateString, today
 import { html, money, parseMoney, raw, textToHtml } from '../lib/html.js';
 import { int, redirectMsg, send, sendHtml, str } from '../lib/http.js';
 import { WORKFLOWS, formatDuration, recentExecutions, systemOverview, webhookUrls, workflowStats } from '../services/automations.js';
-import { AREAS, BILLING, QUOTE_STATUS, acceptQuote, createQuote, ensureDefaultProducts, formatValidUntil, products, quoteItems, quoteRecipient, quoteTotals } from '../services/catalog.js';
+import { AREAS, BILLING, QUOTE_STATUS, acceptQuote, createQuote, ensureDefaultProducts, formatValidUntil, products, quoteItems, quoteRecipient, quoteToken, quoteTotals } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS, listInquiries } from '../services/inquiries.js';
 import { mailConfigured, sendMail } from '../services/notify.js';
 import { TASK_AREAS, TASK_PRIORITY, TASK_STATUS, TASK_TEMPLATES, applyTemplate, createTask, listTasks } from '../services/tasks.js';
 import { config } from '../config.js';
 import { getSettings, smallBusinessNote, teamMembers } from '../settings.js';
-import { letterHead, recipientBlock } from '../views/letter.js';
+import { letterHead, recipientBlock, signature } from '../views/letter.js';
 import { csrfField, empty, input, page, postButton, select, textarea } from '../views/layout.js';
 
 export function registerBusiness(r) {
@@ -62,7 +62,7 @@ function catalogPage(ctx) {
           <td><select ${f} name="billing">${Object.entries(BILLING).map(([k, l]) => html`<option value="${k}" ${k === p.billing ? raw('selected') : ''}>${l}</option>`)}</select></td>
           <td><input ${f} name="price" value="${money(p.price_cents, { withSymbol: false })}" size="8"></td>
           <td>${area === 'social' ? html`<input ${f} name="quota" type="number" min="0" value="${p.quota ?? ''}" style="width:4.5rem">` : html`<input ${f} type="hidden" name="quota" value="">–`}</td>
-          <td><textarea ${f} name="description" rows="2">${p.description || ''}</textarea></td>
+          <td><textarea ${f} name="description" rows="2">${p.description || ''}</textarea>${p.hint ? html`<small class="muted">Intern: ${p.hint}</small>` : ''}</td>
           <td><input ${f} type="checkbox" name="active" value="1" ${p.active ? raw('checked') : ''}></td>
           <td><form id="pf${p.id}" method="post" action="/admin/leistungen/${p.id}">${csrfField(ctx)}<button class="btn small">Speichern</button></form></td></tr>`;
         })}
@@ -209,7 +209,8 @@ function quoteView(ctx) {
 <div class="noprint bar"><button onclick="window.print()">Drucken / als PDF speichern</button> <a href="/admin/angebote">← Angebote</a>
   <span style="color:#cfd3e6">Status: ${QUOTE_STATUS[q.status]}</span>
   ${q.status !== 'angenommen'
-    ? html`<form method="post" action="/admin/angebote/${q.id}/senden" style="display:inline">${csrfField(ctx)}<button>${mailConfigured() && rec.email ? 'Per E-Mail senden' : 'Als gesendet markieren'}</button></form>
+    ? html`<a href="/angebot/${quoteToken(q.id)}" target="_blank">Online unterschreiben</a>
+      <form method="post" action="/admin/angebote/${q.id}/senden" style="display:inline">${csrfField(ctx)}<button>${mailConfigured() && rec.email ? 'Per E-Mail senden' : 'Als gesendet markieren'}</button></form>
       <form method="post" action="/admin/angebote/${q.id}/annehmen" style="display:inline" onsubmit="return confirm('Angebot annehmen? Monatliche Positionen kommen ins Abo, einmalige werden als offene Rechnung erstellt.')">${csrfField(ctx)}<button style="background:#0f8a5f">✓ Angenommen</button></form>
       <form method="post" action="/admin/angebote/${q.id}/status" style="display:inline">${csrfField(ctx)}<input type="hidden" name="status" value="abgelehnt"><button style="background:#6b7185">Abgelehnt</button></form>`
     : html`<a href="/admin/kunden/${q.client_id}">→ zum Kunden</a>`}
@@ -226,12 +227,14 @@ ${ctx.query.get('err') ? html`<p class="noprint" style="text-align:center;backgr
   <table class="items"><thead><tr><th>Leistung</th><th class="num">Menge</th><th class="nowrap">Abrechnung</th><th class="right">Betrag</th></tr></thead><tbody>
     ${items.map((i) => html`<tr><td><strong>${i.name}</strong>${i.description ? html`<br><small>${i.description}</small>` : ''}</td><td class="num">${i.qty || 1}</td><td class="nowrap">${BILLING[i.billing]}</td><td class="right">${money(i.price_cents * (i.qty || 1))}</td></tr>`)}
   </tbody><tfoot>
-    <tr class="total"><td colspan="3">Einmalig</td><td class="right">${money(t.once)}</td></tr>
-    <tr class="total"><td colspan="3">Monatlich (monatlich kündbar)</td><td class="right">${money(t.monthly)}</td></tr>
+    ${t.once || !t.monthly ? html`<tr class="total"><td colspan="3">Einmalig</td><td class="right">${money(t.once)}</td></tr>` : ''}
+    ${t.monthly ? html`<tr class="total"><td colspan="3">Monatlich (monatlich kündbar)</td><td class="right">${money(t.monthly)}</td></tr>` : ''}
   </tfoot></table>
   <p>${small ? smallBusinessNote(s) : 'Alle Preise zuzüglich der gesetzlichen Umsatzsteuer.'}</p>
-  <p>Zur Annahme genügt eine kurze Antwort per E-Mail oder Ihre Unterschrift:</p>
-  <p style="margin-top:2.5rem">______________________________<br><small>Datum, Unterschrift ${rec.name || ''}</small></p>
+  ${q.signature
+    ? html`<p>Angenommen und unterschrieben:</p><p>${signature(q)}<small>${formatDateDE(q.signed_at.slice(0, 10))}, ${q.signed_name}, ${rec.name || ''}</small></p>`
+    : html`<p>Zur Annahme genügt eine kurze Antwort per E-Mail oder Ihre Unterschrift:</p>
+  <p style="margin-top:2.5rem">______________________________<br><small>Datum, Unterschrift ${rec.name || ''}</small></p>`}
   <footer class="inv-foot"><div>${s.agency_name}<br>${s.owner_name}</div><div>${s.tax_number ? html`Steuernr.: ${s.tax_number}<br>` : ''}${s.vat_id ? html`USt-IdNr.: ${s.vat_id}` : ''}</div><div>${s.bank_name}<br>${s.iban ? html`IBAN: ${s.iban}` : ''}</div></footer>
 </article></body></html>`;
   sendHtml(ctx.res, out);
@@ -289,8 +292,8 @@ function inquiriesPage(ctx) {
   const status = INQUIRY_STATUS[ctx.query.get('status')] ? ctx.query.get('status') : '';
   const clientId = int(ctx.query.get('kunde'), 0) || null;
   const list = listInquiries({ clientId, status });
-  const counts = get("SELECT COUNT(*) AS n, SUM(status='neu') AS neu, SUM(urgent=1 AND status!='erledigt') AS dringend, SUM(substr(created_at,1,7)=?) AS monat FROM inquiries", today().slice(0, 7));
-  const byCat = all("SELECT category, COUNT(*) AS n FROM inquiries WHERE created_at >= datetime('now','-30 days') GROUP BY category ORDER BY n DESC");
+  const counts = get(`SELECT COUNT(*) AS n, SUM(status='neu') AS neu, SUM(urgent=1 AND status!='erledigt') AS dringend, SUM(substr(created_at,1,7)=?) AS monat FROM inquiries WHERE client_id IN ${REAL_CLIENTS}`, today().slice(0, 7));
+  const byCat = all(`SELECT category, COUNT(*) AS n FROM inquiries WHERE created_at >= datetime('now','-30 days') AND client_id IN ${REAL_CLIENTS} GROUP BY category ORDER BY n DESC`);
   const body = html`<section class="kpis">
     <div class="kpi"><span>Neu</span><strong>${counts.neu || 0}</strong></div>
     <div class="kpi ${counts.dringend ? 'warn' : ''}"><span>Dringend offen</span><strong>${counts.dringend || 0}</strong></div>
@@ -510,7 +513,7 @@ function automationsPage(ctx) {
 const EXPORTS = {
   'leads.csv': () => all('SELECT id, name, category, street, postcode, city, phone, email, website, status, web_score, lead_score, has_booking, booking_provider, source, created_at FROM leads ORDER BY id'),
   'kunden.csv': () => all(`SELECT id, name, category, contact_person, street, postcode, city, phone, email, website, plan_name, monthly_price_cents, status, paid_until, created_at FROM clients WHERE id IN ${REAL_CLIENTS} ORDER BY id`),
-  'anfragen.csv': () => all('SELECT i.id, c.name AS kunde, i.name, i.email, i.phone, i.category, i.urgent, i.status, i.source, i.message, i.created_at FROM inquiries i JOIN clients c ON c.id = i.client_id WHERE i.anonymized = 0 ORDER BY i.id'),
+  'anfragen.csv': () => all(`SELECT i.id, c.name AS kunde, i.name, i.email, i.phone, i.category, i.urgent, i.status, i.source, i.message, i.created_at FROM inquiries i JOIN clients c ON c.id = i.client_id WHERE i.anonymized = 0 AND c.id IN ${REAL_CLIENTS} ORDER BY i.id`),
   'buchungen.csv': () => all(`SELECT b.id, c.name AS kunde, b.service_name, b.date, b.start, b.end, b.customer_name, b.customer_phone, b.customer_email, b.status, b.attendance, b.source FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.anonymized = 0 AND c.id IN ${REAL_CLIENTS} ORDER BY b.date, b.start`),
   'aufgaben.csv': () => all('SELECT t.id, c.name AS kunde, t.area, t.title, t.status, t.priority, t.assignee, t.due_date, t.created_at FROM tasks t LEFT JOIN clients c ON c.id = t.client_id ORDER BY t.id'),
   'zahlungen.csv': () => all('SELECT p.id, c.name AS kunde, p.invoice_no, p.amount_cents, p.paid_at, p.period_from, p.period_to, p.method, p.open, p.settled_on FROM payments p JOIN clients c ON c.id = p.client_id ORDER BY p.id'),

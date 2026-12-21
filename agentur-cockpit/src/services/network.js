@@ -149,6 +149,8 @@ export const isDropOff = (client, service) => Boolean(DROP_OFF[client.category]?
 
 /** Branchen, die sich gut verbinden lassen (nichts Medizinisches). */
 const PARTNERS = new Set(['friseur', 'kosmetik', 'nagelstudio', 'massage', 'restaurant', 'fotograf']);
+/** Welche Branchen passen zu dieser? Wer etwas abgibt, sucht etwas fuer die Wartezeit – und umgekehrt. */
+export const comboPartners = (category) => new Set([...PARTNERS, ...(PARTNERS.has(category) ? Object.keys(DROP_OFF) : [])]);
 const HANDOVER_MIN = 5; // abgeben, bezahlen, Jacke anziehen
 const MAX_WALK_MIN = 20;
 const AFTER_WINDOW_MIN = 120;

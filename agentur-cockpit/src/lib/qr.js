@@ -242,5 +242,5 @@ export function qrSvg(text, { dark = '#1d0f38', light = '#fffdf8', label = 'QR-C
     .map(([x, y]) => `<path fill-rule="evenodd" d="M${x + 2} ${y}h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm.2 1a1.2 1.2 0 0 0-1.2 1.2v2.6a1.2 1.2 0 0 0 1.2 1.2h2.6a1.2 1.2 0 0 0 1.2-1.2v-2.6a1.2 1.2 0 0 0-1.2-1.2z"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".9"/>`)
     .join('');
   const esc = String(label).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  return `<svg class="qr" viewBox="-4 -4 ${size + 8} ${size + 8}" role="img" aria-label="${esc}"><rect x="-4" y="-4" width="${size + 8}" height="${size + 8}" rx="3" fill="${light}"/><path d="${dots}" stroke="${dark}" stroke-width=".94" stroke-linecap="round" fill="none"/><g fill="${dark}">${eyes}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="qr" viewBox="-4 -4 ${size + 8} ${size + 8}" role="img" aria-label="${esc}"><rect x="-4" y="-4" width="${size + 8}" height="${size + 8}" rx="3" fill="${light}"/><path d="${dots}" stroke="${dark}" stroke-width=".94" stroke-linecap="round" fill="none"/><g fill="${dark}">${eyes}</g></svg>`;
 }

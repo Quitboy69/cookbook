@@ -1,7 +1,7 @@
 // Automationen wie in n8n/Make: Ausfuehrungsprotokoll, Webhook-Trigger, Weiterleitung an andere Tools.
 import { randomBytes } from 'node:crypto';
 import { config } from '../config.js';
-import { all, get, insertRow, run } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
 
@@ -129,7 +129,7 @@ export function systemOverview(days = 7) {
 
 export function recentExecutions(limit = 40) {
   return all(
-    'SELECT e.*, c.name AS client_name FROM executions e LEFT JOIN clients c ON c.id = e.client_id ORDER BY e.id DESC LIMIT ?',
+    `SELECT e.*, c.name AS client_name FROM executions e LEFT JOIN clients c ON c.id = e.client_id WHERE e.client_id IS NULL OR e.client_id IN ${REAL_CLIENTS} ORDER BY e.id DESC LIMIT ?`,
     limit,
   );
 }

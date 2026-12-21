@@ -6,7 +6,7 @@ import { html, money, parseMoney } from '../lib/html.js';
 import { redirectMsg, sendHtml, str } from '../lib/http.js';
 import { BUDGET_CATEGORIES, areaDistribution, budgetOverview, geoDistribution, newClientsPerMonth, planCalc, planDistribution, revenueSeries, saasKpis } from '../services/analytics.js';
 import { PAYMENT_METHODS, STATUS_LABELS, serviceState } from '../services/billing.js';
-import { AREAS, clientItems, settleInvoice } from '../services/catalog.js';
+import { AREAS, clientItems, quoteItems, settleInvoice } from '../services/catalog.js';
 import { barChart, donut, lineChart, progress } from '../views/charts.js';
 import { letterHead, recipientBlock } from '../views/letter.js';
 import { aiEnabled } from '../services/ai.js';
@@ -140,7 +140,7 @@ function finance(ctx) {
     ${payments.length
       ? html`<div class="table-wrap"><table class="table"><thead><tr><th>Datum</th><th>Kunde</th><th>Leistung</th><th>Art</th><th>Betrag</th><th>Status</th><th>Rechnung</th></tr></thead><tbody>
         ${payments.map((p) => html`<tr><td>${formatDateDE(p.paid_at)}</td><td><a href="/admin/kunden/${p.client_id}#abo">${p.client_name}</a></td>
-          <td><small>${p.period_from ? html`Abo ${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}` : invoiceItems(p).map((i) => i.name).join(', ') || 'Einmal-Leistung'}</small></td><td><small>${p.method}</small></td><td>${money(p.amount_cents)}</td>
+          <td><small>${quoteItems(p).map((i) => i.name).join(', ') || (p.period_from ? html`Abo ${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}` : 'Einmal-Leistung')}</small></td><td><small>${p.method}</small></td><td>${money(p.amount_cents)}</td>
           <td>${p.open ? html`<span class="badge s-ueberfaellig">offen</span>` : html`<span class="badge s-aktiv">bezahlt</span>`}</td>
           <td>${p.invoice_no ? html`<a href="/admin/rechnung/${p.id}" target="_blank">${p.invoice_no}</a>` : '–'}</td></tr>`)}
       </tbody></table></div>`
@@ -148,14 +148,6 @@ function finance(ctx) {
     <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).join(' · ')}. Der Bot läuft nur bei Probezeit, Aktiv oder Überfällig (Kulanzfrist).</p>
   </section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Finanzen', active: 'finanzen', body }));
-}
-
-function invoiceItems(p) {
-  try {
-    return JSON.parse(p.items_json || '[]');
-  } catch {
-    return [];
-  }
 }
 
 function settle(ctx) {
@@ -188,9 +180,9 @@ function invoice(ctx) {
   const vat = gross - net;
   const due = addDays(p.paid_at, Number(s.payment_terms_days) || 14);
   const toNet = (cents) => (small ? cents : Math.round(cents / (1 + rate / 100)));
-  const items = invoiceItems(p);
+  const items = quoteItems(p);
   let lines;
-  if (!p.period_from && items.length) {
+  if (items.length) {
     lines = items.map((i) => ({ name: `${i.name}${(i.qty || 1) > 1 ? ` (${i.qty} × ${money(i.price_cents)})` : ''}`, sub: [i.description, p.note].filter(Boolean).join(' · '), net: toNet(i.price_cents * (i.qty || 1)) }));
     const diff = net - lines.reduce((n, l) => n + l.net, 0); // Rundungsdifferenz auf erste Zeile
     if (lines.length) lines[0].net += diff;

@@ -34,3 +34,10 @@ a { color: var(--brand); }
 .small { font-size: .85rem; }
 .muted { color: #6b7185; }
 @media (max-width: 760px) { .pgrid { grid-template-columns: 1fr; } .hero { padding: 2.5rem 1rem 4rem; } }
+/* Buchungsseite einer Vorfuehrung */
+.demo-hinweis { margin: 0; padding: .55rem 1rem; background: #ffd28a; color: #3a2500; text-align: center; font-size: .85rem; font-weight: 600; }
+.kompakt .hero { padding: 1.3rem 1rem 1.2rem; }
+.kompakt .hero h1 { font-size: 1.35rem; margin: .1rem 0 0; }
+.kompakt .hero-actions, .kompakt .about, .kompakt .pgrid, .kompakt .pfoot, .kompakt .booking-card h2 { display: none; }
+.kompakt .pmain { margin: 0; padding: 0; }
+.kompakt .pcard { padding: .5rem; border-radius: 0; box-shadow: none; margin: 0; }

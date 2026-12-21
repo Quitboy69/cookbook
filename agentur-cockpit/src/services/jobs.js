@@ -9,6 +9,7 @@ import { locateClients } from './network.js';
 import { notifyAdmin } from './notify.js';
 import { anonymizeWaitlist, retterTick } from './retter.js';
 import { getSettings } from '../settings.js';
+import { cleanupShows } from './show.js';
 
 /** Hintergrundaufgaben: laufen automatisch, solange der Server laeuft. */
 export function startJobs() {
@@ -37,6 +38,7 @@ export function startJobs() {
       anonymizeOldBookings(days);
       anonymizeOldInquiries(days);
       anonymizeWaitlist(days);
+      cleanupShows(); // Vorfuehrungen, aus denen nichts wurde
     }),
   );
   const queue = safe('analyse', () => processAnalysisQueue());

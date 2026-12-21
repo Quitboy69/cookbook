@@ -46,6 +46,12 @@ export function revenueSeries(count = 12) {
     ms[0],
   );
   const byMonth = Object.fromEntries(rows.map((r) => [r.m, r]));
+  // Rechnung mit erstem Monat und einmaligen Leistungen: den einmaligen Teil richtig zuordnen
+  for (const p of all("SELECT items_json, substr(COALESCE(settled_on, paid_at),1,7) AS m FROM payments WHERE open = 0 AND period_from IS NOT NULL AND items_json IS NOT NULL AND substr(COALESCE(settled_on, paid_at),1,7) >= ?", ms[0])) {
+    const once = JSON.parse(p.items_json).filter((i) => !i.abo).reduce((n, i) => n + i.price_cents * (i.qty || 1), 0);
+    byMonth[p.m].abo -= once;
+    byMonth[p.m].einmalig += once;
+  }
   const snaps = Object.fromEntries(all('SELECT * FROM mrr_snapshots WHERE month >= ?', ms[0]).map((r) => [r.month, r]));
   const exp = Object.fromEntries(
     all('SELECT substr(spent_on,1,7) AS m, SUM(amount_cents) AS s FROM expenses WHERE substr(spent_on,1,7) >= ? GROUP BY m', ms[0]).map((r) => [r.m, r.s]),

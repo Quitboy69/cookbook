@@ -20,7 +20,7 @@ export function registerLive(r) {
 }
 
 /** Vorfuehrungen erscheinen nur in der Vorfuehrung selbst, nie bei den echten Ereignissen. */
-const visible = (event) => (event.demo ? null : event);
+const visible = (event) => (event.demo || event.signal ? null : event);
 
 export const jsonScript = (id, data) => raw(`<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`);
 export const MAP_SOURCE = html`<small class="quelle"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>`;

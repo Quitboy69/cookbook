@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { REAL_CLIENTS, all, get, insertRow, logEvent, run, tx } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, isDemoClient, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
 import { publish } from '../lib/live.js';
@@ -140,8 +140,8 @@ export function createBooking(client, input, options = {}) {
   return afterBooking(client, booking, { ms: performance.now() - t0 });
 }
 
-export function cancelUrl(booking) {
-  return `${config.baseUrl}/storno/${booking.cancel_token}`;
+export function cancelUrl(booking, base = config.baseUrl) {
+  return `${base}/storno/${booking.cancel_token}`;
 }
 
 async function notifyBooking(client, b) {
@@ -163,6 +163,7 @@ async function notifyBooking(client, b) {
       replyTo: client.email || undefined,
     });
   }
+  if (isDemoClient(client.id)) return; // Vorfuehrung
   await notifyAdmin(`${rescued ? '💚 Lücke gerettet' : '📅 Neue Buchung'} bei ${client.name}: ${b.service_name}, ${when}`);
 }
 

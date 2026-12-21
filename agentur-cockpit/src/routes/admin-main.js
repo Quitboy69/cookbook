@@ -70,7 +70,7 @@ function bookingsPage(ctx) {
 
 function logPage(ctx) {
   const s = getSettings();
-  const events = all('SELECT * FROM events ORDER BY id DESC LIMIT 200');
+  const events = all(`SELECT * FROM events WHERE client_id IS NULL OR client_id IN ${REAL_CLIENTS} ORDER BY id DESC LIMIT 200`);
   const mails = all('SELECT * FROM outbox ORDER BY id DESC LIMIT 50');
   const body = html`
   <div class="grid2">

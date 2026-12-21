@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { all, get, insertRow, run, updateRow } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, isDemoClient, run, updateRow } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
@@ -40,7 +40,7 @@ function loadClient(ctx) {
 function list(ctx) {
   const clients = all(
     `SELECT c.*, (SELECT COUNT(*) FROM bookings b WHERE b.client_id = c.id AND b.status = 'bestaetigt' AND b.created_at >= datetime('now','-30 days')) AS bookings30
-     FROM clients c ORDER BY CASE c.status WHEN 'ueberfaellig' THEN 0 WHEN 'test' THEN 1 WHEN 'aktiv' THEN 2 WHEN 'pausiert' THEN 3 ELSE 4 END, c.name COLLATE NOCASE`,
+     FROM clients c WHERE c.id IN ${REAL_CLIENTS} ORDER BY CASE c.status WHEN 'ueberfaellig' THEN 0 WHEN 'test' THEN 1 WHEN 'aktiv' THEN 2 WHEN 'pausiert' THEN 3 ELSE 4 END, c.name COLLATE NOCASE`,
   );
   const actions = html`<a class="btn primary" href="/admin/kunden/neu">+ Kunde anlegen</a> <a class="btn" href="/admin/export/kunden.csv" title="Für Excel / Google Sheets">CSV</a>`;
   const body = html`<section class="card">
@@ -111,10 +111,11 @@ function detail(ctx) {
   const snippet = `<script src="${config.baseUrl}/widget.js" data-key="${c.bot_key}" async></script>`;
   const back = `/admin/kunden/${c.id}`;
 
-  const actions = html`<a class="btn" href="/b/${c.slug}" target="_blank">Buchungsseite ansehen ↗</a>
+  const demo = isDemoClient(c.id);
+  const actions = html`<a class="btn" href="/b/${c.slug}" target="_blank">Buchungsseite ansehen ↗</a> <a class="btn" href="/admin/kunden/${c.id}/aufsteller" target="_blank">Aufsteller drucken</a>
     <a class="btn primary" href="/admin/automationen?kunde=${c.id}">⚡ Automationen</a><a class="btn" href="/admin/kalender?kunde=${c.id}">Kalender</a><a class="btn" href="/admin/social?kunde=${c.id}">Social Media</a>`;
 
-  const body = html`
+  const body = html`${demo ? html`<div class="flash info">Dieser Betrieb gehört zu einer Vorführung und zählt nirgends mit. <a href="/admin/show/${c.id}/bereit">Zur Vorführung</a></div>` : ''}
   <section class="card status-card ${st.running ? 'running' : 'stopped'}">
     <div>
       <h2>${c.name} ${statusBadge(st.status)}</h2>

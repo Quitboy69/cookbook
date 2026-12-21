@@ -33,7 +33,7 @@ export function registerLeads(r) {
   r.get('/admin/leads/:id/demo-website', demoWebsite);
 }
 
-function parseAnalysis(lead) {
+export function parseAnalysis(lead) {
   try {
     return lead.analysis_json ? JSON.parse(lead.analysis_json) : null;
   } catch {
