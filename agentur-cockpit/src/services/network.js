@@ -143,7 +143,7 @@ export function netShop(slug, { demo = false } = {}) {
 const DROP_OFF = {
   werkstatt: () => true,
   hundesalon: (s) => s.duration_min >= 45,
-  autohaus: (s) => /werkstatt|service|reifen|inspektion|öl|pickerl|hu-/i.test(s.name),
+  autohaus: (s) => /werkstatt|service|reifen|inspektion|öl|pickerl|57a|hu-/i.test(s.name),
 };
 export const isDropOff = (client, service) => Boolean(DROP_OFF[client.category]?.(service));
 

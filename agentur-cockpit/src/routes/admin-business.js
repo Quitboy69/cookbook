@@ -373,7 +373,7 @@ function tasksPage(ctx) {
         ${team.length ? select('Wer', 'assignee', teamOpts, '') : ''}
         <p class="muted small">„Gründung“ und „30-Tage-Startplan“ sind Agentur-Aufgaben aus dem Businessplan (Fälligkeiten werden automatisch verteilt).</p>
         <button class="btn">Checkliste anlegen</button></form>
-      ${team.length ? '' : html`<p class="muted small">Tipp: Teammitglieder (z. B. eure drei Namen) unter <a href="/admin/einstellungen#team">Einstellungen</a> eintragen – dann könnt ihr Aufgaben verteilen.</p>`}
+      ${team.length ? '' : html`<p class="muted small">Tipp: Teammitglieder unter <a href="/admin/einstellungen#team">Einstellungen</a> eintragen, dann lassen sich Aufgaben verteilen.</p>`}
     </section>
   </div>
   <section class="card" id="inventar"><h2>IT-Inventar der Kunden (Geräte, Lizenzen, Domains)</h2>

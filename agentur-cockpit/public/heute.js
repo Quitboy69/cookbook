@@ -47,7 +47,7 @@ function render() {
   $('tagwort').textContent = feed.day;
   const list = shown();
   const n = list.length;
-  $('zahl').textContent = !n ? (full().length ? 'Alles vollgebucht. Aber die Warteliste ist offen.' : 'An diesem Tag ist nichts frei.') : `${feed.late ? 'Für heute ist Schluss. ' : ''}${n} ${n === 1 ? 'Betrieb hat' : 'Betriebe haben'} ${feed.late ? '' : 'noch '}Platz. Zeit antippen, fertig.`;
+  $('zahl').textContent = !n ? (full().length ? 'Alles vollgebucht. Aber die Warteliste ist offen.' : 'An diesem Tag ist nichts frei.') : `${feed.late ? 'Für heute ist Schluss. ' : ''}${n} ${n === 1 ? 'Betrieb hat' : 'Betriebe haben'} ${feed.late ? '' : 'noch '}Platz. Zeit antippen und buchen.`;
 
   // Kurzfristig frei geworden
   const blitz = list.flatMap((shop) => shop.blitz.map((b) => ({ shop, b, s: b.services[0] }))).sort((a, b) => a.s.best.localeCompare(b.s.best));
@@ -209,7 +209,7 @@ function booked(list, { route = '', combo = [], mail = '' } = {}) {
 function follow({ slug, serviceId, service, start }) {
   const shop = feed.shops.find((s) => s.slug === slug);
   const found = shop?.services.find((s) => s.id === Number(serviceId ?? service));
-  if (!found) return void openSheet('Schon vergeben', el('p', { class: 'nz-text' }, 'Diese Zeit ist gerade weggegangen. In der Liste finden Sie weitere freie Termine.'));
+  if (!found) return void openSheet('Schon vergeben', el('p', { class: 'nz-text' }, 'Diese Zeit wurde gerade vergeben. In der Liste finden Sie weitere freie Termine.'));
   if (found.slots.includes(start)) return book({ shop, service: found, start });
   sheet.close();
   document.getElementById(`laden-${slug}`)?.scrollIntoView({ block: 'center' });

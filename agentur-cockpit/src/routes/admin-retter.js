@@ -46,7 +46,7 @@ export function retterSection(ctx, c) {
       <div class="row">
         ${select('Lücken-Retter und Warteliste', 'retter', { 1: 'An', '': 'Aus' }, o.cfg.on ? '1' : '')}
         ${input('Nachlass bei Blitz-Terminen (%)', 'blitz_prozent', o.cfg.percent, { type: 'number', attrs: 'min="0" max="50"', help: '0 = normaler Preis. Wer von der Warteliste zusagt, zahlt immer den normalen Preis.' })}
-        ${input('Oder ein kleines Extra', 'blitz_extra', o.cfg.extra, { placeholder: 'z. B. Kopfmassage gratis', attrs: 'maxlength="80"' })}
+        ${input('Oder ein kleines Extra', 'blitz_extra', o.cfg.extra, { placeholder: 'z. B. kostenlose Kopfmassage', attrs: 'maxlength="80"' })}
       </div>
       <div class="row">
         ${input('Bis wie viele Minuten vorher?', 'blitz_vorlauf', o.cfg.lead, { type: 'number', attrs: 'min="10" max="1440" step="5"', help: 'So lange vorher muss der Betrieb Bescheid wissen.' })}

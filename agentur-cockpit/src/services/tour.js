@@ -1,4 +1,4 @@
-// Klinken-Tour: Welche offenen Leads besucht man zu Fuss am besten hintereinander?
+// Besuchstour: Welche offenen Leads besucht man zu Fuss am besten hintereinander?
 // Gesucht wird die Gegend mit den besten Chancen je Gehminute, dann die kuerzeste Reihenfolge.
 import { all, get } from '../db.js';
 import { addDays, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes, weekdayKey } from '../lib/dates.js';

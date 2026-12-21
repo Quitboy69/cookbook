@@ -50,7 +50,7 @@ export const SERVICE_TEMPLATES = {
     ['Reifenwechsel', 45, 4000],
     ['Inspektion / Service', 120, null],
     ['Ölwechsel', 45, null],
-    ['Pickerl / HU-Vorbereitung', 60, null],
+    ['§ 57a-Begutachtung / HU-Vorbereitung', 60, null],
   ],
   fahrschule: [['Beratung & Anmeldung', 30, 0], ['Fahrstunde', 45, null]],
   fitness: [['Probetraining', 60, 0], ['Personal Training', 60, 6000]],

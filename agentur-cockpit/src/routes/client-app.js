@@ -1,7 +1,7 @@
 // Kunden-App (/app): EINE App fuer alle Firmen. Jede Firma meldet sich mit den Zugangsdaten an,
 // die das Cockpit fuer sie erzeugt, und verwaltet dort ihre freien Zeiten, Leistungen, Termine
 // und Anfragen. Ist keine Zahlung bestaetigt (Kill-Switch), ist die App automatisch gesperrt.
-import { SUBMIT_GUARD } from '../views/layout.js';
+import { SUBMIT_GUARD, langPicker } from '../views/layout.js';
 import { config } from '../config.js';
 import { all, get, insertRow, run, updateRow } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatTimestampDE, fromMinutes, isDateString, nowInTz } from '../lib/dates.js';
@@ -80,7 +80,7 @@ function agencyContact() {
 function secure(handler) {
   return async (ctx) => {
     headers(ctx.res);
-    if (!rateLimit(`app:${clientIp(ctx.req)}`, 240, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
+    if (!rateLimit(`app:${clientIp(ctx.req)}`, 240, 60_000)) return sendErrorPage(ctx.res, 429, 'Zu viele Anfragen', 'Es gab zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
     const session = appSession(ctx.req);
     const client = session && get('SELECT * FROM clients WHERE id = ?', session.clientId);
     if (!client) return redirect(ctx.res, '/app');
@@ -97,7 +97,7 @@ function locked(ctx) {
   shell(
     ctx,
     `Zugang pausiert – ${ctx.app.client.name}`,
-    html`<section class="ap-card ap-lock"><h1>⛔ Zugang pausiert</h1>
+    html`<section class="ap-card ap-lock"><h1>Zugang pausiert</h1>
     <p>Ihr Zugang ist derzeit abgeschaltet, weil keine Zahlung bestätigt ist. Online-Buchung und Anfrageformular sind für Ihre Kundschaft in dieser Zeit nicht erreichbar.</p>
     <p>Sobald die Zahlung bestätigt ist, läuft alles automatisch wieder – Ihre Zeiten, Leistungen und Termine bleiben gespeichert.</p>
     <p>Bitte melden Sie sich bei ${agencyContact()}.</p></section>`,
@@ -114,7 +114,7 @@ function loginForm(ctx, error = '', status = 200) {
     <form method="post" action="/app/login" class="sform">
       <label>Benutzername<input name="benutzer" required autocomplete="username" autocapitalize="none" value="${str(ctx.body?.benutzer || '', 60)}"></label>
       <label>Passwort<input name="passwort" type="password" required autocomplete="current-password"></label>
-      <button class="sbtn">Anmelden</button></form></section>`,
+      <button class="sbtn">Anmelden</button></form>${langPicker('/app')}</section>`,
     { status },
   );
 }
@@ -451,6 +451,7 @@ function accountPage(ctx, client) {
       Status: <strong>${st.status === 'ueberfaellig' ? 'Zahlung offen' : st.status === 'test' ? 'Probezeit' : 'Aktiv'}</strong>${client.paid_until ? html` · läuft bis ${formatDateDE(client.paid_until)}` : ''}</p>
       <p class="small">Buchungsseite: <a href="/b/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/b/${client.slug}</a>${meta.site_enabled === '1' ? html`<br>Website: <a href="/w/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/w/${client.slug}</a>` : ''}</p>
       <p class="muted small">Fragen zu Vertrag, Rechnung oder Technik: ${agencyContact()}</p></section>
+    <section class="ap-card" id="sprache"><h2>Sprache</h2>${langPicker('/app/konto')}</section>
     <section class="ap-card"><h2>Passwort ändern</h2>
       <form method="post" action="/app/konto/passwort" class="sform">${csrf(ctx)}
         <label>Aktuelles Passwort<input type="password" name="alt" required autocomplete="current-password"></label>

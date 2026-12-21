@@ -303,7 +303,7 @@ function shell(title, body, { theme = 't-hell', robots = 'noindex, nofollow', he
 }
 
 function portal(ctx) {
-  if (!rateLimit(`portal:${clientIp(ctx.req)}`, 120, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
+  if (!rateLimit(`portal:${clientIp(ctx.req)}`, 120, 60_000)) return sendErrorPage(ctx.res, 429, 'Zu viele Anfragen', 'Es gab zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const client = portalClient(ctx.params.token);
   if (!client) return sendNotFound(ctx.res);
   ctx.res.setHeader('X-Frame-Options', 'DENY');
@@ -395,7 +395,7 @@ function formatMonth(m) {
 }
 
 function portalInquiryStatus(ctx) {
-  if (!rateLimit(`portal-post:${clientIp(ctx.req)}`, 60, 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
+  if (!rateLimit(`portal-post:${clientIp(ctx.req)}`, 60, 60_000)) return sendErrorPage(ctx.res, 429, 'Zu viele Anfragen', 'Es gab zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const client = portalClient(ctx.params.token);
   if (!client) return sendNotFound(ctx.res);
   if (!serviceState(client).running) return redirect(ctx.res, `/portal/${ctx.params.token}`);
@@ -469,7 +469,7 @@ ${usps.length ? html`<div class="sticker"><div class="sticker-track">${[...usps,
   </section>
   <section class="ssec salt" id="ablauf"><h2>So läuft's ab</h2>
     <div class="scards">
-      <article class="scard"><h3>1. Gratis-Check</h3><p>Wir prüfen Ihre Website und Ihre Online-Buchung – kostenlos und unverbindlich.</p></article>
+      <article class="scard"><h3>1. Kostenloser Check</h3><p>Wir prüfen Ihre Website und Ihre Online-Buchung – kostenlos und unverbindlich.</p></article>
       <article class="scard"><h3>2. Vorschlag & Demo</h3><p>Sie sehen vorab, wie Ihre neue Seite aussieht. Erst wenn sie gefällt, geht es los.</p></article>
       <article class="scard"><h3>3. Läuft automatisch</h3><p>Wir kümmern uns um Technik, Hosting und Änderungen. Sie kümmern sich um Ihre Kunden.</p></article>
     </div>

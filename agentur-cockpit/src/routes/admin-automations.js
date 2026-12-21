@@ -110,7 +110,7 @@ function dashboard(ctx) {
 
   if (!c) {
     const body = html`${switcher}
-    <p class="muted">Wähle eine Firma und steig ein: Dort baust du ihre Workflows, siehst jeden Lauf und alle Webhooks.</p>
+    <p class="muted">Wähle eine Firma: Dort baust du ihre Workflows und siehst jeden Lauf und alle Webhooks.</p>
     ${clients.length
       ? html`<div class="co-grid">${clients.map((x) => {
           const st = stats('AND client_id = ?', x.id);

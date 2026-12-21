@@ -1,3 +1,5 @@
+import { lang, template, tr } from './i18n.js';
+
 /**
  * Mini-Templating: html`...` escaped alle eingesetzten Werte automatisch.
  * Nur Werte, die mit raw() markiert sind (oder selbst aus html`` stammen), bleiben unveraendert.
@@ -26,9 +28,23 @@ function render(value) {
   return escapeHtml(value);
 }
 
+/** Wert im sichtbaren Text: bekannte Woerter (Beschriftungen, Status, Rueckmeldungen) in der Sprache der Anfrage. */
+function renderText(value) {
+  if (Array.isArray(value)) return value.map(renderText).join('');
+  return typeof value === 'string' ? escapeHtml(tr(value)) : render(value);
+}
+
 export function html(strings, ...values) {
-  let out = strings[0];
-  for (let i = 0; i < values.length; i++) out += render(values[i]) + strings[i + 1];
+  const code = lang();
+  let out;
+  if (code === 'de') {
+    out = strings[0];
+    for (let i = 0; i < values.length; i++) out += render(values[i]) + strings[i + 1];
+    return new Raw(out);
+  }
+  const { parts, visible } = template(strings, code);
+  out = parts[0];
+  for (let i = 1; i < parts.length; i += 2) out += (visible.has(parts[i]) ? renderText : render)(values[parts[i]]) + parts[i + 1];
   return new Raw(out);
 }
 

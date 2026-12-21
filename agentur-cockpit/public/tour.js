@@ -1,4 +1,4 @@
-// Klinken-Tour auf der Karte: Halte mit Nummern, der Weg als Lichtbogen, Start am eigenen Standort.
+// Besuchstour auf der Karte: Halte mit Nummern, der Weg als Lichtbogen, Start am eigenen Standort.
 import { mountCity } from '/assets/city.js';
 
 const data = JSON.parse(document.getElementById('tour-daten')?.textContent || 'null');

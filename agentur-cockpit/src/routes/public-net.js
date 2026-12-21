@@ -50,7 +50,7 @@ ${body}
 </body></html>`;
 }
 
-const tooMany = (ctx) => sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
+const tooMany = (ctx) => sendErrorPage(ctx.res, 429, 'Zu viele Anfragen', 'Es gab zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
 const place = (c) => [c.street, [c.postcode, c.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const routeUrl = (c) => `https://www.openstreetmap.org/search?query=${encodeURIComponent(place(c))}`;
 
@@ -216,7 +216,7 @@ function heutePage(ctx) {
     robots: a.preview ? 'noindex' : 'index, follow',
     cls: 'stadt',
     head: html`<link rel="manifest" href="/heute.webmanifest"><link rel="apple-touch-icon" href="/icons/cockpit-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Heute frei"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta property="og:title" content="Heute noch frei in ${ort}">`,
-    body: html`${a.preview ? html`<p class="nz-vorschau">Vorschau – nur ihr seht diese Seite. <a href="/admin/einstellungen#heute">Freischalten</a></p>` : ''}
+    body: html`${a.preview ? html`<p class="nz-vorschau">Vorschau – nur du siehst diese Seite. <a href="/admin/einstellungen#heute">Freischalten</a></p>` : ''}
 <header class="st-kopf"><canvas id="stadt" aria-hidden="true"></canvas><div class="st-schleier"></div>
   <div class="st-oben"><strong>${name}</strong><span class="st-live"><i></i><time id="uhr">${data.now}</time></span></div>
   <div class="st-titel"><h1><span id="tagwort">${data.day}</span> noch frei<br>in ${ort}</h1><p id="zahl"></p></div>
@@ -248,8 +248,8 @@ function heuteData(ctx) {
 }
 
 async function heuteCity(ctx) {
-  if (!access(ctx).ok) return sendNotFound(ctx.res);
-  const file = await cityFile();
+  // Haeuser und Strassen sind oeffentliche Kartendaten. Ohne Freigabe (z. B. auf der Anmeldeseite) wird aber nie etwas nachgeladen.
+  const file = await cityFile({ load: access(ctx).ok });
   if (!file) return json(ctx, { error: 'Keine Stadtdaten' }, 503);
   send(ctx.res, 200, file.data, { 'Content-Type': 'application/octet-stream', 'Content-Encoding': 'gzip', 'Cache-Control': 'public, max-age=86400', ETag: file.etag });
 }

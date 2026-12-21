@@ -409,12 +409,12 @@ function cached(file) {
   return memory;
 }
 
-/** Fertige Stadtdatei (gzip). Laedt beim ersten Mal; klappt das nicht, gibt es null und nach 2 Minuten einen neuen Versuch. */
-export async function cityFile() {
+/** Fertige Stadtdatei (gzip). Laedt beim ersten Mal; klappt das nicht, gibt es null und nach 2 Minuten einen neuen Versuch. load: false = nur, was schon da ist. */
+export async function cityFile({ load = true } = {}) {
   const name = cityName();
   const file = path.join(cityDir(), `${slugify(name)}-v${VERSION}.bin.gz`);
   const hit = cached(file);
-  if (hit && hit.age < MAX_AGE_DAYS) return hit;
+  if (!load || (hit && hit.age < MAX_AGE_DAYS)) return hit;
   if (Date.now() - failedAt < 120_000) return hit;
   running ||= (async () => {
     try {

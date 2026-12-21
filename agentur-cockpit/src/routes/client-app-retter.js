@@ -54,7 +54,7 @@ export function registerClientAppRetter(r, kit) {
       ${check('blitz_auto', o.cfg.auto, 'Leere Zeiten jeden Morgen von selbst anbieten')}
       ${check('netz', meta.netz === '1', html`Freie Zeiten auch auf „Heute frei“ zeigen, der gemeinsamen Seite der Betriebe von ${getSettings().agency_name}`)}
       <div class="ap-grid sform"><label>Nachlass auf kurzfristige Termine (%)<input type="number" name="blitz_prozent" min="0" max="50" value="${o.cfg.percent}"></label>
-      <label>oder ein kleines Extra<input name="blitz_extra" maxlength="80" value="${o.cfg.extra}" placeholder="z. B. Kopfmassage gratis"></label>
+      <label>oder ein kleines Extra<input name="blitz_extra" maxlength="80" value="${o.cfg.extra}" placeholder="z. B. kostenlose Kopfmassage"></label>
       <label>Wie kurzfristig? (Minuten vorher)<input type="number" name="blitz_vorlauf" min="10" max="1440" step="5" value="${o.cfg.lead}"></label></div>
       <p class="muted small">Der Nachlass gilt nur für öffentlich angebotene Blitz-Termine. Wer von der Warteliste zusagt, zahlt den normalen Preis.${net.count ? ` Über „Heute frei“ kamen bisher ${termine(net.count)}.` : ''}</p>
       <button class="sbtn">Speichern</button></form></section>`, { active: PATH });

@@ -357,7 +357,7 @@ function toClient(ctx) {
   const id = Number(ctx.params.id);
   try {
     const clientId = convertLead(id);
-    redirectMsg(ctx.res, `/admin/kunden/${clientId}`, 'Kunde in Probezeit angelegt. Leistungen, Preise und Öffnungszeiten prüfen – dann Demo zeigen!');
+    redirectMsg(ctx.res, `/admin/kunden/${clientId}`, 'Kunde in Probezeit angelegt. Bitte Leistungen, Preise und Öffnungszeiten prüfen.');
   } catch (err) {
     redirectMsg(ctx.res, `/admin/leads/${id}`, err.message, 'err');
   }
@@ -413,7 +413,7 @@ function report(ctx) {
       <li>Beantwortet Fragen zu Preisen und Öffnungszeiten</li>
       <li>Kein technischer Aufwand für Sie – wir richten alles ein und betreuen es</li>
     </ul>
-    <p class="cta"><strong>14 Tage kostenlos testen</strong> – danach monatlich, jederzeit kündbar.</p>
+    <p class="cta"><strong>Monatlich kündbar, ohne Provision</strong> – Einrichtung und Betreuung übernehmen wir.</p>
   </section>
   <footer>
     <strong>${s.agency_name}</strong>${s.owner_name ? html` · ${s.owner_name}` : ''}<br>

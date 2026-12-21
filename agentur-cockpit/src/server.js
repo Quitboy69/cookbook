@@ -14,7 +14,8 @@ import {
   setAdminPassword,
 } from './lib/auth.js';
 import { html } from './lib/html.js';
-import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
+import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, parseCookies, rateLimit, readBody, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
+import { LANGS, LANG_COOKIE, acceptedLang, isLang, tr, withLang } from './lib/i18n.js';
 import { registerBusiness } from './routes/admin-business.js';
 import { registerCalendar } from './routes/admin-calendar.js';
 import { registerClientExtras } from './routes/admin-client-extras.js';
@@ -58,17 +59,24 @@ export function buildRouter() {
   registerPwa(r);
   registerClientApp(r);
 
+  // Sprache waehlen (Anmeldung, Einstellungen, Buchungsseiten): merkt sich nur dieses Geraet
+  r.get('/sprache/:code', (ctx) => {
+    const back = String(ctx.query.get('zurueck') || '');
+    if (isLang(ctx.params.code)) ctx.res.setHeader('Set-Cookie', `${LANG_COOKIE}=${ctx.params.code}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    redirect(ctx.res, /^\/(?![/\\])/.test(back) ? back : '/login');
+  });
+
   r.get('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
     if (getSessionId(ctx.req)) return redirect(ctx.res, '/admin');
-    sendHtml(ctx.res, loginPage('', safeNext(ctx)));
+    sendHtml(ctx.res, loginPage(ctx, '', safeNext(ctx)));
   });
   r.post('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
     if (!rateLimit(`login:${clientIp(ctx.req)}`, 10, 15 * 60_000)) {
-      return sendHtml(ctx.res, loginPage('Zu viele Versuche. Bitte 15 Minuten warten.', safeNext(ctx)), 429);
+      return sendHtml(ctx.res, loginPage(ctx, 'Zu viele Versuche. Bitte 15 Minuten warten.', safeNext(ctx)), 429);
     }
-    if (!passwordMatches(ctx.body.password || '')) return sendHtml(ctx.res, loginPage('Falsches Passwort.', safeNext(ctx)), 401);
+    if (!passwordMatches(ctx.body.password || '')) return sendHtml(ctx.res, loginPage(ctx, 'Falsches Passwort.', safeNext(ctx)), 401);
     createSession(ctx.res, ctx.req);
     redirect(ctx.res, safeNext(ctx) || '/admin');
   });
@@ -136,11 +144,25 @@ function notFound(res) {
   sendNotFound(res);
 }
 
+const UI_PATHS = /^\/(admin|login|logout|einrichtung|app|sprache)(\/|$)/;
+
+/** Cockpit und Kunden-App: gewaehlte Sprache, sonst Deutsch. Buchungsseiten: gewaehlt, sonst die des Browsers. */
+function requestLang(req, url) {
+  const chosen = parseCookies(req)[LANG_COOKIE];
+  if (UI_PATHS.test(url.pathname)) return isLang(chosen) && LANGS[chosen].ui ? chosen : 'de';
+  const asked = url.searchParams.get('lang');
+  return isLang(asked) ? asked : isLang(chosen) ? chosen : acceptedLang(req.headers['accept-language']);
+}
+
 export function createApp() {
   const router = buildRouter();
 
-  return async function handle(req, res) {
+  return function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
+    return withLang(requestLang(req, url), () => respond(req, res, url));
+  };
+
+  async function respond(req, res, url) {
     const pathname = url.pathname;
     const isApi = pathname.startsWith('/api/');
     try {
@@ -186,10 +208,10 @@ export function createApp() {
       const status = err instanceof HttpError ? err.status : 500;
       if (status === 500) console.error(`[${req.method} ${pathname}]`, err);
       if (res.headersSent) return res.end();
-      if (isApi) return sendJson(res, { error: status === 500 ? 'Interner Fehler' : err.message }, status, CORS_HEADERS);
-      sendHtml(res, html`<!DOCTYPE html><meta charset="utf-8"><title>Fehler</title><div style="font-family:sans-serif;padding:2rem"><h1>Fehler ${status}</h1><p>${status === 500 ? 'Da ist etwas schiefgelaufen. Details stehen im Server-Log.' : err.message}</p><p><a href="javascript:history.back()">Zurück</a></p></div>`, status);
+      if (isApi) return sendJson(res, { error: tr(status === 500 ? 'Interner Fehler' : err.message) }, status, CORS_HEADERS);
+      sendHtml(res, html`<!DOCTYPE html><meta charset="utf-8"><title>Fehler</title><div style="font-family:sans-serif;padding:2rem"><h1>Fehler ${status}</h1><p>${status === 500 ? 'Es ist ein Fehler aufgetreten. Details stehen im Server-Log.' : err.message}</p><p><a href="javascript:history.back()">Zurück</a></p></div>`, status);
     }
-  };
+  }
 }
 
 export function startServer({ port = config.port, host = config.host, jobs = config.jobsEnabled, onListening, onError } = {}) {

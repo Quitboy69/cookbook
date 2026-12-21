@@ -333,7 +333,7 @@ function cancelPage(ctx) {
 }
 
 function cancelConfirm(ctx) {
-  if (!rateLimit(`storno:${clientIp(ctx.req)}`, 20, 60 * 60_000)) return sendErrorPage(ctx.res, 429, 'Kurz durchatmen', 'Zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
+  if (!rateLimit(`storno:${clientIp(ctx.req)}`, 20, 60 * 60_000)) return sendErrorPage(ctx.res, 429, 'Zu viele Anfragen', 'Es gab zu viele Anfragen in kurzer Zeit. Bitte warten Sie einen Moment und laden Sie die Seite dann neu.');
   const b = get('SELECT * FROM bookings WHERE cancel_token = ?', ctx.params.token);
   if (!b || b.anonymized) return sendHtml(ctx.res, cancelShell('Termin', html`<h1>Termin nicht gefunden</h1>`), 404);
   const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);

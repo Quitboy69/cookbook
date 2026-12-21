@@ -1,4 +1,4 @@
-// Lebendige Ansichten im Cockpit: Stadtpuls (Vollbild), Live-Strom fuer Hinweise, Schnellsuche (⌘K) und Klinken-Tour.
+// Lebendige Ansichten im Cockpit: Stadtpuls (Vollbild), Live-Strom fuer Hinweise, Schnellsuche (⌘K) und Besuchstour.
 import { REAL_CLIENTS, all, get, logEvent, run } from '../db.js';
 import { addDays, formatDateDE, isDateString, isTimeString, longDay, monthName, today } from '../lib/dates.js';
 import { html, raw } from '../lib/html.js';
@@ -93,11 +93,11 @@ function search(ctx) {
 }
 
 // ---------------------------------------------------------------------------
-// Klinken-Tour
+// Besuchstour
 // ---------------------------------------------------------------------------
 const VISITS = {
   interesse: { label: 'Interesse', note: 'Interesse', status: 'interessiert', days: 1 },
-  weg: { label: 'Nicht da', note: 'Chef oder Chefin nicht da', status: 'kontaktiert', days: 3 },
+  weg: { label: 'Nicht da', note: 'Leitung nicht da', status: 'kontaktiert', days: 3 },
   spaeter: { label: 'Später', note: 'später noch einmal', status: 'kontaktiert', days: 14 },
   nein: { label: 'Nein', note: 'kein Interesse', status: 'verloren', days: null },
 };
@@ -133,7 +133,7 @@ function tourPage(ctx) {
     ${select('Besuche', 'halte', [[5, '5'], [8, '8'], [10, '10']], count)}
     ${select('Branche', 'branche', [['', 'Alle'], ...cats.map((c) => [c, CATEGORIES[c].label])], category)}
     <input type="hidden" name="lat" value="${from.lat ?? ''}"><input type="hidden" name="lon" value="${from.lon ?? ''}">
-    <button type="button" class="btn" id="tour-ort">${from.lat !== null ? 'Start: euer Standort' : 'Hier starten'}</button><button class="btn primary">Neu planen</button>
+    <button type="button" class="btn" id="tour-ort">${from.lat !== null ? 'Start: eigener Standort' : 'Hier starten'}</button><button class="btn primary">Neu planen</button>
   </form>
   ${tour.stops.length ? html`<div class="tour">
     <div class="tour-karte"><canvas id="stadt" aria-hidden="true"></canvas>${MAP_SOURCE}</div>
@@ -142,7 +142,7 @@ function tourPage(ctx) {
   ${jsonScript('tour-daten', { from: from.lat !== null && from.lon !== null ? from : null, stops: tour.stops.map((x, i) => ({ id: x.lead.id, n: i + 1, name: x.lead.name, lat: x.lead.lat, lon: x.lead.lon })) })}`
     : html`<section class="card">${empty(html`Für eine Tour braucht es offene Leads mit Adresse. <a href="/admin/leads/suche">Jetzt Betriebe in deiner Stadt suchen →</a>`)}</section>`}
   <script type="module" src="/assets/tour.js"></script>`;
-  sendHtml(ctx.res, page(ctx, { title: 'Klinken-Tour', active: 'tour', body }));
+  sendHtml(ctx.res, page(ctx, { title: 'Besuchstour', active: 'tour', body }));
 }
 
 function stopCard(ctx, { lead, walk, arrive, open, until }, i, here) {

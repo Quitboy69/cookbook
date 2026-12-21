@@ -252,7 +252,7 @@
             return { label: day.label, sub: day.free + ' frei', go: function () { state.day = day; chooseTime(); } };
           });
           if (d.days.length > from + 8) list.push({ label: 'Weitere Tage →', silent: true, go: function () { show(from + 8); } });
-          if (cfg.waitlist && from === 0) list.push(waitChoice('🔔 Früher dran? Warteliste'));
+          if (cfg.waitlist && from === 0) list.push(waitChoice('🔔 Früherer Termin? Warteliste'));
           choices(list);
         };
         show(0);

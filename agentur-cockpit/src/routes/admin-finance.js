@@ -262,7 +262,7 @@ function settingsPage(ctx) {
       <div class="row">${input('PLZ', 'agency_postcode', s.agency_postcode)}${input('Ort', 'agency_city', s.agency_city)}</div>
       <div class="row">${input('Telefon', 'agency_phone', s.agency_phone)}${input('E-Mail', 'agency_email', s.agency_email, { type: 'email' })}</div>
       ${input('Website', 'agency_website', s.agency_website)}
-      ${select('„Buchung via …“ im Assistenten anzeigen', 'widget_branding', { 1: 'Ja (gratis Werbung für dich)', 0: 'Nein' }, s.widget_branding)}
+      ${select('„Buchung via …“ im Assistenten anzeigen', 'widget_branding', { 1: 'Ja (kostenlose Werbung für dich)', 0: 'Nein' }, s.widget_branding)}
     </section>
     <section class="card">
       <h2>Rechnungen & Steuern</h2>
@@ -302,7 +302,7 @@ function settingsPage(ctx) {
     <section class="card" id="heute">
       <h2>Stadt-Netzwerk „Heute frei“</h2>
       <p class="muted small">Eine öffentliche Seite mit allen freien Terminen deiner Kunden – mit Blitz-Terminen, Kombi-Terminen und Nachtstadt in 3D. Ohne Provision. Es erscheinen nur Betriebe, die beim jeweiligen Kunden unter „Lücken-Retter & Netzwerk“ freigegeben sind. <a href="/heute" target="_blank">Vorschau ↗</a></p>
-      ${select('Öffentlich unter /heute', 'heute_enabled', { 0: 'Aus (nur Vorschau für euch)', 1: 'An' }, s.heute_enabled)}
+      ${select('Öffentlich unter /heute', 'heute_enabled', { 0: 'Aus (nur Vorschau für dich)', 1: 'An' }, s.heute_enabled)}
       ${input('Ort in der Überschrift', 'heute_ort', s.heute_ort, { placeholder: s.agency_city || 'Wels', help: 'Leer = der Ort, in dem die meisten Betriebe sind.' })}
     </section>
     <section class="card" id="budget-plan">
@@ -351,8 +351,8 @@ function connectionsForm(ctx) {
         ? html`<div class="flash err">Deine Buchungsseiten und Bots zeigen gerade auf <strong>${config.baseUrl}</strong> – das funktioniert nur auf diesem PC. Zum Testen und Vorführen reicht das. Für echte Kunden muss das Cockpit online erreichbar sein (siehe README: „Online stellen“).</div>`
         : html`<p class="muted small">Buchungsseiten, Widget und Kalender-Links verwenden diese Adresse.</p>`}
       ${connField('Öffentliche Adresse (BASE_URL)', 'base_url', s, { placeholder: config.baseUrl, help: 'z. B. https://termine.deine-agentur.at – leer = dieser PC' })}
-      <h2>KI (optional, gratis-Kontingent)</h2>
-      <p class="muted small">Status: ${aiEnabled() ? 'aktiv' : 'aus – das Cockpit nutzt dann Textvorlagen'}. Schlüssel gratis bei Google AI Studio.</p>
+      <h2>KI (optional, kostenloses Kontingent)</h2>
+      <p class="muted small">Status: ${aiEnabled() ? 'aktiv' : 'aus – das Cockpit nutzt dann Textvorlagen'}. Den Schlüssel gibt es kostenlos bei Google AI Studio.</p>
       ${connField('Gemini API-Schlüssel', 'gemini_api_key', s, { placeholder: 'AIza…' })}
       ${connField('Gemini-Modell', 'gemini_model', s, { placeholder: 'gemini-flash-lite-latest' })}
     </section>

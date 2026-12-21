@@ -3,10 +3,16 @@
  * ("2026-12-17" + "14:30") – so gibt es keine Zeitzonen-Verwirrung.
  */
 
+import { lang, locale } from './i18n.js';
+
 export const WEEKDAY_KEYS = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'];
 export const WEEKDAY_LABELS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
 export const WEEKDAY_ORDER = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
 const SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+const inWords = (dateStr, options) => new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(new Date(`${dateStr}T12:00:00Z`));
+/** „Do“ – in der Sprache der Anfrage */
+const shortDay = (dateStr) => (lang() === 'de' ? SHORT[parseDate(dateStr).getUTCDay()] : inWords(dateStr, { weekday: 'short' }).replace(/\.$/, ''));
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -114,12 +120,12 @@ export function formatDateDE(dateStr, { weekday = false } = {}) {
   if (!isDateString(s)) return String(dateStr);
   const [y, m, d] = s.split('-');
   const base = `${d}.${m}.${y}`;
-  return weekday ? `${SHORT[parseDate(s).getUTCDay()]}, ${base}` : base;
+  return weekday ? `${shortDay(s)}, ${base}` : base;
 }
 
 export function formatDayShort(dateStr) {
   const [, m, d] = dateStr.split('-');
-  return `${SHORT[parseDate(dateStr).getUTCDay()]} ${d}.${m}.`;
+  return `${shortDay(dateStr)} ${d}.${m}.`;
 }
 
 /** "2026-12-17 13:05:00" (SQLite UTC) -> "17.12.2026 14:05" in Zeitzone */
@@ -131,7 +137,6 @@ export function formatTimestampDE(sqliteUtc, tz = 'Europe/Berlin') {
   return `${formatDateDE(date)} ${time}`;
 }
 
-const inWords = (dateStr, options) => new Intl.DateTimeFormat('de-AT', { ...options, timeZone: 'UTC' }).format(new Date(`${dateStr}T12:00:00Z`));
 /** „Montag, 21. Dezember“ */
 export const longDay = (dateStr) => inWords(dateStr, { weekday: 'long', day: 'numeric', month: 'long' });
 /** „Dezember“ */

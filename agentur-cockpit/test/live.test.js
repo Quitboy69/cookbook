@@ -154,7 +154,7 @@ test('Tour im Cockpit: feste Adresse, Besuch eintragen, Halte bleiben stehen', a
   run('DELETE FROM leads');
 });
 
-test('Nächster Zug: erst Geld, dann Wartende, dann neue Kunden', () => {
+test('Nächster Schritt: erst Geld, dann Wartende, dann neue Kunden', () => {
   run("UPDATE clients SET status = 'aktiv', paid_until = ? WHERE id = ?", addDays(today(TZ), 20), shop.id);
   assert.match(nextMoves()[0].go.url, /leads\/suche/);
   const l = lead('Friseur Eins', null, null, { has_booking: 0 });
@@ -163,7 +163,7 @@ test('Nächster Zug: erst Geld, dann Wartende, dann neue Kunden', () => {
   assert.match(nextMoves()[0].title, /^3 Betriebe besuchen/);
   const q = createQuote({ leadId: l.id, title: 'Bot', items: [{ name: 'Bot', billing: 'monatlich', price_cents: 6900, qty: 1 }] });
   run("UPDATE quotes SET status = 'gesendet', created_at = datetime('now', '-5 days') WHERE id = ?", q);
-  assert.match(nextMoves()[0].title, /Friseur Eins: nachfragen/);
+  assert.match(nextMoves()[0].title, /Angebot bei Friseur Eins nachfassen/);
   assert.match(nextMoves()[0].why, /69,00 € im Monat/);
   run('UPDATE leads SET next_action_at = ? WHERE id = ?', today(TZ), l.id);
   assert.match(nextMoves()[0].title, /Bei Friseur Eins melden/);

@@ -1,7 +1,10 @@
 import { html, raw } from '../lib/html.js';
+import { LANGS, lang, t } from '../lib/i18n.js';
 import { STATUS_LABELS } from '../services/billing.js';
 import { LEAD_STATUS } from '../services/leads.js';
 import { getSettings } from '../settings.js';
+
+const UI_LANGS = Object.entries(LANGS).filter(([, l]) => l.ui);
 
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
@@ -29,7 +32,7 @@ const NAV = [
   ['Vertrieb'],
   ['/admin', 'Übersicht', 'dashboard'],
   ['/admin/leads', 'Leads', 'leads'],
-  ['/admin/tour', 'Klinken-Tour', 'tour'],
+  ['/admin/tour', 'Besuchstour', 'tour'],
   ['/admin/show', 'Vorführung', 'show'],
   ['/admin/angebote', 'Angebote', 'angebote'],
   ['/admin/kunden', 'Kunden', 'kunden'],
@@ -74,15 +77,23 @@ export function cockpitData(ctx) {
   const data = {
     csrf: ctx.csrf,
     pages: [
-      ...NAV.filter(([, , key]) => key).map(([url, title]) => ({ group: 'Bereiche', title, url })),
-      { group: 'Bereiche', title: 'Stadtpuls', sub: 'Live-Ansicht im Vollbild', url: '/admin/live' },
-      { group: 'Aktionen', title: 'Leads suchen', sub: 'Betriebe in einer Stadt finden', url: '/admin/leads/suche' },
-      { group: 'Aktionen', title: 'Lead anlegen', url: '/admin/leads/neu' },
-      { group: 'Aktionen', title: 'Kunde anlegen', url: '/admin/kunden/neu' },
-      { group: 'Aktionen', title: 'Angebot schreiben', url: '/admin/angebote/neu' },
+      ...NAV.filter(([, , key]) => key).map(([url, title]) => ({ group: t('Bereiche'), title: t(title), url })),
+      { group: t('Bereiche'), title: t('Stadtpuls'), sub: t('Live-Ansicht im Vollbild'), url: '/admin/live' },
+      { group: t('Aktionen'), title: t('Leads suchen'), sub: t('Betriebe in einer Stadt finden'), url: '/admin/leads/suche' },
+      { group: t('Aktionen'), title: t('Lead anlegen'), url: '/admin/leads/neu' },
+      { group: t('Aktionen'), title: t('Kunde anlegen'), url: '/admin/kunden/neu' },
+      { group: t('Aktionen'), title: t('Angebot schreiben'), url: '/admin/angebote/neu' },
+      ...UI_LANGS.filter(([code]) => code !== lang()).map(([code, l]) => ({ group: t('Sprache'), title: l.name, url: `/sprache/${code}?zurueck=/admin` })),
     ],
   };
   return html`${raw(`<script type="application/json" id="cockpit">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`)}<script type="module" src="/assets/live.js"></script>`;
+}
+
+/** Sprachauswahl: jede Sprache mit ihrem eigenen Namen, die Wahl gilt fuer dieses Geraet. */
+export function langPicker(back, list = UI_LANGS) {
+  return raw(`<nav class="sprachen" aria-label="${t('Sprache')}">${list
+    .map(([code, l]) => `<a href="/sprache/${code}?zurueck=${encodeURIComponent(back)}" lang="${code}" title="${l.name}"${code === lang() ? ' aria-current="true"' : ''}>${l.short || l.name}</a>`)
+    .join('')}</nav>`);
 }
 
 export function csrfField(ctx) {
@@ -164,6 +175,7 @@ export function morePage(ctx) {
   const body = html`${groups.map((g) => html`<section class="more-group"><h2>${g.name}</h2><div class="more-grid">
     ${g.items.map(([href, label, key]) => html`<a class="more-tile" href="${href}">${svg(key)}<span>${label}</span></a>`)}
   </div></section>`)}
+  <section class="more-group" id="sprache"><h2>Sprache</h2>${langPicker('/admin/mehr')}</section>
   <section class="more-group"><h2>Konto</h2><div class="more-actions">
     <button type="button" class="btn" onclick="${THEME_TOGGLE}">◐ Hell / Dunkel</button>
     <form method="post" action="/logout">${csrfField(ctx)}<button class="btn danger">Abmelden</button></form>
@@ -209,6 +221,9 @@ export function empty(text) {
   return html`<div class="empty">${text}</div>`;
 }
 
+/** Hinter der Anmeldung liegt die eigene Stadt bei Nacht (sobald sie einmal geladen wurde). */
+const LOGIN_CITY = html`<div class="login-stadt"><canvas id="stadt" aria-hidden="true"></canvas></div><script type="module" src="/assets/login.js"></script>`;
+
 /** Erster Start ohne Passwort: Passwort festlegen. */
 export function setupPage(error = '') {
   const s = getSettings();
@@ -216,7 +231,7 @@ export function setupPage(error = '') {
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Einrichtung · Agentur-Cockpit</title>${appHead()}<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
-<body class="login-body">
+<body class="login-body">${LOGIN_CITY}
 <form method="post" action="/einrichtung" class="login card">
   <div class="brand big"><span class="logo">◆</span> Willkommen!</div>
   <p class="muted">Erster Start: Lege dein Passwort für das Cockpit fest. Es schützt deine Leads, Kunden und Rechnungen.</p>
@@ -224,25 +239,27 @@ export function setupPage(error = '') {
   <label class="field"><span>Name deiner Agentur</span><input name="agency_name" value="${s.agency_name}" required></label>
   <label class="field"><span>Neues Passwort (mind. 8 Zeichen)</span><input type="password" name="password" minlength="8" autofocus required autocomplete="new-password"></label>
   <label class="field"><span>Passwort wiederholen</span><input type="password" name="password2" minlength="8" required autocomplete="new-password"></label>
-  <button class="btn primary wide">Los geht's</button>
-  <p class="muted small">Tipp: Schreib dir das Passwort auf. Ohne Passwort kommst du nicht mehr in das Cockpit.</p>
+  <button class="btn primary wide">Cockpit einrichten</button>
+  <p class="muted small">Tipp: Bewahre das Passwort sicher auf. Ohne Passwort ist kein Zugang zum Cockpit möglich.</p>
+  ${langPicker('/einrichtung')}
 </form>
 </body></html>`;
 }
 
-export function loginPage(error = '', next = '') {
+export function loginPage(ctx, error = '', next = '') {
   const s = getSettings();
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Anmelden · ${s.agency_name}</title>${appHead()}<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}</head>
-<body class="login-body">
+<body class="login-body">${LOGIN_CITY}
 <form method="post" action="/login${next ? `?next=${encodeURIComponent(next)}` : ''}" class="login card">
   <div class="brand big"><span class="logo">◆</span> ${s.agency_name}</div>
-  <p class="muted">Agentur-Cockpit – nur für dich.</p>
+  <p class="muted">Anmeldung für das Team</p>
   ${error ? html`<div class="flash err">${error}</div>` : ''}
   <label class="field"><span>Passwort</span><input type="password" name="password" autofocus required autocomplete="current-password"></label>
   <button class="btn primary wide">Anmelden</button>
+  ${langPicker(`/login${next ? `?next=${encodeURIComponent(next)}` : ''}`)}
 </form>
 </body></html>`;
 }

@@ -106,12 +106,12 @@ Guten Tag,
 
 ich bin ${me} von ${agency} hier aus der Region. ${intro}
 
-Ich habe mir die Mühe gemacht und Ihren Online-Auftritt kostenlos geprüft. Die wichtigsten Punkte:
+Ich habe Ihren Online-Auftritt kostenlos geprüft. Die wichtigsten Punkte:
 ${problems || '- Keine Online-Terminbuchung'}
 
-Unser digitaler Buchungsassistent nimmt rund um die Uhr Termine für Sie an – auch abends und am Wochenende, wenn das Telefon nicht besetzt ist. Er verhindert Doppelbuchungen, trägt alles in Ihren Handy-Kalender ein und erinnert Ihre Kund:innen automatisch. Sie müssen nichts installieren und nichts technisch betreuen – das übernehmen wir.
+Unser digitaler Buchungsassistent nimmt rund um die Uhr Termine für Sie an – auch abends und am Wochenende, wenn das Telefon nicht besetzt ist. Er verhindert Doppelbuchungen, trägt alles in Ihren Handy-Kalender ein und erinnert Ihre Kund:innen automatisch. Sagt jemand ab, sucht er von selbst Ersatz. Einrichtung und Betreuung übernehmen wir, eine Provision gibt es nicht.
 
-Testen Sie es 14 Tage kostenlos und unverbindlich. Den ausführlichen Website-Check bringe ich Ihnen gerne persönlich vorbei.
+Den ausführlichen Website-Check bringe ich Ihnen gerne persönlich vorbei und zeige Ihnen dabei in wenigen Minuten, wie das bei Ihnen aussehen würde.
 
 Erreichbar bin ich unter ${s.agency_phone || '[Telefon]'} oder ${s.agency_email || '[E-Mail]'}.
 
@@ -126,24 +126,24 @@ ${me}`;
 „Guten Tag, ${me} von ${agency} aus der Region. Haben Sie eine Minute? Es geht um Ihre Terminvergabe.“
 
 2. Aufhänger
-„${intro} Wie viele Anrufe für Termine haben Sie so am Tag?“
+„${intro} Wie viele Anrufe für Termine bekommen Sie am Tag?“
 
 3. Nutzen
 „Wir haben einen Buchungsassistenten, der Termine rund um die Uhr annimmt und automatisch in Ihren Kalender einträgt – ohne dass Sie etwas einrichten müssen.“
 
 4. Angebot
-„Ich würde Ihnen gerne in 10 Minuten zeigen, wie das bei Ihnen aussehen würde – und lasse Ihnen einen kostenlosen Website-Check da. Passt Ihnen eher Dienstag oder Donnerstag?“
+„Ich zeige Ihnen gerne in zehn Minuten vor Ort, wie das bei Ihnen aussehen würde, und bringe einen kostenlosen Website-Check mit. Ist Ihnen Dienstag oder Donnerstag lieber?“
 
 5. Einwände
 - „Kein Bedarf“ → „Verstehe. Darf ich Ihnen den kostenlosen Website-Check trotzdem vorbeibringen?“
-- „Zu teuer“ → „Ein einziger zusätzlicher Termin pro Woche zahlt das schon. Und die ersten 14 Tage sind kostenlos.“
+- „Zu teuer“ → „Rechnen wir es gemeinsam nach: Wie viel kostet Sie ein Termin, der ausfällt?“
 - „Meine Kund:innen sind älter“ → „Telefon bleibt ja – der Assistent fängt nur alles auf, wenn Sie gerade arbeiten.“`;
   }
   return `GESPRÄCHSLEITFADEN (Besuch) – ${lead.name}
-Tipp: Außerhalb der Stoßzeiten vorbeischauen (vormittags unter der Woche). Website-Check ausgedruckt + Handy/Tablet mit Demo mitnehmen.
+Tipp: Außerhalb der Stoßzeiten besuchen (vormittags unter der Woche). Website-Check ausgedruckt und den Laptop mit der Vorführung mitnehmen.
 
-1. Einstieg (locker, 1 Minute)
-„Hallo, ich bin ${me} von ${agency} hier aus der Gegend. Ich will Sie nicht lange aufhalten – ich habe mir Ihren Online-Auftritt angesehen und Ihnen einen kostenlosen Check mitgebracht.“
+1. Einstieg (1 Minute)
+„Guten Tag, ich bin ${me} von ${agency} hier aus der Region. Ich halte Sie nicht lange auf: Ich habe mir Ihren Online-Auftritt angesehen und Ihnen einen kostenlosen Check mitgebracht.“
 
 2. Beobachtung
 „${intro}“
@@ -154,14 +154,14 @@ ${problems || '- Keine Online-Terminbuchung'}
 „Wie oft klingelt bei Ihnen das Telefon, während Sie gerade bei einer Kundin sind?“
 „Wie viele Termine fallen aus, weil jemand nicht kommt?“
 
-4. Demo zeigen (2 Minuten)
-Auf dem Handy die Demo-Buchungsseite öffnen und einen Termin buchen lassen.
+4. Vorführung (3 Minuten)
+Im Cockpit „Vorführung starten“ wählen. Die Inhaberin oder der Inhaber bucht am eigenen Handy, danach sagt jemand ab und der Lücken-Retter füllt den Platz.
 
 5. Angebot
-„Wir richten alles für Sie ein und betreuen es laufend. 14 Tage kostenlos testen, danach monatlich, jederzeit kündbar. Sie haben keinen technischen Aufwand.“
+„Wir richten alles für Sie ein und betreuen es laufend. Sie zahlen einen festen Monatsbetrag, ohne Provision, monatlich kündbar.“
 
 6. Abschluss
-„Sollen wir das einfach mal 14 Tage laufen lassen? Ich brauche nur Ihre Leistungen, Preise und Öffnungszeiten.“`;
+„Wollen wir starten? Ihre Leistungen, Preise und Öffnungszeiten gehen wir gleich gemeinsam durch, dann sind Sie heute noch online.“`;
 }
 
 export async function generateOutreach(kind, lead, analysis, s) {
