@@ -19,6 +19,11 @@ export const WORKFLOWS = {
     trigger: 'Webhook',
     steps: ['Kontaktformular', 'Kategorie erkennen (KI)', 'Eingangsbestätigung', 'Antwortentwurf (KI)', 'Übersicht für Betrieb', 'Weiterleitung (HTTP)'],
   },
+  retter: {
+    label: 'Lücken-Retter',
+    trigger: 'Absage',
+    steps: ['Absage erkennen', 'Passende Warteliste suchen', 'Die ersten 3 anschreiben', 'Nach 15 Min. alle', 'Blitz-Termin online', 'Zusage mit 1 Klick', 'Info an Betrieb'],
+  },
   erinnerung: {
     label: 'Termin-Erinnerungen',
     trigger: 'Zeitplan · 15 Min.',

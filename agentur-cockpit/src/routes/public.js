@@ -1,8 +1,8 @@
 import { config } from '../config.js';
 import { all, get, logEvent } from '../db.js';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
+import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, diffDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, textToHtml } from '../lib/html.js';
-import { clientIp, CORS_HEADERS, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { clientIp, CORS_HEADERS, int, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, bookingsInRange, bookingsOnDate, cancelBooking, cancelUrl, createBooking } from '../services/bookings.js';
@@ -11,7 +11,9 @@ import { buildCalendar } from '../services/ics.js';
 import { CATEGORIES } from '../services/leadfinder.js';
 import { track } from '../services/automations.js';
 import { clientMeta } from '../services/catalog.js';
+import { blitzOffers, bookBlitz, joinWaitlist, rangeLabel, retterConfig } from '../services/retter.js';
 import { handleStripeEvent, verifyStripeSignature } from '../services/stripe.js';
+import { comboLinks } from '../services/network.js';
 import { availableSlots, parseHoursJson, upcomingDays } from '../services/slots.js';
 import { getSettings } from '../settings.js';
 
@@ -21,6 +23,8 @@ export function registerPublic(r) {
   r.get('/api/w/:key/tage', widgetDays);
   r.get('/api/w/:key/slots', widgetSlots);
   r.post('/api/w/:key/buchen', widgetBook);
+  r.post('/api/w/:key/blitz', widgetBlitz);
+  r.post('/api/w/:key/warteliste', widgetWaitlist);
   r.post('/api/w/:key/frage', widgetQuestion);
   r.get('/b/:slug', bookingPage);
   r.get('/b/:slug/impressum', imprintPage);
@@ -84,6 +88,23 @@ function widgetConfig(ctx) {
     pageUrl: `${config.baseUrl}/b/${client.slug}`,
     branding: s.widget_branding === '1' ? { name: s.agency_name, url: s.agency_website || null } : null,
     ai: aiEnabled(),
+    waitlist: retterConfig(client).on,
+    blitz: blitzForWidget(client),
+  });
+}
+
+/** "Heute", "Morgen" oder "Do, 17.12." */
+export function dayWord(date, today) {
+  const d = diffDays(date, today);
+  return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : formatDateDE(date, { weekday: true }).slice(0, -4);
+}
+
+/** Kurzfristig frei gewordene Termine – je Luecke die passendste Leistung. */
+function blitzForWidget(client) {
+  const today = nowInTz(client.timezone).date;
+  return blitzOffers(client, { limit: 3 }).map((b) => {
+    const s = b.services[0];
+    return { gap: b.gapId, date: b.date, label: formatDateDE(b.date, { weekday: true }), day: dayWord(b.date, today), start: s.best, service: s.id, name: s.name, duration: s.duration, price: s.price, blitzPrice: s.blitzPrice, extra: b.extra };
   });
 }
 
@@ -114,7 +135,20 @@ function widgetSlots(ctx) {
   json(ctx, { date, label: formatDateDE(date, { weekday: true }), slots });
 }
 
-async function widgetBook(ctx) {
+export const bookingAnswer = (booking) => ({
+  ok: true,
+  booking: {
+    service: booking.service_name,
+    date: booking.date,
+    label: formatDateDE(booking.date, { weekday: true }),
+    start: booking.start,
+    end: booking.end,
+    cancelUrl: cancelUrl(booking),
+  },
+});
+
+/** Gemeinsame Pruefungen fuer Formulare des Assistenten: Spam-Falle, Zustimmung, verstaendliche Fehler. */
+function widgetForm(ctx, action) {
   if (limited(ctx, 'book', 10, 60 * 60_000)) return;
   const client = loadForBooking(ctx);
   if (!client) return;
@@ -122,22 +156,30 @@ async function widgetBook(ctx) {
   if (b.website) return json(ctx, { error: 'Abgelehnt' }, 400); // Honeypot gegen Spam-Bots
   if (!b.consent) return json(ctx, { error: 'Bitte der Datenverarbeitung zustimmen.' }, 400);
   try {
-    const booking = createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' });
-    json(ctx, {
-      ok: true,
-      booking: {
-        service: booking.service_name,
-        date: booking.date,
-        label: formatDateDE(booking.date, { weekday: true }),
-        start: booking.start,
-        end: booking.end,
-        cancelUrl: cancelUrl(booking),
-      },
-    });
+    json(ctx, action(client, b));
   } catch (err) {
     if (err instanceof BookingError) return json(ctx, { error: err.message }, 409);
     throw err;
   }
+}
+
+/** Antwort samt passender freier Termine in der Naehe (nur wenn der Betrieb im Stadt-Netzwerk mitmacht). */
+const withCombo = (client, booking) => ({ ...bookingAnswer(booking), combo: comboLinks(client, booking) });
+
+function widgetBook(ctx) {
+  widgetForm(ctx, (client, b) => withCombo(client, createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' })));
+}
+
+function widgetBlitz(ctx) {
+  widgetForm(ctx, (client, b) => withCombo(client, bookBlitz(client, b)));
+}
+
+function widgetWaitlist(ctx) {
+  widgetForm(ctx, (client, b) => {
+    const today = nowInTz(client.timezone).date;
+    const entry = joinWaitlist(client, { ...b, date_from: today, date_to: addDays(today, int(b.days, 14, { min: 1, max: 90 })) });
+    return { ok: true, service: entry.service_name, range: rangeLabel(entry), mail: Boolean(entry.email) };
+  });
 }
 
 async function widgetQuestion(ctx) {
@@ -245,6 +287,7 @@ function privacyPage(ctx) {
     <p>${client.name}, ${address(client)}${client.email ? `, ${client.email}` : ''}${client.phone ? `, Tel. ${client.phone}` : ''}</p>
     <h2>Welche Daten wir verarbeiten</h2>
     <p>Wenn Sie online einen Termin buchen, verarbeiten wir Ihren Namen, Ihre Telefonnummer, optional Ihre E-Mail-Adresse und Ihre Anmerkung sowie den gewählten Termin.</p>
+    ${retterConfig(client).on ? html`<p>Wenn Sie sich auf die <strong>Warteliste</strong> setzen, verarbeiten wir zusätzlich Ihren Wunschzeitraum. Wird ein passender Termin frei, schreiben wir Ihnen per E-Mail oder WhatsApp. Sie können sich über den Link in jeder Nachricht jederzeit austragen. Haben Sie bereits einen späteren Termin, bieten wir Ihnen beim Zusagen an, ihn freizugeben.</p>` : ''}
     <p>Wenn Sie uns über das Kontaktformular schreiben, verarbeiten wir Ihren Namen, Ihre Kontaktdaten und Ihre Nachricht. Die Nachricht wird automatisch einer Kategorie zugeordnet (z. B. Terminwunsch, Angebot), damit wir schneller antworten können.</p>
     <h2>Zweck und Rechtsgrundlage</h2>
     <p>Die Daten werden ausschließlich zur Durchführung und Organisation Ihres Termins bzw. zur Beantwortung Ihrer Anfrage verwendet (Art. 6 Abs. 1 lit. b DSGVO). Haben Sie eine E-Mail-Adresse angegeben, erhalten Sie eine Bestätigung und gegebenenfalls eine Terminerinnerung.</p>

@@ -12,6 +12,7 @@ import { normalizeHoursText, parseHoursJson } from '../services/slots.js';
 import { getSettings } from '../settings.js';
 import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
 import { clientExtras } from './admin-client-extras.js';
+import { cancelButtons, retterSection } from './admin-retter.js';
 
 const CAT_OPTIONS = { '': '–', ...Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.label])) };
 const METHODS = PAYMENT_METHODS;
@@ -124,7 +125,7 @@ function detail(ctx) {
   </section>
 
   <div class="tabs">
-    <a href="#abo">Abo & Zahlungen</a><a href="#einbindung">Einbindung</a><a href="#leistungen">Leistungen</a><a href="#pakete">Pakete</a><a href="#website">Website</a><a href="#automation">Portal & Automation</a><a href="#anfragen">Anfragen & Aufgaben</a><a href="#zeiten">Zeiten & Bot</a><a href="#stamm">Stammdaten</a><a href="#termine">Termine</a>
+    <a href="#abo">Abo & Zahlungen</a><a href="#einbindung">Einbindung</a><a href="#leistungen">Leistungen</a><a href="#retter">Lücken-Retter</a><a href="#pakete">Pakete</a><a href="#website">Website</a><a href="#automation">Portal & Automation</a><a href="#anfragen">Anfragen & Aufgaben</a><a href="#zeiten">Zeiten & Bot</a><a href="#stamm">Stammdaten</a><a href="#termine">Termine</a>
   </div>
 
   <div class="grid2">
@@ -209,6 +210,7 @@ function detail(ctx) {
     </table></div>
   </section>
 
+  ${retterSection(ctx, c)}
   ${clientExtras(ctx, c)}
 
   <section class="card" id="zeiten">
@@ -264,7 +266,7 @@ function detail(ctx) {
         ? html`<table class="table compact"><tbody>${bookings.map((b) => html`<tr class="${b.status === 'storniert' ? 'cancelled' : ''}">
             <td>${formatDateDE(b.date, { weekday: true })}<br><strong>${b.start}</strong></td>
             <td>${b.service_name}<br><small class="muted">${b.customer_name} ${b.customer_phone || ''}</small></td>
-            <td class="right">${b.status === 'bestaetigt' ? postButton(ctx, `/admin/buchungen/${b.id}/stornieren`, '✕', { cls: 'btn small danger', confirm: 'Termin stornieren?', fields: { back: back + '#termine' } }) : html`<small>storniert</small>`}</td>
+            <td class="right">${b.status === 'bestaetigt' ? cancelButtons(ctx, b, back + '#termine') : html`<small>storniert</small>`}</td>
           </tr>`)}</tbody></table>`
         : empty('Keine kommenden Termine.')}
       <form method="post" action="/admin/kunden/${c.id}/buchung" class="form box">
@@ -308,6 +310,7 @@ function update(ctx) {
       city: str(b.city, 100),
       notes: str(b.notes, 5000),
     }, ['name', 'slug', 'category', 'contact_person', 'phone', 'email', 'notify_email', 'website', 'street', 'postcode', 'city', 'notes']);
+    if (['street', 'postcode', 'city'].some((k) => str(b[k], 150) !== (c[k] || ''))) run('UPDATE clients SET lat = NULL, lon = NULL WHERE id = ?', c.id);
     return redirectMsg(ctx.res, back + '#stamm', 'Stammdaten gespeichert');
   }
   if (section === 'bot') {

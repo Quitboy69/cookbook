@@ -2,13 +2,14 @@ import { config } from '../config.js';
 import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
+import { publish } from '../lib/live.js';
 import { forwardEvent, logExecution } from './automations.js';
-import { runRules } from './rules.js';
-
-const ruleData = (b) => ({ name: b.customer_name, email: b.customer_email, phone: b.customer_phone, message: b.note || '', service: b.service_name, date: b.date, start: b.start });
 import { serviceState } from './billing.js';
 import { notifyAdmin, sendMail } from './notify.js';
+import { runRules } from './rules.js';
 import { availableSlots } from './slots.js';
+
+const ruleData = (b) => ({ name: b.customer_name, email: b.customer_email, phone: b.customer_phone, message: b.note || '', service: b.service_name, date: b.date, start: b.start });
 
 export class BookingError extends Error {}
 
@@ -35,12 +36,28 @@ function cleanPhone(p) {
   return String(p || '').replace(/[^\d+()/\s-]/g, '').trim().slice(0, 40);
 }
 
+/** Andere Dienste (z. B. der Luecken-Retter) reagieren hier auf neue und abgesagte Termine. */
+export const bookingHooks = { created: new Set(), cancelled: new Set() };
+
+function callHooks(set, ...args) {
+  for (const fn of set) {
+    try {
+      fn(...args);
+    } catch (err) {
+      console.error('[termine]', err?.message || err);
+    }
+  }
+}
+
+/** Angaben zur Firma fuer Live-Ereignisse (keine Daten von Endkund:innen). */
+export const liveClient = (c) => ({ clientId: c.id, name: c.name, category: c.category || '', city: c.city || '', color: c.brand_color });
+
 /**
- * Termin anlegen. Prueft Abo-Status, Oeffnungszeiten und Doppelbuchungen.
- * `force` (nur Admin) erlaubt Termine ausserhalb der freien Slots.
+ * Termin pruefen und speichern – noch ohne Benachrichtigungen (Kombi-Termine buchen so mehrere auf einmal).
+ * Prueft Abo-Status, Oeffnungszeiten und Doppelbuchungen. `force` (nur Betrieb/Cockpit) erlaubt Termine
+ * ausserhalb der freien Zeiten, `noticeMin` ersetzt den Mindestvorlauf (gerettete Luecken sind kurzfristig).
  */
-export function createBooking(client, input, { source = 'widget', force = false } = {}) {
-  const t0 = performance.now();
+export function insertBooking(client, input, { source = 'widget', force = false, noticeMin = null, priceCents, gapId = null, combo = null } = {}) {
   const service = get('SELECT * FROM services WHERE id = ? AND client_id = ?', Number(input.service_id), client.id);
   if (!service || (!service.active && !force)) throw new BookingError('Bitte eine Leistung wählen.');
   const date = String(input.date || '');
@@ -55,13 +72,13 @@ export function createBooking(client, input, { source = 'widget', force = false 
   if (!force && !serviceState(client).running) throw new BookingError('Online-Buchung ist derzeit nicht verfügbar.');
 
   const end = fromMinutes(Math.min(24 * 60 - 1, toMinutes(start) + service.duration_min));
-  const booking = tx(() => {
+  return tx(() => {
     if (!force) {
       const now = nowInTz(client.timezone);
-      const free = availableSlots(client, service, date, bookingsOnDate(client.id, date), now);
+      const rules = noticeMin === null ? client : { ...client, min_notice_hours: noticeMin / 60 };
+      const free = availableSlots(rules, service, date, bookingsOnDate(client.id, date), now);
       if (!free.includes(start)) throw new BookingError('Dieser Termin ist leider nicht mehr frei. Bitte eine andere Zeit wählen.');
     }
-    const cancelToken = randomToken(18);
     const id = insertRow('bookings', {
       client_id: client.id,
       service_id: service.id,
@@ -74,13 +91,22 @@ export function createBooking(client, input, { source = 'widget', force = false 
       customer_email: email || null,
       note: String(input.note || '').trim().slice(0, 500) || null,
       source,
-      cancel_token: cancelToken,
+      cancel_token: randomToken(18),
+      price_cents: priceCents === undefined ? service.price_cents : priceCents,
+      gap_id: gapId,
+      combo,
     });
     return get('SELECT * FROM bookings WHERE id = ?', id);
   });
+}
 
-  logEvent('buchung', `${client.name}: ${service.name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
-  logExecution('buchung', source, 'ok', performance.now() - t0, null, client.id);
+/** Alles, was nach dem Speichern passiert: Protokoll, Live-Ereignis, Workflows, E-Mails, Weiterleitung. */
+export function afterBooking(client, booking, { ms = 0 } = {}) {
+  const { date, start, end, source } = booking;
+  logEvent('buchung', `${client.name}: ${booking.service_name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
+  logExecution('buchung', source, 'ok', ms, null, client.id);
+  publish('buchung', { ...liveClient(client), service: booking.service_name, date, start, end, cents: booking.price_cents, source });
+  callHooks(bookingHooks.created, client, booking);
   runRules(client, 'buchung', ruleData(booking));
   // Benachrichtigungen laufen im Hintergrund – die Buchung ist bereits gespeichert.
   notifyBooking(client, booking).catch(() => {});
@@ -90,15 +116,15 @@ export function createBooking(client, input, { source = 'widget', force = false 
       client,
       'buchung',
       {
-        summary: `Neuer Termin: ${service.name} am ${formatDateDE(date)} um ${start} (${name})`,
+        summary: `Neuer Termin: ${booking.service_name} am ${formatDateDE(date)} um ${start} (${booking.customer_name})`,
         id: booking.id,
-        service: service.name,
+        service: booking.service_name,
         date,
         start,
         end,
-        name,
-        phone,
-        email: email || null,
+        name: booking.customer_name,
+        phone: booking.customer_phone,
+        email: booking.customer_email || null,
         source,
       },
       forwardUrl,
@@ -107,17 +133,25 @@ export function createBooking(client, input, { source = 'widget', force = false 
   return booking;
 }
 
+/** Termin anlegen und alle informieren. */
+export function createBooking(client, input, options = {}) {
+  const t0 = performance.now();
+  const booking = insertBooking(client, input, options);
+  return afterBooking(client, booking, { ms: performance.now() - t0 });
+}
+
 export function cancelUrl(booking) {
   return `${config.baseUrl}/storno/${booking.cancel_token}`;
 }
 
 async function notifyBooking(client, b) {
   const when = `${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr`;
+  const rescued = b.source === 'retter' || b.source === 'blitz';
   if (client.notify_email) {
     await sendMail({
       to: client.notify_email,
-      subject: `Neue Online-Buchung: ${b.service_name} – ${when}`,
-      text: `Neue Buchung über den Online-Assistenten:\n\nLeistung: ${b.service_name}\nTermin: ${when} (bis ${b.end} Uhr)\nKunde: ${b.customer_name}\nTelefon: ${b.customer_phone || '-'}\nE-Mail: ${b.customer_email || '-'}\nNotiz: ${b.note || '-'}\n\nDer Termin steht automatisch in Ihrem Buchungskalender.`,
+      subject: rescued ? `Lücke gerettet: ${b.service_name} – ${when}` : `Neue Online-Buchung: ${b.service_name} – ${when}`,
+      text: `${rescued ? 'Ein frei gewordener Termin ist wieder vergeben – ohne dass Sie etwas tun mussten:' : 'Neue Buchung über den Online-Assistenten:'}\n\nLeistung: ${b.service_name}\nTermin: ${when} (bis ${b.end} Uhr)\nKunde: ${b.customer_name}\nTelefon: ${b.customer_phone || '-'}\nE-Mail: ${b.customer_email || '-'}\nNotiz: ${b.note || '-'}\n\nDer Termin steht automatisch in Ihrem Buchungskalender.`,
       replyTo: b.customer_email || undefined,
     });
   }
@@ -129,21 +163,30 @@ async function notifyBooking(client, b) {
       replyTo: client.email || undefined,
     });
   }
-  await notifyAdmin(`📅 Neue Buchung bei ${client.name}: ${b.service_name}, ${when}`);
+  await notifyAdmin(`${rescued ? '💚 Lücke gerettet' : '📅 Neue Buchung'} bei ${client.name}: ${b.service_name}, ${when}`);
 }
 
-export function cancelBooking(bookingId, { by = 'admin' } = {}) {
+/**
+ * Termin absagen. `refill`: soll der Luecken-Retter Ersatz suchen? Sagt die Kundschaft selbst ab, immer –
+ * sagt der Betrieb ab (z. B. weil jemand krank ist), nur auf ausdruecklichen Wunsch.
+ */
+export function cancelBooking(bookingId, { by = 'admin', refill = by === 'kunde', reason = '' } = {}) {
   const b = get('SELECT * FROM bookings WHERE id = ?', bookingId);
   if (!b || b.status === 'storniert') return false;
   run("UPDATE bookings SET status = 'storniert' WHERE id = ?", bookingId);
   const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);
   logEvent('buchung', `${client?.name}: Termin ${formatDateDE(b.date)} ${b.start} storniert (${by})`, { clientId: b.client_id });
-  if (client) runRules(client, 'storno', ruleData(b));
+  if (client) {
+    publish('storno', { ...liveClient(client), service: b.service_name, date: b.date, start: b.start, end: b.end, cents: b.price_cents });
+    callHooks(bookingHooks.cancelled, client, b, { by, refill });
+    runRules(client, 'storno', ruleData(b));
+  }
   if (by === 'kunde' && client?.notify_email) {
+    const searching = get("SELECT 1 AS x FROM gaps WHERE client_id = ? AND date = ? AND start = ? AND status = 'offen'", b.client_id, b.date, b.start);
     sendMail({
       to: client.notify_email,
       subject: `Storniert: ${b.service_name} – ${formatDateDE(b.date, { weekday: true })} ${b.start} Uhr`,
-      text: `${b.customer_name} hat den Termin am ${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr (${b.service_name}) storniert. Der Platz ist wieder frei.`,
+      text: `${b.customer_name} hat den Termin am ${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr (${b.service_name}) storniert.${reason ? ` ${reason}` : ''} Der Platz ist wieder frei.${searching ? '\n\nDer Lücken-Retter sucht bereits Ersatz – Sie müssen nichts tun. Sobald jemand zusagt, bekommen Sie eine Nachricht.' : ''}`,
     }).catch(() => {});
   }
   return true;
@@ -188,7 +231,12 @@ export function anonymizeOldBookings(retentionDays) {
 }
 
 // Woher kam der Termin? (fuer Anzeigen im Cockpit)
-const SOURCE_LABELS = { admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook' };
+const SOURCE_LABELS = { admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook', retter: 'Lücken-Retter (Warteliste)', blitz: 'Lücken-Retter (Blitz-Termin)', heute: 'Online (Heute frei)', kombi: 'Online (Kombi-Termin)', show: 'Live-Vorführung' };
+
+/** Quellen, die als Online-Buchung zaehlen (fuer SQL: source IN ...). */
+const ONLINE = ['widget', 'seite', 'website', 'retter', 'blitz', 'heute', 'kombi'];
+export const ONLINE_SOURCES = `('${ONLINE.join("','")}')`;
+export const isOnlineSource = (source) => ONLINE.includes(source);
 export function sourceLabel(source) {
   return SOURCE_LABELS[source] || source || '–';
 }

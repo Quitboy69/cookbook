@@ -299,6 +299,12 @@ function settingsPage(ctx) {
       ${input('Laufband-Vorteile (mit * trennen)', 'landing_usps', s.landing_usps)}
       ${textarea('Impressum-Zusatz (Rechtsform, Gewerbe, Behörde/Kammer)', 'agency_imprint', s.agency_imprint, { rows: 3, placeholder: 'Rechtsform: OG\nGewerbe: Dienstleistungen in der automatischen Datenverarbeitung und Informationstechnik\nGewerbebehörde: Bezirkshauptmannschaft …\nMitglied der WKO' })}
     </section>
+    <section class="card" id="heute">
+      <h2>Stadt-Netzwerk „Heute frei“</h2>
+      <p class="muted small">Eine öffentliche Seite mit allen freien Terminen deiner Kunden – mit Blitz-Terminen, Kombi-Terminen und Nachtstadt in 3D. Ohne Provision. Es erscheinen nur Betriebe, die beim jeweiligen Kunden unter „Lücken-Retter & Netzwerk“ freigegeben sind. <a href="/heute" target="_blank">Vorschau ↗</a></p>
+      ${select('Öffentlich unter /heute', 'heute_enabled', { 0: 'Aus (nur Vorschau für euch)', 1: 'An' }, s.heute_enabled)}
+      ${input('Ort in der Überschrift', 'heute_ort', s.heute_ort, { placeholder: s.agency_city || 'Wels', help: 'Leer = der Ort, in dem die meisten Betriebe sind.' })}
+    </section>
     <section class="card" id="budget-plan">
       <h2>Budget aus dem Businessplan (€)</h2>
       <p class="muted small">Leer = Plan-Wert. Wird unter Finanzen mit deinen echten Ausgaben verglichen.</p>
@@ -461,6 +467,7 @@ function saveSettingsHandler(ctx) {
     if (values[k] !== '' && !/^\d+$/.test(values[k])) delete values[k];
   }
   if ('landing_enabled' in values) values.landing_enabled = values.landing_enabled === '1' ? '1' : '0';
+  if ('heute_enabled' in values) values.heute_enabled = values.heute_enabled === '1' ? '1' : '0';
   if ('phone_lan' in values) values.phone_lan = values.phone_lan === '1' ? '1' : '0';
   if ('team_members' in values) values.team_members = values.team_members.split(',').map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 12).join(', ');
   if (!values.agency_name) delete values.agency_name;

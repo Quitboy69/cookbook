@@ -43,6 +43,8 @@ export const SETTING_DEFAULTS = {
   budget_weiterbildung: '',
   budget_sonstiges: '',
   agency_imprint: '',
+  heute_enabled: '0', // oeffentliche Seite /heute (Stadt-Netzwerk)
+  heute_ort: '',
 };
 
 export const SMALL_BUSINESS_NOTES = {

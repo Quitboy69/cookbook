@@ -6,6 +6,7 @@ import { getSessionId } from '../lib/auth.js';
 import { addDays, formatDateDE, formatTimestampDE, nowInTz } from '../lib/dates.js';
 import { html, money, raw, textToHtml } from '../lib/html.js';
 import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { ONLINE_SOURCES } from '../services/bookings.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
 import { buildFindings } from '../services/analyzer.js';
 import { forwardEvent, logExecution, track, webhookToken } from '../services/automations.js';
@@ -324,7 +325,7 @@ function portal(ctx) {
   const month = now.date.slice(0, 7);
   const stats = get(
     `SELECT (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND substr(date,1,7) = ?2) AS termine,
-            (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND substr(date,1,7) = ?2 AND source IN ('widget','seite','website')) AS online,
+            (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND substr(date,1,7) = ?2 AND source IN ${ONLINE_SOURCES}) AS online,
             (SELECT COUNT(*) FROM inquiries WHERE client_id = ?1 AND substr(created_at,1,7) = ?2) AS anfragen,
             (SELECT COUNT(*) FROM inquiries WHERE client_id = ?1 AND status != 'erledigt' AND anonymized = 0) AS offen,
             (SELECT COUNT(*) FROM social_posts WHERE client_id = ?1 AND status = 'veroeffentlicht' AND substr(planned_date,1,7) = ?2) AS posts`,
@@ -405,7 +406,7 @@ function portalInquiryStatus(ctx) {
 // ---------------------------------------------------------------------------
 // Agentur-Landingpage (Stil "AXISVART") + kostenloser Website-Check
 // ---------------------------------------------------------------------------
-function landingAllowed(ctx) {
+export function landingAllowed(ctx) {
   return landingEnabled() || !!getSessionId(ctx.req);
 }
 
@@ -445,7 +446,7 @@ function landing(ctx) {
   const claim = s.landing_claim || 'Wir bringen lokale Betriebe online – mit Website, Online-Buchung und KI-Automatisierung.';
   const body = html`${previewNote(ctx)}${agencyNav(s)}
 <header class="shero" id="top"><div class="shero-text">
-  ${clientsCount >= 3 ? html`<span class="strust">★★★★★ ${clientsCount} zufriedene Betriebe</span>` : ''}
+  ${clientsCount >= 3 ? html`<span class="strust">Schon ${clientsCount} Betriebe sind dabei</span>` : ''}
   <p class="seyebrow">Digitalagentur${s.agency_city ? ` aus ${s.agency_city}` : ''}</p>
   <h1>${claim}</h1>
   <p class="slead">Für Friseure, Restaurants, Werkstätten, Elektriker, Installateure, Reinigungsfirmen und Handwerksbetriebe. Monatlich kündbar – ohne hohe Einmalkosten.</p>

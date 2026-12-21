@@ -96,6 +96,16 @@
     '.primary{background:var(--c);color:#fff;border:0;border-radius:10px;padding:11px;font-size:15px;font-weight:600;cursor:pointer}',
     '.primary:disabled{opacity:.6}',
     '.err{color:#c0392b;font-size:13px}',
+    'form.book select{width:100%;padding:9px 10px;border:1px solid #d5d8e3;border-radius:8px;font-size:14px;background:#fff;color:#1c2033}',
+    '.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}',
+    '.ch.blitz{position:relative;overflow:hidden;border:0;border-radius:14px;padding:10px 14px;width:100%;color:#fff;background:linear-gradient(100deg,#7c3aed,#db2777);box-shadow:0 6px 18px rgba(160,40,160,.28)}',
+    '.ch.blitz:hover{color:#fff;filter:brightness(1.07)}',
+    '.ch.blitz:disabled{background:linear-gradient(100deg,#7c3aed,#db2777);color:#fff}',
+    '.ch.blitz small{opacity:.95;font-size:12px}',
+    '.ch.blitz s{opacity:.7}',
+    '.ch.blitz:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.35) 50%,transparent 65%);transform:translateX(-100%);animation:glanz 3.2s ease-in-out infinite}',
+    '@keyframes glanz{55%,100%{transform:translateX(100%)}}',
+    '@media (prefers-reduced-motion:reduce){.ch.blitz:after{animation:none;display:none}}',
     '.ask{display:flex;border-top:1px solid #e9ebf2;background:#fff}',
     '.ask input{flex:1;border:0;padding:13px 14px;font-size:14px;outline:none;background:#fff;color:#1c2033}',
     '.ask button{border:0;background:transparent;color:var(--c);font-size:18px;padding:0 14px;cursor:pointer}',
@@ -146,7 +156,7 @@
       setTimeout(function () { if (teaser) teaser.classList.add('hidden'); }, 9000);
     }
 
-    var state = { service: null, day: null, time: null };
+    var state = { service: null, day: null, time: null, blitz: null };
 
     function scroll() { msgs.scrollTop = msgs.scrollHeight; }
     function bot(text, extra) {
@@ -165,7 +175,7 @@
     function choices(list, grid) {
       var box = el('div', { class: 'choices' + (grid ? ' grid' : '') });
       list.forEach(function (item) {
-        var b = el('button', { class: 'ch', type: 'button' }, [item.label, item.sub ? el('small', { text: item.sub }) : null]);
+        var b = el('button', { class: 'ch' + (item.cls ? ' ' + item.cls : ''), type: 'button' }, [item.label, item.sub ? (typeof item.sub === 'string' ? el('small', { text: item.sub }) : item.sub) : null]);
         b.addEventListener('click', function () {
           box.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
           if (!item.silent) me(item.label);
@@ -196,14 +206,34 @@
     function start() {
       started = true;
       bot(cfg.greeting);
+      blitz();
       menu();
+    }
+
+    // Kurzfristig frei gewordene Termine ganz oben anbieten
+    function blitz() {
+      var list = cfg.blitz || [];
+      if (!list.length) return;
+      bot(list.length === 1 ? '⚡ Gerade frei geworden:' : '⚡ Kurzfristig frei:');
+      choices(list.map(function (b) {
+        var sub = el('small');
+        if (b.price !== null && b.blitzPrice !== null && b.blitzPrice < b.price) {
+          sub.appendChild(document.createTextNode(price(b.blitzPrice) + ' statt '));
+          sub.appendChild(el('s', { text: price(b.price) }));
+        } else sub.appendChild(document.createTextNode(b.duration + ' Min. · ' + price(b.price)));
+        if (b.extra) sub.appendChild(document.createTextNode(' · ' + b.extra));
+        return { cls: 'blitz', label: b.day + ' ' + b.start + ' · ' + b.name, sub: sub, go: function () {
+          state = { service: { id: b.service, name: b.name }, day: { date: b.date, label: b.label }, time: b.start, blitz: b };
+          askDetails();
+        } };
+      }));
     }
 
     function chooseService() {
       if (!cfg.services.length) { bot('Aktuell sind keine Leistungen online buchbar.' + (cfg.phone ? ' Bitte rufen Sie an: ' + cfg.phone : '')); return menu(); }
       bot('Welche Leistung möchten Sie buchen?');
       choices(cfg.services.map(function (s) {
-        return { label: s.name, sub: s.duration + ' Min. · ' + price(s.price), go: function () { state.service = s; chooseDay(); } };
+        return { label: s.name, sub: s.duration + ' Min. · ' + price(s.price), go: function () { state.service = s; state.blitz = null; chooseDay(); } };
       }));
     }
 
@@ -213,6 +243,7 @@
         done();
         if (!d.days.length) {
           bot('Leider sind in den nächsten Wochen keine Termine frei.' + (cfg.phone ? ' Rufen Sie uns gerne an: ' + cfg.phone : ''));
+          if (cfg.waitlist) return choices([waitChoice('🔔 Auf die Warteliste setzen'), { label: 'Zum Menü', silent: true, go: menu }]);
           return menu();
         }
         bot('An welchem Tag passt es Ihnen?');
@@ -221,6 +252,7 @@
             return { label: day.label, sub: day.free + ' frei', go: function () { state.day = day; chooseTime(); } };
           });
           if (d.days.length > from + 8) list.push({ label: 'Weitere Tage →', silent: true, go: function () { show(from + 8); } });
+          if (cfg.waitlist && from === 0) list.push(waitChoice('🔔 Früher dran? Warteliste'));
           choices(list);
         };
         show(0);
@@ -235,52 +267,112 @@
         bot('Freie Uhrzeiten am ' + d.label + ':');
         var list = d.slots.map(function (t) { return { label: t, go: function () { state.time = t; askDetails(); } }; });
         choices(list, true);
-        choices([{ label: '← Anderer Tag', silent: true, go: chooseDay }]);
+        choices([{ label: '← Anderer Tag', silent: true, go: chooseDay }].concat(cfg.waitlist ? [waitChoice('🔔 Zeit passt nicht? Warteliste')] : []));
       }).catch(function (e) { done(); bot(e.message || 'Verbindungsfehler.'); });
     }
 
-    function askDetails() {
-      bot('Fast geschafft! ' + state.service.name + ' am ' + state.day.label + ' um ' + state.time + ' Uhr.\nBitte noch Ihre Kontaktdaten:');
+    // Kontaktformular – fuer Buchung und Warteliste gleich
+    function contactForm(opts) {
       var name = el('input', { name: 'name', required: 'required', autocomplete: 'name', placeholder: 'Vor- und Nachname', maxlength: '100' });
       var phone = el('input', { name: 'tel', type: 'tel', required: 'required', autocomplete: 'tel', placeholder: 'Telefonnummer', maxlength: '40' });
-      var email = el('input', { name: 'email', type: 'email', autocomplete: 'email', placeholder: 'E-Mail (für Bestätigung & Erinnerung)', maxlength: '150' });
-      var note = el('textarea', { name: 'note', rows: '2', placeholder: 'Anmerkung (optional)', maxlength: '500' });
+      var email = el('input', { name: 'email', type: 'email', autocomplete: 'email', placeholder: opts.mailHint, maxlength: '150' });
+      var note = opts.note ? el('textarea', { name: 'note', rows: '2', placeholder: 'Anmerkung (optional)', maxlength: '500' }) : null;
       var hp = el('input', { name: 'website', tabindex: '-1', autocomplete: 'off', class: 'hp', 'aria-hidden': 'true' });
       var consent = el('input', { type: 'checkbox', required: 'required' });
-      var err = el('div', { class: 'err' });
-      var submit = el('button', { class: 'primary', type: 'submit', text: 'Verbindlich buchen' });
-      var form = el('form', { class: 'book' }, [
+      var err = el('div', { class: 'err', role: 'alert' });
+      var submit = el('button', { class: 'primary', type: 'submit', text: opts.button });
+      var form = el('form', { class: 'book' }, (opts.fields || []).concat([
         name, phone, email, note, hp,
-        el('label', { class: 'consent' }, [consent, el('span', null, ['Ich bin einverstanden, dass meine Angaben zur Terminbuchung verarbeitet werden. ', el('a', { href: cfg.privacyUrl, target: '_blank', rel: 'noopener', text: 'Datenschutz' })])]),
+        el('label', { class: 'consent' }, [consent, el('span', null, [opts.consent + ' ', el('a', { href: cfg.privacyUrl, target: '_blank', rel: 'noopener', text: 'Datenschutz' })])]),
         err, submit
-      ]);
+      ]));
       form.addEventListener('submit', function (ev) {
         ev.preventDefault();
         err.textContent = '';
         submit.disabled = true;
-        submit.textContent = 'Wird gebucht …';
-        postJson(API + '/buchen', {
-          service_id: state.service.id, date: state.day.date, start: state.time,
-          customer_name: name.value, customer_phone: phone.value, customer_email: email.value, note: note.value,
-          consent: consent.checked, website: hp.value, source: SOURCE
-        }).then(function (d) {
-          form.remove();
-          var b = d.booking;
-          var ok = bot('', 'ok');
-          ok.appendChild(document.createTextNode('✅ Ihr Termin ist gebucht!\n' + b.service + '\n' + b.label + ', ' + b.start + '–' + b.end + ' Uhr\n\n' + (email.value ? 'Eine Bestätigung kommt per E-Mail. ' : '') + 'Falls etwas dazwischenkommt: '));
-          ok.appendChild(el('a', { href: b.cancelUrl, target: '_blank', rel: 'noopener', text: 'Termin stornieren' }));
-          bot('Vielen Dank und bis bald! 😊');
-          state = { service: null, day: null, time: null };
-        }).catch(function (e) {
-          submit.disabled = false;
-          submit.textContent = 'Verbindlich buchen';
-          err.textContent = e.message || 'Buchung fehlgeschlagen.';
-          if (e.status === 409 && /nicht mehr frei/.test(e.message)) { form.remove(); bot(e.message); chooseTime(); }
-        });
+        submit.textContent = 'Einen Moment …';
+        opts.send({ customer_name: name.value, customer_phone: phone.value, customer_email: email.value, note: note ? note.value : '', consent: consent.checked, website: hp.value, source: SOURCE })
+          .then(function (d) { form.remove(); opts.done(d, email.value); })
+          .catch(function (e) {
+            submit.disabled = false;
+            submit.textContent = opts.button;
+            err.textContent = e.message || 'Das hat leider nicht geklappt.';
+            if (opts.fail) opts.fail(e, form);
+          });
       });
       msgs.appendChild(form);
       scroll();
       setTimeout(function () { name.focus({ preventScroll: true }); }, 50);
+    }
+
+    function askDetails() {
+      bot('Fast geschafft! ' + state.service.name + ' am ' + state.day.label + ' um ' + state.time + ' Uhr.\nBitte noch Ihre Kontaktdaten:');
+      contactForm({
+        note: true,
+        button: 'Verbindlich buchen',
+        mailHint: 'E-Mail (für Bestätigung & Erinnerung)',
+        consent: 'Ich bin einverstanden, dass meine Angaben zur Terminbuchung verarbeitet werden.',
+        send: function (data) {
+          data.service_id = state.service.id;
+          data.date = state.day.date;
+          data.start = state.time;
+          if (state.blitz) data.gap_id = state.blitz.gap;
+          return postJson(API + (state.blitz ? '/blitz' : '/buchen'), data);
+        },
+        done: function (d, mail) {
+          var b = d.booking;
+          var ok = bot('', 'ok');
+          ok.appendChild(document.createTextNode('✅ Ihr Termin ist gebucht!\n' + b.service + '\n' + b.label + ', ' + b.start + '–' + b.end + ' Uhr\n\n' + (mail ? 'Eine Bestätigung kommt per E-Mail. ' : '') + 'Falls etwas dazwischenkommt: '));
+          ok.appendChild(el('a', { href: b.cancelUrl, target: '_blank', rel: 'noopener', text: 'Termin stornieren' }));
+          if (d.combo && d.combo.length) combo(d.combo);
+          else bot('Vielen Dank und bis bald! 😊');
+          state = { service: null, day: null, time: null, blitz: null };
+        },
+        fail: function (e, form) {
+          if (e.status !== 409 || !/nicht mehr frei|schon vergeben/.test(e.message)) return;
+          form.remove();
+          bot(e.message);
+          if (state.blitz) { cfg.blitz = []; state.blitz = null; menu(); } else chooseTime();
+        }
+      });
+    }
+
+    // Passende Termine in der Naehe (nur Betriebe, die im Netzwerk mitmachen)
+    function combo(list) {
+      bot(list[0].kind === 'waehrend' ? 'Sie haben währenddessen Zeit? In der Nähe ist frei:' : 'Gleich danach noch etwas erledigen? In der Nähe ist frei:');
+      choices(list.map(function (c) {
+        return { silent: true, label: c.start + ' · ' + c.service, sub: c.shop + ' · ' + c.walk + ' Min. zu Fuß · ' + price(c.price), go: function () { window.open(c.url, '_blank', 'noopener'); } };
+      }));
+      bot('Vielen Dank und bis bald! 😊');
+    }
+
+    // ---------- Warteliste ----------
+    function waitChoice(label) { return { label: label, go: askWaitlist }; }
+    function select(label, options) {
+      var s = el('select', { 'aria-label': label }, options.map(function (o) { return el('option', { value: o[0], text: o[1] }); }));
+      return { node: el('label', null, [label, s]), input: s };
+    }
+    function askWaitlist() {
+      bot('Gerne! Wird ein passender Termin für „' + state.service.name + '“ frei, bekommen Sie sofort eine Nachricht mit einem Link. Ein Klick – und er gehört Ihnen.');
+      var days = select('Zeitraum', [['3', 'nächste 3 Tage'], ['7', 'nächste 7 Tage'], ['14', 'nächste 2 Wochen'], ['30', 'nächster Monat']]);
+      var time = select('Uhrzeit', [['egal', 'egal, wann'], ['vormittag', 'vormittags'], ['nachmittag', 'nachmittags'], ['abend', 'abends ab 17 Uhr']]);
+      days.input.value = '14';
+      contactForm({
+        fields: [el('div', { class: 'two' }, [days.node, time.node])],
+        button: 'Auf die Warteliste',
+        mailHint: 'E-Mail (dann sind Sie am schnellsten)',
+        consent: 'Ich möchte benachrichtigt werden, wenn ein Termin frei wird, und bin mit der Verarbeitung meiner Angaben dafür einverstanden. Austragen geht jederzeit.',
+        send: function (data) {
+          data.service_id = state.service.id;
+          data.days = days.input.value;
+          data.daytime = time.input.value;
+          return postJson(API + '/warteliste', data);
+        },
+        done: function (d) {
+          bot('🔔 Sie stehen auf der Warteliste!\n' + d.service + '\n' + d.range + '\n\n' + (d.mail ? 'Bitte behalten Sie Ihr E-Mail-Postfach im Auge – wer zuerst zusagt, bekommt den Termin.' : 'Wir melden uns telefonisch oder per WhatsApp, sobald etwas frei wird.'));
+          choices([{ label: '📅 Trotzdem schon einen Termin buchen', silent: true, go: chooseDay }]);
+        }
+      });
     }
 
     askForm.addEventListener('submit', function (ev) {

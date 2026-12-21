@@ -8,7 +8,7 @@ import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatTimestampDE
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, sendErrorPage, sendHtml, str } from '../lib/http.js';
 import { serviceState } from '../services/billing.js';
-import { BookingError, cancelBooking, createBooking } from '../services/bookings.js';
+import { BookingError, ONLINE_SOURCES, cancelBooking, createBooking } from '../services/bookings.js';
 import { clientMeta } from '../services/catalog.js';
 import {
   APP_MIN_PASSWORD, appCsrf, appCsrfValid, appSession, authenticate, changePassword, createAppSession, destroyAppSession, loginInfo,
@@ -16,7 +16,9 @@ import {
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS } from '../services/inquiries.js';
 import { mailConfigured, sendMail } from '../services/notify.js';
 import { closedDateSet, normalizeHoursText, parseHoursJson, parseIntervals } from '../services/slots.js';
+import { retterConfig } from '../services/retter.js';
 import { getSettings } from '../settings.js';
+import { registerClientAppRetter, retterTile } from './client-app-retter.js';
 
 export function registerClientApp(r) {
   r.get('/app', entry);
@@ -37,9 +39,10 @@ export function registerClientApp(r) {
   r.post('/app/anfragen/:id/antwort', secure(inquiryReply));
   r.get('/app/konto', secure(accountPage));
   r.post('/app/konto/passwort', secure(passwordSave));
+  registerClientAppRetter(r, { secure, shell, csrf, back });
 }
 
-const NAV = [['/app', 'Start'], ['/app/termine', 'Termine'], ['/app/zeiten', 'Freie Zeiten'], ['/app/leistungen', 'Leistungen'], ['/app/anfragen', 'Anfragen'], ['/app/konto', 'Konto']];
+const NAV = [['/app', 'Start'], ['/app/termine', 'Termine'], ['/app/luecken', 'Lücken füllen'], ['/app/zeiten', 'Freie Zeiten'], ['/app/leistungen', 'Leistungen'], ['/app/anfragen', 'Anfragen'], ['/app/konto', 'Konto']];
 
 function headers(res) {
   res.setHeader('X-Frame-Options', 'DENY');
@@ -84,7 +87,7 @@ function secure(handler) {
     if (ctx.req.method === 'POST' && !appCsrfValid(session.id, ctx.body._csrf)) {
       return sendErrorPage(ctx.res, 403, 'Sitzung abgelaufen', 'Bitte laden Sie die Seite neu und versuchen Sie es noch einmal.');
     }
-    ctx.app = { client, session, csrf: appCsrf(session.id) };
+    ctx.app = { client, session, csrf: appCsrf(session.id), retter: retterConfig(client).on };
     if (!serviceState(client).running) return locked(ctx);
     return handler(ctx, client);
   };
@@ -148,7 +151,7 @@ function bookingRow(ctx, b, { cancel = true } = {}) {
     <td>${b.customer_name}${b.note ? html`<br><small class="muted">${b.note}</small>` : ''}</td>
     <td>${b.customer_phone ? html`<a href="tel:${b.customer_phone}">${b.customer_phone}</a>` : ''}${b.customer_email ? html`<br><small>${b.customer_email}</small>` : ''}</td>
     ${cancel
-      ? html`<td><form method="post" action="/app/termine/${b.id}/stornieren" onsubmit="return confirm('Termin wirklich absagen?')">${csrf(ctx)}<button class="sbtn small ghost">Absagen</button></form></td>`
+      ? html`<td><form method="post" action="/app/termine/${b.id}/stornieren" onsubmit="return confirm(event.submitter?.name === 'retten' ? 'Termin absagen und Ersatz suchen?' : 'Termin wirklich absagen?')">${csrf(ctx)}<div class="pt-actions">${ctx.app.retter ? html`<button class="sbtn small" name="retten" value="1">Absagen, Ersatz suchen</button>` : ''}<button class="sbtn small ghost">${ctx.app.retter ? 'Nur absagen' : 'Absagen'}</button></div></form></td>`
       : ''}</tr>`;
 }
 
@@ -158,7 +161,7 @@ function home(ctx, client) {
   const todays = all("SELECT * FROM bookings WHERE client_id = ? AND status = 'bestaetigt' AND anonymized = 0 AND date = ? ORDER BY start", client.id, now.date);
   const stats = get(
     `SELECT (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND date BETWEEN ?2 AND ?3) AS woche,
-            (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND substr(date,1,7) = ?4 AND source IN ('widget','seite','website')) AS online,
+            (SELECT COUNT(*) FROM bookings WHERE client_id = ?1 AND status = 'bestaetigt' AND substr(date,1,7) = ?4 AND source IN ${ONLINE_SOURCES}) AS online,
             (SELECT COUNT(*) FROM inquiries WHERE client_id = ?1 AND status != 'erledigt' AND anonymized = 0) AS offen`,
     client.id, now.date, addDays(now.date, 7), now.date.slice(0, 7),
   );
@@ -179,6 +182,7 @@ function home(ctx, client) {
       <div><span>Nächste 7 Tage</span><strong>${stats.woche}</strong></div>
       <div><span>Online gebucht (Monat)</span><strong>${stats.online}</strong></div>
       <div><span>Offene Anfragen</span><strong>${stats.offen}</strong><small><a href="/app/anfragen">ansehen</a></small></div>
+      ${retterTile(client, now.date.slice(0, 7))}
     </section>
     <section class="ap-card"><h2>Heute, ${formatDateDE(now.date, { weekday: true })}</h2>
       ${todays.length ? html`<table class="pt-table"><tbody>${todays.map((b) => bookingRow(ctx, b))}</tbody></table>` : html`<p class="muted">Heute sind keine Termine eingetragen.</p>`}
@@ -241,8 +245,9 @@ function bookingAdd(ctx, client) {
 
 function bookingCancel(ctx, client) {
   const row = get('SELECT id FROM bookings WHERE id = ? AND client_id = ?', int(ctx.params.id, 0), client.id);
-  if (!row || !cancelBooking(row.id, { by: 'betrieb' })) return back(ctx, '/app/termine', 'Termin nicht gefunden', 'err');
-  back(ctx, '/app/termine', 'Termin abgesagt – der Platz ist wieder frei');
+  const refill = ctx.body.retten === '1';
+  if (!row || !cancelBooking(row.id, { by: 'betrieb', refill })) return back(ctx, '/app/termine', 'Termin nicht gefunden', 'err');
+  back(ctx, refill ? '/app/luecken' : '/app/termine', refill ? 'Termin abgesagt. Der Lücken-Retter sucht jetzt Ersatz.' : 'Termin abgesagt. Der Platz ist wieder frei.');
 }
 
 // ---------------------------------------------------------------- Freie Zeiten

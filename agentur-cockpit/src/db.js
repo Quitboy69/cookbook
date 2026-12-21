@@ -323,6 +323,57 @@ CREATE TABLE IF NOT EXISTS outbox (
   error      TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS waitlist (
+  id           INTEGER PRIMARY KEY,
+  client_id    INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  service_id   INTEGER,
+  service_name TEXT NOT NULL,
+  name         TEXT NOT NULL,
+  phone        TEXT,
+  email        TEXT,
+  date_from    TEXT NOT NULL,
+  date_to      TEXT NOT NULL,
+  daytime      TEXT NOT NULL DEFAULT 'egal',
+  status       TEXT NOT NULL DEFAULT 'wartet',
+  token        TEXT NOT NULL UNIQUE,
+  booking_id   INTEGER,
+  anonymized   INTEGER NOT NULL DEFAULT 0,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS waitlist_client ON waitlist(client_id, status);
+
+CREATE TABLE IF NOT EXISTS gaps (
+  id           INTEGER PRIMARY KEY,
+  client_id    INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL DEFAULT 'absage',
+  service_id   INTEGER,
+  service_name TEXT NOT NULL DEFAULT '',
+  date         TEXT NOT NULL,
+  start        TEXT NOT NULL,
+  end          TEXT NOT NULL,
+  value_cents  INTEGER,
+  status       TEXT NOT NULL DEFAULT 'offen',
+  wave         INTEGER NOT NULL DEFAULT 0,
+  next_wave_at INTEGER,
+  booking_id   INTEGER,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  closed_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS gaps_open ON gaps(status, date);
+
+CREATE TABLE IF NOT EXISTS offers (
+  id          INTEGER PRIMARY KEY,
+  gap_id      INTEGER NOT NULL REFERENCES gaps(id) ON DELETE CASCADE,
+  waitlist_id INTEGER NOT NULL REFERENCES waitlist(id) ON DELETE CASCADE,
+  service_id  INTEGER NOT NULL,
+  start       TEXT NOT NULL,
+  token       TEXT NOT NULL UNIQUE,
+  status      TEXT NOT NULL DEFAULT 'offen',
+  mailed      INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (gap_id, waitlist_id)
+);
 `;
 
 export function openDb(file = config.dbFile) {
@@ -344,6 +395,11 @@ function migrate(db) {
   addColumn('payments', 'open', 'INTEGER NOT NULL DEFAULT 0');
   addColumn('payments', 'settled_on', 'TEXT');
   addColumn('bookings', 'attendance', 'TEXT');
+  addColumn('bookings', 'price_cents', 'INTEGER'); // Preis zum Zeitpunkt der Buchung (mit Vorteil)
+  addColumn('bookings', 'gap_id', 'INTEGER'); // gerettete Luecke
+  addColumn('bookings', 'combo', 'TEXT'); // gemeinsame Kennung von Kombi-Terminen (ohne Bezug zum anderen Betrieb)
+  addColumn('clients', 'lat', 'REAL');
+  addColumn('clients', 'lon', 'REAL');
 }
 
 let db = null;

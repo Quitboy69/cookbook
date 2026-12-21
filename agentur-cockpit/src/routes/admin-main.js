@@ -12,16 +12,17 @@ import { dueTasks } from '../services/tasks.js';
 import { progress } from '../views/charts.js';
 import { mailConfigured } from '../services/notify.js';
 import { getSettings } from '../settings.js';
-import { empty, morePage, page, postButton, statusBadge } from '../views/layout.js';
+import { empty, morePage, page, statusBadge } from '../views/layout.js';
+import { cancelButtons } from './admin-retter.js';
 
 export function registerMain(r) {
   r.get('/admin', dashboard);
   r.get('/admin/mehr', (ctx) => sendHtml(ctx.res, morePage(ctx)));
   r.get('/admin/buchungen', bookingsPage);
   r.post('/admin/buchungen/:id/stornieren', (ctx) => {
-    cancelBooking(Number(ctx.params.id));
+    cancelBooking(Number(ctx.params.id), { refill: ctx.body.retten === '1' });
     const back = String(ctx.body.back || '');
-    redirectMsg(ctx.res, back.startsWith('/admin') && !back.startsWith('//') ? back : '/admin/buchungen', 'Termin storniert');
+    redirectMsg(ctx.res, back.startsWith('/admin') && !back.startsWith('//') ? back : '/admin/buchungen', ctx.body.retten === '1' ? 'Termin storniert – der Lücken-Retter sucht Ersatz.' : 'Termin storniert');
   });
   r.get('/admin/protokoll', logPage);
 }
@@ -171,7 +172,7 @@ function bookingsPage(ctx) {
         <td>${b.service_name}</td>
         <td>${b.customer_name}<br><small class="muted">${b.customer_phone || ''} ${b.customer_email || ''}</small>${b.note ? html`<br><small>📝 ${b.note}</small>` : ''}</td>
         <td><small>${sourceLabel(b.source)}</small>${b.status === 'storniert' ? html`<br><span class="badge s-gekuendigt">storniert</span>` : ''}</td>
-        <td class="right">${b.status === 'bestaetigt' && b.date >= t ? postButton(ctx, `/admin/buchungen/${b.id}/stornieren`, 'Stornieren', { cls: 'btn small danger', confirm: 'Termin wirklich stornieren?', fields: { back } }) : ''}</td>
+        <td class="right">${b.status === 'bestaetigt' && b.date >= t ? cancelButtons(ctx, b, back) : ''}</td>
       </tr>`)}
     </tbody></table></div>`
     : empty('Keine Buchungen gefunden.')}

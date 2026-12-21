@@ -67,3 +67,32 @@ export function buildCalendar(client, bookings, host = 'agentur-cockpit') {
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
 }
+
+/** Ein einzelner Termin fuer den Kalender der Kundschaft ("In Kalender speichern"). */
+export function customerEvent(client, booking, { cancelUrl, host = 'agentur-cockpit' }) {
+  const address = [client.street, [client.postcode, client.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Agentur-Cockpit//Termin//DE',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    'BEGIN:VEVENT',
+    `UID:termin-${booking.id}@${host}`,
+    `DTSTAMP:${fmt(new Date())}`,
+    `DTSTART:${fmt(zonedToUtc(booking.date, booking.start, client.timezone))}`,
+    `DTEND:${fmt(zonedToUtc(booking.date, booking.end, client.timezone))}`,
+    `SUMMARY:${esc(`${booking.service_name} – ${client.name}`)}`,
+    address ? `LOCATION:${esc(`${client.name}, ${address}`)}` : '',
+    `DESCRIPTION:${esc([client.phone ? `Telefon: ${client.phone}` : '', `Absagen: ${cancelUrl}`].filter(Boolean).join('\n'))}`,
+    `STATUS:${booking.status === 'storniert' ? 'CANCELLED' : 'CONFIRMED'}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${esc(`${booking.service_name} – ${client.name}`)}`,
+    'TRIGGER:-PT1H',
+    'END:VALARM',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].filter(Boolean);
+  return lines.map(fold).join('\r\n') + '\r\n';
+}

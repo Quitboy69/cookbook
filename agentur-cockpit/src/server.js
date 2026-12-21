@@ -26,6 +26,8 @@ import { registerFinance } from './routes/admin-finance.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
+import { registerPublicNet } from './routes/public-net.js';
+import { registerRetter } from './routes/admin-retter.js';
 import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
 import { startJobs } from './services/jobs.js';
@@ -38,6 +40,7 @@ export function buildRouter() {
   const r = new Router();
   registerPublic(r);
   registerPublicSite(r);
+  registerPublicNet(r);
   registerMain(r);
   registerLeads(r);
   registerClients(r);
@@ -47,6 +50,7 @@ export function buildRouter() {
   registerSocial(r);
   registerClientExtras(r);
   registerAutomations(r);
+  registerRetter(r);
   registerPwa(r);
   registerClientApp(r);
 

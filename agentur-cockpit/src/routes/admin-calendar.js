@@ -3,11 +3,12 @@ import { all, get, run } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, toMinutes, today, weekdayKey } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
-import { BookingError, createBooking, sourceLabel } from '../services/bookings.js';
+import { BookingError, createBooking, isOnlineSource, sourceLabel } from '../services/bookings.js';
 import { clientServices } from '../services/clients.js';
 import { parseHoursJson, parseIntervals } from '../services/slots.js';
 import { getSettings } from '../settings.js';
 import { csrfField, empty, input, page, postButton, select } from '../views/layout.js';
+import { cancelButtons } from './admin-retter.js';
 
 export function registerCalendar(r) {
   r.get('/admin/kalender', calendarPage);
@@ -43,7 +44,7 @@ function calendarPage(ctx) {
   const shown = past.filter((b) => b.attendance === 'erschienen').length;
   const noShow = past.filter((b) => b.attendance === 'nicht_erschienen').length;
   const marked = shown + noShow;
-  const online = active.filter((b) => ['widget', 'seite', 'website'].includes(b.source)).length;
+  const online = active.filter((b) => isOnlineSource(b.source)).length;
   const cancelled = bookings.filter((b) => b.status === 'storniert').length;
 
   // Auslastung: gebuchte Minuten / geoeffnete Minuten x Kapazitaet (nur mit gewaehltem Kunden sinnvoll)
@@ -96,7 +97,7 @@ function calendarPage(ctx) {
                 ${b.status === 'storniert'
                   ? html`<p><em>storniert</em></p>`
                   : html`<div class="actions">${Object.entries(ATTENDANCE).map(([k, l]) => postButton(ctx, `/admin/buchungen/${b.id}/anwesenheit`, `${b.attendance === k ? '✓ ' : ''}${l}`, { cls: 'btn small', fields: { value: k, back } }))}
-                    ${postButton(ctx, `/admin/buchungen/${b.id}/stornieren`, 'Stornieren', { cls: 'btn small danger', confirm: 'Termin stornieren?', fields: { back } })}</div>`}
+                    ${cancelButtons(ctx, b, back)}</div>`}
               </div></details>`;
           })}</div></div>`;
       })}
