@@ -22,9 +22,13 @@ jobs:
           sha256sum cloudflared-*
           ls -l cloudflared-*
       - name: Mit den veroeffentlichten Pruefsummen vergleichen
+        # Bei den Mac-Archiven (.tgz) gilt die veroeffentlichte Summe fuer das Programm im Archiv.
         run: |
-          curl -fsSL "https://api.github.com/repos/cloudflare/cloudflared/releases/tags/$VERSION" | jq -r .body | tee notes.txt
-          for f in cloudflared-darwin-arm64.tgz cloudflared-windows-amd64.exe cloudflared-linux-amd64; do
-            sum=$(sha256sum "$f" | cut -d' ' -f1)
-            grep -q "$sum" notes.txt && echo "$f: stimmt mit der Veroeffentlichung ueberein" || echo "$f: nicht in den Versionshinweisen gefunden"
+          curl -fsSL "https://api.github.com/repos/cloudflare/cloudflared/releases/tags/$VERSION" | jq -r .body > notes.txt
+          fail=0
+          for f in cloudflared-darwin-arm64.tgz cloudflared-darwin-amd64.tgz cloudflared-windows-amd64.exe cloudflared-linux-amd64 cloudflared-linux-arm64; do
+            want=$(grep -F "$f: " notes.txt | awk '{print $2}')
+            if [ "${f##*.}" = tgz ]; then tar -tzvf "$f"; have=$(tar -xzOf "$f" cloudflared | sha256sum | cut -d' ' -f1); else have=$(sha256sum "$f" | cut -d' ' -f1); fi
+            if [ -n "$want" ] && [ "$want" = "$have" ]; then echo "GLEICH $f $have"; else echo "ANDERS $f erwartet=$want berechnet=$have"; fail=1; fi
           done
+          exit $fail
