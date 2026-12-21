@@ -297,7 +297,6 @@ import('/assets/city.js').then(async ({ mountCity }) => {
     url: api('/stadt'),
     shops: cityShops(),
     start: { dist: narrow ? 900 : 1050, pitch: narrow ? 0.72 : 0.58 },
-    shift: [0, narrow ? 0.2 : 0.12],
     fit: narrow ? { left: 0.1, right: 0.9, top: 0.17, bottom: 0.62 } : { left: 0.08, right: 0.92, top: 0.14, bottom: 0.62 },
     onPick: (s) => {
       if (!s) return;

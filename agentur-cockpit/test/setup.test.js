@@ -74,7 +74,7 @@ test('Einrichtung setzt Passwort und meldet an', async () => {
   assert.match(res.headers.get('location'), /^\/admin\?ok=/);
   const text = await readCsrf('/admin');
   assert.match(text, /Testagentur/);
-  assert.match(text, /nur auf diesem PC/);
+  assert.match(text, /nur auf diesem Computer/);
   // Danach ist die Einrichtung gesperrt
   res = await req('GET', '/einrichtung');
   assert.equal(res.status, 303);

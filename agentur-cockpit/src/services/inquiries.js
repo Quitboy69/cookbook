@@ -1,5 +1,6 @@
 // Anfragen-Automation: Kontaktformular -> Kategorie -> Eingangsbestaetigung -> Uebersicht -> Antwortentwurf.
 import { all, get, insertRow, logEvent, run } from '../db.js';
+import { publish } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
 import { notifyAdmin, sendMail } from './notify.js';
@@ -100,6 +101,7 @@ export async function receiveInquiry(client, input, { source = 'formular', autoA
   });
   const label = INQUIRY_CATEGORIES[category].label;
   logEvent('anfrage', `${client.name}: neue Anfrage (${label}) über ${source}`, { clientId: client.id });
+  publish('anfrage', { clientId: client.id, name: client.name, category: client.category || '', city: client.city || '', color: client.brand_color, topic: label, urgent });
 
   // 1) Eingangsbestaetigung an den Absender
   if (email) {

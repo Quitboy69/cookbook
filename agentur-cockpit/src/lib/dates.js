@@ -130,3 +130,9 @@ export function formatTimestampDE(sqliteUtc, tz = 'Europe/Berlin') {
   const { date, time } = nowInTz(tz, d);
   return `${formatDateDE(date)} ${time}`;
 }
+
+const inWords = (dateStr, options) => new Intl.DateTimeFormat('de-AT', { ...options, timeZone: 'UTC' }).format(new Date(`${dateStr}T12:00:00Z`));
+/** „Montag, 21. Dezember“ */
+export const longDay = (dateStr) => inWords(dateStr, { weekday: 'long', day: 'numeric', month: 'long' });
+/** „Dezember“ */
+export const monthName = (dateStr) => inWords(dateStr, { month: 'long' });

@@ -2,15 +2,48 @@
 // Das Cockpit hoert per Server-Sent Events zu; Mac- und Windows-Programm bekommen dieselben Ereignisse.
 // Enthaelt nie Namen oder Kontaktdaten von Endkund:innen.
 import { EventEmitter } from 'node:events';
+import { get } from '../db.js';
+import { getSettings } from '../settings.js';
+import { addDays, formatDateDE, today } from './dates.js';
 
 const bus = new EventEmitter();
 bus.setMaxListeners(200);
 const recent = [];
+/** Ab hier merkt sich das Programm Ereignisse; Aelteres steht in der Datenbank. */
+export const LIVE_SINCE = Date.now();
 let nextId = 1;
+
+/** „heute 14:30“, „morgen 9:00“ oder „Do, 24.12. 9:00“ */
+function when({ date, start }) {
+  if (!date) return '';
+  const now = today(getSettings().default_timezone);
+  return `${date === now ? 'heute' : date === addDays(now, 1) ? 'morgen' : formatDateDE(date, { weekday: true }).slice(0, -4)} ${start}`;
+}
+const TEXT = {
+  buchung: (e) => ['Neue Buchung', [e.service, when(e)]],
+  gerettet: (e) => ['Lücke gerettet', [e.service, when(e)]],
+  luecke: (e) => ['Ersatz wird gesucht', [e.service, when(e)]],
+  blitz: (e) => ['Jetzt für alle buchbar', [e.service, when(e)]],
+  storno: (e) => ['Termin abgesagt', [e.service, when(e)]],
+  warteliste: (e) => ['Neu auf der Warteliste', [e.service]],
+  anfrage: (e) => [e.urgent ? 'Dringende Anfrage' : 'Neue Anfrage', [e.topic]],
+  zahlung: () => ['Zahlung ist da', []],
+  interessent: (e) => ['Neuer Interessent', [e.topic]],
+  neukunde: () => ['Neuer Kunde', []],
+};
+
+/** Ueberschrift und Zeile fuer Fenster, Mitteilungen und Feed – ueberall derselbe Text. */
+export function describe(event) {
+  const [title, parts] = TEXT[event.type]?.(event) || [event.type, []];
+  return { title, text: parts.filter(Boolean).join(', ') };
+}
 
 /** Ereignis an alle verbundenen Fenster senden. Wirft nie. */
 export function publish(type, data = {}) {
   const event = { id: nextId++, type, at: Date.now(), ...data };
+  // Betriebe aus Vorfuehrungen: nur die Vorfuehrung selbst zeigt diese Ereignisse
+  if (event.clientId && get("SELECT 1 AS x FROM client_meta WHERE client_id = ? AND key = 'demo' AND value = '1'", event.clientId)) event.demo = true;
+  Object.assign(event, describe(event));
   recent.push(event);
   if (recent.length > 60) recent.shift();
   try {
@@ -42,7 +75,7 @@ export function serveLive(req, res, filter = (e) => e) {
   res.write('retry: 3000\n\n');
   const write = (event) => {
     const out = filter(event);
-    if (out) res.write(`id: ${out.id}\nevent: ${out.type}\ndata: ${JSON.stringify(out)}\n\n`);
+    if (out) res.write(`id: ${out.id}\ndata: ${JSON.stringify(out)}\n\n`);
   };
   // Nach kurzer Unterbrechung verpasste Ereignisse nachliefern
   const last = Number(req.headers['last-event-id'] || 0);

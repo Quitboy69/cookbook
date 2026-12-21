@@ -2,7 +2,7 @@
 // Kombi-Termine: "Auto in die Werkstatt, waehrenddessen zum Friseur nebenan" – alles auf einmal buchen, alles oder nichts.
 // Datenschutz: Kein Betrieb erfaehrt, ueber welchen anderen Betrieb jemand kam oder was die Person sonst noch gebucht hat.
 import { config } from '../config.js';
-import { all, get, run, tx } from '../db.js';
+import { REAL_CLIENTS, all, get, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { diffDays, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes, weekdayKey } from '../lib/dates.js';
 import { onLive } from '../lib/live.js';
@@ -304,7 +304,7 @@ export function networkStats(clientId = null, month = null) {
   if (clientId) {
     where.push('client_id = ?');
     params.push(clientId);
-  } else where.push("client_id NOT IN (SELECT client_id FROM client_meta WHERE key = 'demo' AND value = '1')");
+  } else where.push(`client_id IN ${REAL_CLIENTS}`);
   if (month) {
     where.push('substr(date, 1, 7) = ?');
     params.push(month);

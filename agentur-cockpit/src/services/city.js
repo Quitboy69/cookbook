@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { config } from '../config.js';
-import { all, get } from '../db.js';
+import { get } from '../db.js';
 import { getSettings } from '../settings.js';
 import { slugify } from './clients.js';
 import { geocode } from './leadfinder.js';
@@ -433,9 +433,4 @@ export async function cityFile() {
     }
   })();
   return running;
-}
-
-/** Alle Betriebe mit bekannter Lage (fuer die Lichtpunkte im Cockpit). */
-export function cityShops() {
-  return all('SELECT * FROM clients WHERE lat IS NOT NULL AND lon IS NOT NULL ORDER BY id');
 }

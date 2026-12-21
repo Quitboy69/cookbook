@@ -4,7 +4,7 @@
 //  3. Hatte die Person schon einen spaeteren Termin, gibt sie ihn beim Zusagen frei – und die Suche beginnt dort neu (Domino)
 // Gezaehlt wird nur, was wirklich gebucht wurde.
 import { config } from '../config.js';
-import { all, get, insertRow, logEvent, run } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, logEvent, run } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { addDays, diffDays, formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes, weekdayKey } from '../lib/dates.js';
 import { money } from '../lib/html.js';
@@ -32,6 +32,7 @@ const RUSH_MINUTES = 180;
 const MAX_PER_PERSON = 3;
 const PUBLIC_WAVE = 3;
 
+export const RESCUE_SOURCES = ['retter', 'blitz'];
 const RESCUED = "source IN ('retter','blitz')";
 
 /** Einstellungen des Betriebs. Ohne Angabe: eingeschaltet, kein Nachlass, Vorlauf wie bei normalen Buchungen (hoechstens 2 Std.). */
@@ -561,7 +562,7 @@ export function retterStats(clientId = null, month = null) {
   if (clientId) {
     where.push('client_id = ?');
     params.push(clientId);
-  } else where.push("client_id NOT IN (SELECT client_id FROM client_meta WHERE key = 'demo' AND value = '1')");
+  } else where.push(`client_id IN ${REAL_CLIENTS}`);
   if (month) {
     where.push('substr(date, 1, 7) = ?');
     params.push(month);

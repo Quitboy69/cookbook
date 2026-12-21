@@ -1,8 +1,9 @@
 // Kleine SVG-Diagramme ohne Bibliothek (Balken, Linie, Donut, Heatmap, Fortschritt).
 import { html, money, raw } from '../lib/html.js';
 
-const C = { a: '#4f46e5', b: '#22c55e', c: '#f59e0b', d: '#ef4444', grid: '#e5e7eb', text: '#6b7280' };
-export const SERIES_COLORS = [C.a, C.b, C.c, '#06b6d4', '#a855f7', C.d];
+// Farben kommen aus dem Design (admin.css), in fester Reihenfolge. Der Wert hinter dem Komma gilt ohne Stylesheet.
+const C = { grid: 'var(--line, #e5e7eb)', text: 'var(--muted, #6b7280)', card: 'var(--card, #fff)' };
+export const SERIES_COLORS = ['var(--s1, #7c3aed)', 'var(--s2, #12906a)', 'var(--s3, #c77700)', 'var(--s4, #d02c76)', 'var(--s5, #2a78d6)'];
 
 const num = (n) => Number(n || 0);
 const short = (cents) => {
@@ -32,7 +33,7 @@ export function barChart(rows, series, { height = 200, isMoney = true, title = '
       const y1 = y(acc + val);
       const h = y(acc) - y1;
       acc += val;
-      bars += `<rect x="${(pad.l + i * bw + bw * 0.18).toFixed(1)}" y="${y1.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="3" fill="${SERIES_COLORS[k]}"><title>${esc(r.label)} · ${esc(series[k])}: ${esc(isMoney ? money(val) : val)}</title></rect>`;
+      bars += `<rect x="${(pad.l + i * bw + bw * 0.18).toFixed(1)}" y="${y1.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(0, h).toFixed(1)}" rx="4" fill="${SERIES_COLORS[k]}" stroke="${C.card}" stroke-width="${r.values.length > 1 ? 1.5 : 0}"><title>${esc(r.label)} · ${esc(series[k])}: ${esc(isMoney ? money(val) : val)}</title></rect>`;
     });
     bars += `<text x="${(pad.l + i * bw + bw / 2).toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="11" fill="${C.text}">${esc(r.label)}</text>`;
   });
@@ -45,7 +46,7 @@ export function barChart(rows, series, { height = 200, isMoney = true, title = '
 }
 
 /** Linie: points = [{ label, value }] (value null = Luecke) */
-export function lineChart(points, { height = 180, isMoney = true, title = '', color = C.a } = {}) {
+export function lineChart(points, { height = 180, isMoney = true, title = '', color = SERIES_COLORS[0] } = {}) {
   const w = 640;
   const pad = { l: 44, r: 26, t: 12, b: 26 };
   const vals = points.map((p) => p.value).filter((v) => v !== null && v !== undefined);
@@ -59,7 +60,7 @@ export function lineChart(points, { height = 180, isMoney = true, title = '', co
   points.forEach((p, i) => {
     if (p.value === null || p.value === undefined) return;
     path += `${path ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `;
-    dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="3.5" fill="${color}"><title>${esc(p.label)}: ${esc(isMoney ? money(p.value) : p.value)}</title></circle>`;
+    dots += `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="4" fill="${color}" stroke="${C.card}" stroke-width="2"><title>${esc(p.label)}: ${esc(isMoney ? money(p.value) : p.value)}</title></circle>`;
   });
   const labels = points
     .map((p, i) => (points.length > 8 && i % 2 ? '' : `<text x="${x(i).toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="11" fill="${C.text}">${esc(p.label)}</text>`))
@@ -69,19 +70,21 @@ export function lineChart(points, { height = 180, isMoney = true, title = '', co
     .join('');
   const area = path ? `<path d="${path} L${x(points.length - 1).toFixed(1)},${y(0).toFixed(1)} L${x(points.findIndex((p) => p.value !== null && p.value !== undefined)).toFixed(1)},${y(0).toFixed(1)} Z" fill="${color}" opacity=".08"/>` : '';
   return html`<figure class="chart">${title ? html`<figcaption>${title}</figcaption>` : ''}
-    ${raw(`<svg viewBox="0 0 ${w} ${height}" role="img" aria-label="${esc(title || 'Verlauf')}">${grid}${vals.length > 1 ? area : ''}<path d="${path}" fill="none" stroke="${color}" stroke-width="2.5"/>${dots}${labels}</svg>`)}</figure>`;
+    ${raw(`<svg viewBox="0 0 ${w} ${height}" role="img" aria-label="${esc(title || 'Verlauf')}">${grid}${vals.length > 1 ? area : ''}<path d="${path}" fill="none" stroke="${color}" stroke-width="2"/>${dots}${labels}</svg>`)}</figure>`;
 }
 
 /** Donut: parts = [{ label, value, color? }] */
-export function donut(parts, { title = '', size = 150 } = {}) {
+export function donut(all, { title = '', size = 150 } = {}) {
+  // Mehr als fuenf Farben kann niemand auseinanderhalten: der Rest wird zusammengefasst
+  const parts = all.length > 5 ? [...all.slice(0, 4), { label: 'Weitere', value: all.slice(4).reduce((s, p) => s + num(p.value), 0), color: 'var(--line-strong, #999)' }] : all;
   const total = parts.reduce((s, p) => s + num(p.value), 0);
   const r = 52;
   const circ = 2 * Math.PI * r;
   let offset = 0;
   const segs = total
     ? parts
-        .filter((p) => num(p.value) > 0)
         .map((p, i) => {
+          if (num(p.value) <= 0) return '';
           const len = (num(p.value) / total) * circ;
           const seg = `<circle r="${r}" cx="70" cy="70" fill="none" stroke="${p.color || SERIES_COLORS[i % SERIES_COLORS.length]}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(circ - len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" transform="rotate(-90 70 70)"><title>${esc(p.label)}: ${num(p.value)}</title></circle>`;
           offset += len;
@@ -98,7 +101,7 @@ export function donut(parts, { title = '', size = 150 } = {}) {
 export function heatmap(rows, cols, { title = '' } = {}) {
   return html`<figure class="chart">${title ? html`<figcaption>${title}</figcaption>` : ''}
   <table class="heat"><thead><tr><th></th>${cols.map((c) => html`<th>${c}</th>`)}</tr></thead><tbody>
-  ${rows.map((r) => html`<tr><th>${r.label}</th>${r.cells.map((v) => html`<td style="background:rgba(79,70,229,${(0.08 + v * 0.85).toFixed(2)})" title="${Math.round(v * 100)} %"></td>`)}</tr>`)}
+  ${rows.map((r) => html`<tr><th>${r.label}</th>${r.cells.map((v) => html`<td style="--v:${(0.04 + v * 0.96).toFixed(2)}" title="${Math.round(v * 100)} %"></td>`)}</tr>`)}
   </tbody></table></figure>`;
 }
 

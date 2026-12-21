@@ -5,6 +5,7 @@ import { all, get, insertRow, logEvent, run, updateRow } from '../db.js';
 import { getSessionId } from '../lib/auth.js';
 import { addDays, formatDateDE, formatTimestampDE, nowInTz } from '../lib/dates.js';
 import { html, money, raw, textToHtml } from '../lib/html.js';
+import { publish } from '../lib/live.js';
 import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
 import { ONLINE_SOURCES } from '../services/bookings.js';
 import { aiEnabled, answerQuestion } from '../services/ai.js';
@@ -190,6 +191,7 @@ async function hookLead(ctx) {
     }),
   );
   logEvent('lead', `Lead über Webhook: ${name}`, { leadId: id });
+  publish('interessent', { leadId: id, name, category: category || '', topic: 'über Webhook' });
   notifyAdmin(`🎯 Neuer Lead über Webhook: ${name}`).catch(() => {});
   sendJson(ctx.res, { ok: true, id });
 }
@@ -560,6 +562,7 @@ async function checkRun(ctx) {
   }
   run("UPDATE leads SET status = 'interessiert', updated_at = datetime('now') WHERE id = ?", leadId);
   logEvent('lead', `Website-Check angefragt: ${values.name}`, { leadId });
+  publish('interessent', { leadId, name: values.name, category: values.category || '', city: values.city, topic: 'Gratis-Website-Check' });
   notifyAdmin(`🔎 Gratis-Website-Check: ${values.name} (${url})${values.phone ? ` · ${values.phone}` : ''}`).catch(() => {});
   const findings = analysis ? buildFindings(analysis) : [];
   sendHtml(

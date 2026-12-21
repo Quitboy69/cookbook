@@ -1,5 +1,5 @@
 import { DESKTOP, SETTING_ENV, baseUrlIsLocal, config, setByEnv } from '../config.js';
-import { all, get, insertRow, run } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
 import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches, setAdminPassword } from '../lib/auth.js';
 import { addDays, formatDateDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
@@ -40,7 +40,7 @@ export function registerFinance(r) {
 function finance(ctx) {
   const k = saasKpis();
   const fin = k.finance;
-  const clients = all('SELECT * FROM clients ORDER BY name COLLATE NOCASE');
+  const clients = all(`SELECT * FROM clients WHERE id IN ${REAL_CLIENTS} ORDER BY name COLLATE NOCASE`);
   const payments = all('SELECT p.*, c.name AS client_name FROM payments p JOIN clients c ON c.id = p.client_id ORDER BY p.paid_at DESC, p.id DESC LIMIT 200');
   const openInv = payments.filter((p) => p.open);
   const series = revenueSeries(12);

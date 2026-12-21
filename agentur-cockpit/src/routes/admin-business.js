@@ -1,5 +1,5 @@
 // Admin: Leistungskatalog, Angebote, Anfragen, Aufgaben & IT-Inventar, Automationen, CSV-Exporte.
-import { all, get, insertRow, logEvent, run, updateRow } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, logEvent, run, updateRow } from '../db.js';
 import { addDays, diffDays, formatDateDE, formatTimestampDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney, raw, textToHtml } from '../lib/html.js';
 import { int, redirectMsg, send, sendHtml, str } from '../lib/http.js';
@@ -37,7 +37,7 @@ export function registerBusiness(r) {
   r.get('/admin/export/:what', exportCsv);
 }
 
-const clientOptions = (emptyLabel = '– ohne Kunde –') => [['', emptyLabel], ...all('SELECT id, name FROM clients ORDER BY name COLLATE NOCASE').map((c) => [c.id, c.name])];
+const clientOptions = (emptyLabel = '– ohne Kunde –') => [['', emptyLabel], ...all(`SELECT id, name FROM clients WHERE id IN ${REAL_CLIENTS} ORDER BY name COLLATE NOCASE`).map((c) => [c.id, c.name])];
 const backTo = (ctx, fallback) => {
   const b = str(ctx.body?.back, 300);
   return b.startsWith('/admin') && !b.startsWith('//') ? b : fallback;
@@ -463,7 +463,7 @@ function automationsPage(ctx) {
   const stats = workflowStats(days);
   const runs = recentExecutions(50);
   const hooks = webhookUrls();
-  const clients = all("SELECT c.id, c.name, c.bot_key, c.slug FROM clients c ORDER BY c.name COLLATE NOCASE LIMIT 50");
+  const clients = all(`SELECT c.id, c.name, c.bot_key, c.slug FROM clients c WHERE c.id IN ${REAL_CLIENTS} ORDER BY c.name COLLATE NOCASE LIMIT 50`);
   const totalAll = get('SELECT COUNT(*) AS n FROM executions').n;
   const body = html`<p class="muted">Alles, was sonst in n8n oder Make gebaut wird, läuft hier eingebaut – ohne Zusatzkosten. Über Webhooks kannst du trotzdem jedes andere Tool anbinden.</p>
   <form class="filters" method="get">${select('Zeitraum', 'tage', { 1: 'Letzte 24 Stunden', 7: 'Letzte 7 Tage', 30: 'Letzte 30 Tage' }, days)}<button class="btn">Anzeigen</button></form>
@@ -509,9 +509,9 @@ function automationsPage(ctx) {
 // ---------------------------------------------------------------------------
 const EXPORTS = {
   'leads.csv': () => all('SELECT id, name, category, street, postcode, city, phone, email, website, status, web_score, lead_score, has_booking, booking_provider, source, created_at FROM leads ORDER BY id'),
-  'kunden.csv': () => all('SELECT id, name, category, contact_person, street, postcode, city, phone, email, website, plan_name, monthly_price_cents, status, paid_until, created_at FROM clients ORDER BY id'),
+  'kunden.csv': () => all(`SELECT id, name, category, contact_person, street, postcode, city, phone, email, website, plan_name, monthly_price_cents, status, paid_until, created_at FROM clients WHERE id IN ${REAL_CLIENTS} ORDER BY id`),
   'anfragen.csv': () => all('SELECT i.id, c.name AS kunde, i.name, i.email, i.phone, i.category, i.urgent, i.status, i.source, i.message, i.created_at FROM inquiries i JOIN clients c ON c.id = i.client_id WHERE i.anonymized = 0 ORDER BY i.id'),
-  'buchungen.csv': () => all('SELECT b.id, c.name AS kunde, b.service_name, b.date, b.start, b.end, b.customer_name, b.customer_phone, b.customer_email, b.status, b.attendance, b.source FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.anonymized = 0 ORDER BY b.date, b.start'),
+  'buchungen.csv': () => all(`SELECT b.id, c.name AS kunde, b.service_name, b.date, b.start, b.end, b.customer_name, b.customer_phone, b.customer_email, b.status, b.attendance, b.source FROM bookings b JOIN clients c ON c.id = b.client_id WHERE b.anonymized = 0 AND c.id IN ${REAL_CLIENTS} ORDER BY b.date, b.start`),
   'aufgaben.csv': () => all('SELECT t.id, c.name AS kunde, t.area, t.title, t.status, t.priority, t.assignee, t.due_date, t.created_at FROM tasks t LEFT JOIN clients c ON c.id = t.client_id ORDER BY t.id'),
   'zahlungen.csv': () => all('SELECT p.id, c.name AS kunde, p.invoice_no, p.amount_cents, p.paid_at, p.period_from, p.period_to, p.method, p.open, p.settled_on FROM payments p JOIN clients c ON c.id = p.client_id ORDER BY p.id'),
   'ausgaben.csv': () => all('SELECT id, spent_on, category, description, amount_cents FROM expenses ORDER BY spent_on'),

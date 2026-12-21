@@ -23,7 +23,9 @@ import { registerClients } from './routes/admin-clients.js';
 import { registerClientApp } from './routes/client-app.js';
 import { registerPwa } from './routes/pwa.js';
 import { registerFinance } from './routes/admin-finance.js';
+import { registerHome } from './routes/admin-home.js';
 import { registerLeads } from './routes/admin-leads.js';
+import { registerLive } from './routes/admin-live.js';
 import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
 import { registerPublicNet } from './routes/public-net.js';
@@ -41,6 +43,7 @@ export function buildRouter() {
   registerPublic(r);
   registerPublicSite(r);
   registerPublicNet(r);
+  registerHome(r);
   registerMain(r);
   registerLeads(r);
   registerClients(r);
@@ -51,6 +54,7 @@ export function buildRouter() {
   registerClientExtras(r);
   registerAutomations(r);
   registerRetter(r);
+  registerLive(r);
   registerPwa(r);
   registerClientApp(r);
 

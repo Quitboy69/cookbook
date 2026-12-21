@@ -18,6 +18,10 @@ const ICONS = {
   leistungen: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="8" cy="8" r="1.5"/>',
   protokoll: '<path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/>',
   mehr: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  live: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
+  tour: '<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/>',
+  show: '<path d="M4 4h16v11H4zM12 15v5M8 20h8"/><path d="m10.5 7.2 4 2.3-4 2.3z"/>',
+  suche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   einstellungen: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
 
@@ -25,6 +29,8 @@ const NAV = [
   ['Vertrieb'],
   ['/admin', 'Übersicht', 'dashboard'],
   ['/admin/leads', 'Leads', 'leads'],
+  ['/admin/tour', 'Klinken-Tour', 'tour'],
+  ['/admin/show', 'Vorführung', 'show'],
   ['/admin/angebote', 'Angebote', 'angebote'],
   ['/admin/kunden', 'Kunden', 'kunden'],
   ['Betrieb'],
@@ -47,7 +53,7 @@ export function appHead() {
   return raw(`<link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/cockpit-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/icons/cockpit-192.png">
-<meta name="theme-color" content="#0d1020">
+<meta name="theme-color" content="#150c2b">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cockpit">
@@ -58,8 +64,26 @@ export function appHead() {
 // Nach dem Absenden: Button sperren (kein Doppel-Absenden) und bei langsamen Aktionen „laeuft …" zeigen.
 export const SUBMIT_GUARD = raw(`<script>document.addEventListener('submit',function(e){var f=e.target,b=e.submitter;if(f.target||e.defaultPrevented)return;setTimeout(function(){if(!b)return;b.disabled=true;b.dataset.guard='1';var t=b.dataset.busy||f.dataset.busy;if(t){b.dataset.label=b.textContent;b.textContent=t;b.classList.add('busy')}},0)});window.addEventListener('pageshow',function(){document.querySelectorAll('button[data-guard]').forEach(function(b){if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;b.classList.remove('busy');delete b.dataset.guard})})</script>`);
 
-/** Gewaehltes Design (dunkel/hell) vor dem ersten Zeichnen setzen – kein Aufblitzen. */
-export const THEME_INIT = raw("<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
+/** Gewaehltes Design (dunkel/hell) und Diskret-Modus vor dem ersten Zeichnen setzen – kein Aufblitzen. */
+export const THEME_INIT = raw("<script>try{var h=document.documentElement;h.dataset.theme=localStorage.getItem('theme')||'dark';if(localStorage.getItem('diskret')==='1')h.dataset.diskret='1'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
+
+const svg = (key) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`);
+
+/** Bereiche und Aktionen fuer die Schnellsuche, dazu das Skript fuer Live-Hinweise. */
+export function cockpitData(ctx) {
+  const data = {
+    csrf: ctx.csrf,
+    pages: [
+      ...NAV.filter(([, , key]) => key).map(([url, title]) => ({ group: 'Bereiche', title, url })),
+      { group: 'Bereiche', title: 'Stadtpuls', sub: 'Live-Ansicht im Vollbild', url: '/admin/live' },
+      { group: 'Aktionen', title: 'Leads suchen', sub: 'Betriebe in einer Stadt finden', url: '/admin/leads/suche' },
+      { group: 'Aktionen', title: 'Lead anlegen', url: '/admin/leads/neu' },
+      { group: 'Aktionen', title: 'Kunde anlegen', url: '/admin/kunden/neu' },
+      { group: 'Aktionen', title: 'Angebot schreiben', url: '/admin/angebote/neu' },
+    ],
+  };
+  return html`${raw(`<script type="application/json" id="cockpit">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`)}<script type="module" src="/assets/live.js"></script>`;
+}
 
 export function csrfField(ctx) {
   return html`<input type="hidden" name="_csrf" value="${ctx.csrf}">`;
@@ -88,7 +112,8 @@ const TABS = [
 ];
 const THEME_TOGGLE = "var r=document.documentElement,t=r.dataset.theme==='dark'?'light':'dark';r.dataset.theme=t;try{localStorage.setItem('theme',t)}catch(e){}";
 
-export function page(ctx, { title, active, body, actions = '' }) {
+/** hero ersetzt die Kopfzeile (eigene Ueberschrift), head ergaenzt Stylesheets. */
+export function page(ctx, { title, active, body, actions = '', hero = '', head = '' }) {
   const s = getSettings();
   const tab = TABS.some(([, , key]) => key === active) ? active : 'mehr';
   return html`<!DOCTYPE html>
@@ -99,16 +124,17 @@ export function page(ctx, { title, active, body, actions = '' }) {
 <meta name="robots" content="noindex, nofollow">
 <title>${title} · ${s.agency_name}</title>
 ${appHead()}
-<link rel="stylesheet" href="/assets/admin.css">${THEME_INIT}
+<link rel="stylesheet" href="/assets/admin.css">${head}${THEME_INIT}
 </head>
 <body>
 <div class="shell">
   <nav class="side">
     <div class="brand"><span class="logo">◆</span> ${s.agency_name}</div>
+    <button type="button" class="suche" data-suche aria-label="Suchen">${svg('suche')}<span>Suchen</span><kbd data-taste></kbd></button>
     <div class="nav-links">
       ${NAV.map(([href, label, key]) =>
         key
-          ? html`<a href="${href}" class="${key === active ? 'active' : ''}">${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}${label}</a>`
+          ? html`<a href="${href}" class="${key === active ? 'active' : ''}">${svg(key)}${label}</a>`
           : html`<span class="grp">${href}</span>`,
       )}
     </div>
@@ -118,13 +144,12 @@ ${appHead()}
     </div>
   </nav>
   <main>
-    <header class="top"><h1>${title}</h1><div class="actions">${actions}</div></header>
-    ${flash(ctx)}
+    ${hero ? html`${flash(ctx)}${hero}` : html`<header class="top"><h1>${title}</h1><div class="actions">${actions}</div></header>${flash(ctx)}`}
     ${body}
   </main>
 </div>
-<nav class="tabbar" aria-label="Schnellzugriff">${TABS.map(([href, label, key]) => html`<a href="${href}" class="${key === tab ? 'active' : ''}"${key === tab ? raw(' aria-current="page"') : ''}>${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}<span>${label}</span></a>`)}</nav>
-${SUBMIT_GUARD}
+<nav class="tabbar" aria-label="Schnellzugriff">${TABS.map(([href, label, key]) => html`<a href="${href}" class="${key === tab ? 'active' : ''}"${key === tab ? raw(' aria-current="page"') : ''}>${svg(key)}<span>${label}</span></a>`)}</nav>
+${cockpitData(ctx)}${SUBMIT_GUARD}
 </body>
 </html>`;
 }
@@ -137,7 +162,7 @@ export function morePage(ctx) {
     else groups[groups.length - 1].items.push([href, label, key]);
   }
   const body = html`${groups.map((g) => html`<section class="more-group"><h2>${g.name}</h2><div class="more-grid">
-    ${g.items.map(([href, label, key]) => html`<a class="more-tile" href="${href}">${raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`)}<span>${label}</span></a>`)}
+    ${g.items.map(([href, label, key]) => html`<a class="more-tile" href="${href}">${svg(key)}<span>${label}</span></a>`)}
   </div></section>`)}
   <section class="more-group"><h2>Konto</h2><div class="more-actions">
     <button type="button" class="btn" onclick="${THEME_TOGGLE}">◐ Hell / Dunkel</button>

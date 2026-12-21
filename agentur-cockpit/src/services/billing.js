@@ -1,5 +1,6 @@
-import { all, get, insertRow, logEvent, run, tx } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { addDays, addMonths, diffDays, formatDateDE, today } from '../lib/dates.js';
+import { publish } from '../lib/live.js';
 import { getSettings, saveSettings } from '../settings.js';
 
 export const PAYMENT_METHODS = { ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' };
@@ -39,7 +40,7 @@ export function serviceState(client, todayStr = today(client.timezone), graceDay
 export function refreshAllStatuses(notify = () => {}) {
   const grace = Number(getSettings().grace_days);
   const changes = [];
-  for (const c of all("SELECT * FROM clients WHERE status NOT IN ('gekuendigt')")) {
+  for (const c of all(`SELECT * FROM clients WHERE status NOT IN ('gekuendigt') AND id IN ${REAL_CLIENTS}`)) {
     const next = evaluateStatus(c, today(c.timezone), grace);
     if (next === c.status) continue;
     run("UPDATE clients SET status = ?, auto_paused = ?, updated_at = datetime('now') WHERE id = ?", next, next === 'pausiert' ? 1 : 0, c.id);
@@ -73,7 +74,14 @@ export function nextInvoiceNumber(year) {
 /**
  * Zahlung erfassen: verlaengert "bezahlt bis" und schaltet den Bot (wieder) frei.
  */
-export function recordPayment(clientId, { amountCents, months = 1, method = 'ueberweisung', paidAt, note = '', externalRef = null, periodTo = null }) {
+export function recordPayment(clientId, input) {
+  const id = storePayment(clientId, input);
+  const p = id ? get('SELECT p.amount_cents, c.* FROM payments p JOIN clients c ON c.id = p.client_id WHERE p.id = ?', id) : null;
+  if (p?.amount_cents > 0) publish('zahlung', { clientId, name: p.name, category: p.category || '', city: p.city || '', color: p.brand_color, cents: p.amount_cents });
+  return id;
+}
+
+function storePayment(clientId, { amountCents, months = 1, method = 'ueberweisung', paidAt, note = '', externalRef = null, periodTo = null }) {
   return tx(() => {
     const client = get('SELECT * FROM clients WHERE id = ?', clientId);
     if (!client) throw new Error('Kunde nicht gefunden');
@@ -134,7 +142,7 @@ export function setClientStatus(clientId, status) {
 
 /** Kennzahlen fuers Dashboard. */
 export function financeSummary() {
-  const clients = all('SELECT * FROM clients');
+  const clients = all(`SELECT * FROM clients WHERE id IN ${REAL_CLIENTS}`);
   const grace = Number(getSettings().grace_days);
   let mrr = 0;
   const byStatus = Object.fromEntries(Object.keys(STATUS_LABELS).map((k) => [k, 0]));

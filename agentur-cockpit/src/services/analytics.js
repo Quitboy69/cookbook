@@ -1,5 +1,5 @@
 // Kennzahlen wie in SaaS-Dashboards: MRR, ARR, Churn, Umsatzverlauf, Budget & Ausgaben.
-import { all, get, run } from '../db.js';
+import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { addMonths, today } from '../lib/dates.js';
 import { getSettings } from '../settings.js';
 import { financeSummary } from './billing.js';
@@ -89,7 +89,7 @@ export function saasKpis() {
 
 export function planDistribution() {
   return all(
-    "SELECT plan_name AS name, COUNT(*) AS n, SUM(monthly_price_cents) AS mrr FROM clients WHERE status IN ('aktiv','ueberfaellig','test') GROUP BY plan_name ORDER BY mrr DESC",
+    `SELECT plan_name AS name, COUNT(*) AS n, SUM(monthly_price_cents) AS mrr FROM clients WHERE status IN ('aktiv','ueberfaellig','test') AND id IN ${REAL_CLIENTS} GROUP BY plan_name ORDER BY mrr DESC`,
   );
 }
 
@@ -98,13 +98,13 @@ export function areaDistribution() {
 }
 
 export function geoDistribution() {
-  return all("SELECT COALESCE(NULLIF(city,''),'ohne Ort') AS city, COUNT(*) AS n FROM clients GROUP BY city ORDER BY n DESC LIMIT 10");
+  return all(`SELECT COALESCE(NULLIF(city,''),'ohne Ort') AS city, COUNT(*) AS n FROM clients WHERE id IN ${REAL_CLIENTS} GROUP BY city ORDER BY n DESC LIMIT 10`);
 }
 
 export function newClientsPerMonth(count = 12) {
   const ms = months(count);
   const rows = Object.fromEntries(
-    all('SELECT substr(created_at,1,7) AS m, COUNT(*) AS n FROM clients WHERE substr(created_at,1,7) >= ? GROUP BY m', ms[0]).map((r) => [r.m, r.n]),
+    all(`SELECT substr(created_at,1,7) AS m, COUNT(*) AS n FROM clients WHERE substr(created_at,1,7) >= ? AND id IN ${REAL_CLIENTS} GROUP BY m`, ms[0]).map((r) => [r.m, r.n]),
   );
   return ms.map((m) => ({ month: m, n: rows[m] || 0 }));
 }

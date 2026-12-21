@@ -1,7 +1,7 @@
 // EIN Automations-Dashboard (Stil n8n): oben Firma waehlen ("einsteigen"), darunter deren Workflows
 // als verbundene Bausteine, Ausfuehrungsverlauf, Systemstatus, Webhooks und Statistik.
 import { baseUrlIsLocal, config } from '../config.js';
-import { all, get, run } from '../db.js';
+import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { formatTimestampDE } from '../lib/dates.js';
 import { escapeHtml, html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
@@ -101,7 +101,7 @@ function editor(ctx, c, r) {
 }
 
 function dashboard(ctx) {
-  const clients = all('SELECT c.*, (SELECT COUNT(*) FROM rules r WHERE r.client_id = c.id) AS wf, (SELECT COUNT(*) FROM rules r WHERE r.client_id = c.id AND r.active = 1) AS wf_on FROM clients c ORDER BY c.name COLLATE NOCASE');
+  const clients = all(`SELECT c.*, (SELECT COUNT(*) FROM rules r WHERE r.client_id = c.id) AS wf, (SELECT COUNT(*) FROM rules r WHERE r.client_id = c.id AND r.active = 1) AS wf_on FROM clients c WHERE c.id IN ${REAL_CLIENTS} ORDER BY c.name COLLATE NOCASE`);
   const c = clients.find((x) => x.id === int(ctx.query.get('kunde'), 0));
   const stats = (where, ...p) => get(`SELECT COUNT(*) AS runs, COALESCE(SUM(status = 'ok'), 0) AS ok, COALESCE(AVG(duration_ms), 0) AS avg FROM executions WHERE created_at >= datetime('now', '-7 days') ${where}`, ...p);
   const switcher = html`<div class="co-switch"><a class="co-chip ${c ? '' : 'on'}" href="/admin/automationen">Alle Firmen</a>

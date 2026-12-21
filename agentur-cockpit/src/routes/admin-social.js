@@ -1,5 +1,5 @@
 // Admin: Social-Media-Paket – Redaktionsplan, Kennzahlen-Dashboard, Strategie, Konkurrenz.
-import { all, get, insertRow, run, updateRow } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, run, updateRow } from '../db.js';
 import { addMonths, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
 import { html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
@@ -53,7 +53,7 @@ function socialPage(ctx) {
   const month = /^\d{4}-\d{2}$/.test(ctx.query.get('monat') || '') ? ctx.query.get('monat') : t.slice(0, 7);
   const clients = all(
     `SELECT c.*, (SELECT COALESCE(SUM(quota),0) FROM client_items i WHERE i.client_id = c.id AND i.area = 'social') AS quota
-     FROM clients c ORDER BY quota DESC, c.name COLLATE NOCASE`,
+     FROM clients c WHERE c.id IN ${REAL_CLIENTS} ORDER BY quota DESC, c.name COLLATE NOCASE`,
   );
   const clientId = int(ctx.query.get('kunde'), 0) || null;
   const client = clientId ? clients.find((c) => c.id === clientId) : null;

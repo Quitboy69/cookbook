@@ -1,5 +1,5 @@
 // Admin: Wochenkalender mit Kennzahlen (wie die Termin-App im Businessplan) + Anwesenheit.
-import { all, get, run } from '../db.js';
+import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, toMinutes, today, weekdayKey } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
@@ -30,13 +30,13 @@ function calendarPage(ctx) {
   const t = today(s.default_timezone);
   const start = monday(isDateString(ctx.query.get('woche')) ? ctx.query.get('woche') : t);
   const end = addDays(start, 6);
-  const clients = all('SELECT * FROM clients ORDER BY name COLLATE NOCASE');
+  const clients = all(`SELECT * FROM clients WHERE id IN ${REAL_CLIENTS} ORDER BY name COLLATE NOCASE`);
   const clientId = int(ctx.query.get('kunde'), 0) || null;
   const client = clientId ? clients.find((c) => c.id === clientId) : null;
   const params = clientId ? [start, end, clientId] : [start, end];
   const bookings = all(
     `SELECT b.*, c.name AS client_name, c.brand_color FROM bookings b JOIN clients c ON c.id = b.client_id
-     WHERE b.date BETWEEN ? AND ? ${clientId ? 'AND b.client_id = ?' : ''} ORDER BY b.date, b.start`,
+     WHERE b.date BETWEEN ? AND ? AND c.id IN ${REAL_CLIENTS} ${clientId ? 'AND b.client_id = ?' : ''} ORDER BY b.date, b.start`,
     ...params,
   );
   const active = bookings.filter((b) => b.status === 'bestaetigt');

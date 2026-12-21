@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { all, get, insertRow, logEvent, run, tx } from '../db.js';
+import { REAL_CLIENTS, all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
 import { publish } from '../lib/live.js';
@@ -195,7 +195,7 @@ export function cancelBooking(bookingId, { by = 'admin', refill = by === 'kunde'
 /** Erinnerungen ~24 h vorher an Endkund:innen mit E-Mail. */
 export async function sendReminders() {
   let sent = 0;
-  const clients = all("SELECT * FROM clients WHERE status IN ('test','aktiv','ueberfaellig')");
+  const clients = all(`SELECT * FROM clients WHERE status IN ('test','aktiv','ueberfaellig') AND id IN ${REAL_CLIENTS}`);
   for (const client of clients) {
     const now = nowInTz(client.timezone);
     const rows = all(

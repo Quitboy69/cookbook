@@ -435,6 +435,9 @@ let txDepth = 0;
  * Fuehrt fn (synchron) in einer Transaktion aus. Verschachtelt nutzbar:
  * innere Aufrufe werden zu SAVEPOINTs, ein Fehler rollt nur ihren Teil zurueck.
  */
+/** Alle echten Kunden ohne die Betriebe aus Vorfuehrungen – fuer Zahlen, Listen und Auswertungen: `client_id IN ${REAL_CLIENTS}`. */
+export const REAL_CLIENTS = "(SELECT id FROM clients WHERE id NOT IN (SELECT client_id FROM client_meta WHERE key = 'demo' AND value = '1'))";
+
 export function tx(fn) {
   const c = conn();
   const nested = txDepth > 0;

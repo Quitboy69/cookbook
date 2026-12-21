@@ -244,7 +244,7 @@ void main() {
   vec3 d = normalize(h.xyz / h.w - uEye);
   float y = max(0., d.z);
   vec3 c = mix(vec3(.088, .04, .165), vec3(.022, .012, .07), smoothstep(0., .4, y));
-  c += vec3(.85, .24, .5) * exp(-y * 11.) * .34;
+  c += vec3(.85, .24, .5) * exp(-y * 11. + min(0., d.z) * 70.) * .34; // knapp unter dem Horizont schnell ausblenden, dort endet der Boden im Dunst
   vec2 g = vec2(atan(d.y, d.x) * 90., d.z * 150.);
   float s = hash(floor(g));
   vec2 q = fract(g) - .5;
@@ -522,12 +522,15 @@ const STYLE = `
 .stadt-marke.ruhig{opacity:.5;box-shadow:none}
 .stadt-marke.hallo b{animation:stadt-hallo .9s cubic-bezier(.2,1.6,.4,1) 2}
 @keyframes stadt-hallo{40%{transform:scale(1.35)}}
+.stadt-weg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.stadt-weg path{fill:none;stroke:#ffd28a;stroke-width:3;stroke-linecap:round;stroke-dasharray:2 9;filter:drop-shadow(0 0 7px #ffb03a);animation:stadt-weg 1.1s linear infinite}
+@keyframes stadt-weg{to{stroke-dashoffset:-11}}
 .stadt-zahl{position:absolute;transform:translate(-50%,-100%);font:800 28px/1 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;color:#ffd1e8;text-shadow:0 0 22px #ff4fa3,0 2px 8px #0008;animation:stadt-zahl 3.5s ease-out both;white-space:nowrap}
 .stadt-zahl.gerettet{color:#d3ffe9;text-shadow:0 0 22px #2ee6a0,0 2px 8px #0008}
 .stadt-zahl.luecke,.stadt-zahl.zahlung{color:#ffeccb;text-shadow:0 0 22px #ffb03a,0 2px 8px #0008}
 .stadt-zahl.storno{color:#ffd9d0;text-shadow:0 0 22px #ff6a4a,0 2px 8px #0008}
 @keyframes stadt-zahl{0%{opacity:0;margin-top:26px;scale:.6}12%{opacity:1;scale:1.12}22%{scale:1}75%{opacity:1}100%{opacity:0;margin-top:-58px}}
-@media (prefers-reduced-motion:reduce){.stadt-zahl{animation-name:stadt-still}@keyframes stadt-still{0%,85%{opacity:1}100%{opacity:0}}.stadt-marke.hallo b{animation:none}}
+@media (prefers-reduced-motion:reduce){.stadt-zahl{animation-name:stadt-still}@keyframes stadt-still{0%,85%{opacity:1}100%{opacity:0}}.stadt-marke.hallo b,.stadt-weg path{animation:none}}
 `;
 
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -535,7 +538,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 /**
  * Stadt in ein Canvas zeichnen. Rueckgabe: Steuerung oder null, wenn das Geraet kein WebGL2 kann.
- * options: { url, shops, onPick, shift: [x, y], start: { dist, pitch, azimuth }, fit: { left, right, top, bottom }, interactive, touchAction, wheel, intro, onLost }
+ * options: { url, shops, onPick, start: { dist, pitch, azimuth }, fit: { left, right, top, bottom }, interactive, touchAction, wheel, intro, onLost }
  * fit = Bereich des Bildes (0 bis 1), in dem alle Betriebe zu sehen sein sollen; die Kamera pendelt dann, statt die Stadt zu umkreisen.
  * Betrieb: { id, lat, lon, color, icon, label, big, dim }. Das Canvas braucht ein Elternelement mit position: relative.
  */
@@ -664,7 +667,8 @@ export async function mountCity(canvas, options = {}) {
   const cam = { ...start };
   let goal = { ...start };
   let flight = null;
-  let shift = options.shift || [0, 0];
+  const box = { left: 0.06, right: 0.94, top: 0.16, bottom: 0.62, ...options.fit };
+  const shift = options.fit ? [box.left + box.right - 1, 1 - box.top - box.bottom] : [0, 0]; // Bildmitte in die Mitte des freien Bereichs
   const metresLat = 111320;
   const metresLon = 111320 * Math.cos((head.lat * Math.PI) / 180);
   const toXY = (lat, lon) => [(lon - head.lon) * metresLon, (lat - head.lat) * metresLat];
@@ -695,14 +699,48 @@ export async function mountCity(canvas, options = {}) {
   };
 
   let floats = []; // aufsteigende Zahlen und Texte
+  let points = []; // viele kleine Lichter ohne Schild (z. B. offene Leads)
+  const fill = () => {
+    const rows = [...shops.map((s) => [s, s.dim ? 0.35 : 1]), ...points.map((p) => [p, p.power ?? 0.5])];
+    const data = new Float32Array(rows.length * 8);
+    rows.forEach(([s, power], i) => data.set([s.at[0], s.at[1], s.top, seedOf(...s.at), ...glowing(rgb(s.color)), power], i * 8));
+    gl.bindBuffer(gl.ARRAY_BUFFER, beam.buf);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    beam.count = rows.length;
+    dirty = true;
+  };
+  /** Kleine Lichter: [{ id, lat, lon, color, power (0–1), height }] */
+  function setPoints(list) {
+    points = list.map((p) => ({ ...p, at: Number.isFinite(p.lat) && Number.isFinite(p.lon) ? place(p.lat, p.lon) : null, top: p.height || 34 })).filter((p) => p.at);
+    fill();
+  }
+
+  // Weg von Halt zu Halt als leuchtende Boegen
+  const NS = 'http://www.w3.org/2000/svg';
+  const way = document.createElementNS(NS, 'svg');
+  const line = document.createElementNS(NS, 'path');
+  way.setAttribute('class', 'stadt-weg');
+  way.append(line);
+  let route = [];
+  function setRoute(list) {
+    const stops = list.map((p) => place(p.lat, p.lon)).filter(Boolean);
+    route = [];
+    for (let i = 1; i < stops.length; i++) {
+      const [a, b] = [stops[i - 1], stops[i]];
+      const high = Math.min(120, 26 + Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.16);
+      for (let k = i > 1 ? 1 : 0; k <= 14; k++) route.push([a[0] + ((b[0] - a[0]) * k) / 14, a[1] + ((b[1] - a[1]) * k) / 14, Math.sin((Math.PI * k) / 14) * high]);
+    }
+    if (route.length) marks.prepend(way);
+    else way.remove();
+    dirty = true;
+  }
+
   function setShops(list) {
     for (const s of shops) s.el.remove();
     shops = list.map((s) => ({ ...s, at: Number.isFinite(s.lat) && Number.isFinite(s.lon) ? place(s.lat, s.lon) : null })).filter((s) => s.at);
-    const data = new Float32Array(shops.length * 8);
-    shops.forEach((s, i) => {
+    shops.forEach((s) => {
       const c = glowing(rgb(s.color));
-      s.top = s.big ? 150 : 95 + seedOf(...s.at) * 30;
-      data.set([s.at[0], s.at[1], s.top, seedOf(...s.at), ...c, s.dim ? 0.35 : 1], i * 8);
+      s.top = s.height || (s.big ? 150 : 95 + seedOf(...s.at) * 30);
       const el = document.createElement('div');
       el.className = `stadt-marke${s.dim ? ' ruhig' : ''}`;
       el.style.setProperty('--m', `rgb(${c.map((v) => Math.round(v * 255)).join(',')})`);
@@ -717,10 +755,7 @@ export async function mountCity(canvas, options = {}) {
       marks.append(el);
       s.el = el;
     });
-    gl.bindBuffer(gl.ARRAY_BUFFER, beam.buf);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-    beam.count = shops.length;
-    dirty = true;
+    fill();
   }
 
   const view = (c) => {
@@ -731,7 +766,7 @@ export async function mountCity(canvas, options = {}) {
   const SWING = 0.3; // so weit pendelt die Kamera nach links und rechts
   /** Kleinster Abstand, bei dem alle Betriebe im gewuenschten Bildbereich bleiben – auch waehrend die Kamera pendelt. */
   function fitted() {
-    const { left = 0.06, right = 0.94, top = 0.16, bottom = 0.62 } = options.fit;
+    const { left, right, top, bottom } = box;
     const near = shops.filter((s) => Math.hypot(...s.at) < 1600);
     if (!near.length || canvas.clientWidth < 2) return null;
     const mid = [0, 1].map((k) => (Math.min(...near.map((s) => s.at[k])) + Math.max(...near.map((s) => s.at[k]))) / 2);
@@ -853,10 +888,11 @@ export async function mountCity(canvas, options = {}) {
       if (was && e.type === 'pointerup' && moved < 6 && vp) {
         const box = canvas.getBoundingClientRect();
         let best = null;
-        for (const s of shops) {
+        for (const s of [...shops, ...points]) {
+          const reach = s.el ? 44 : 24;
           for (const z of [s.top, 0]) {
             const p = project(s.at[0], s.at[1], z);
-            const d = p ? Math.hypot(p[0] - (e.clientX - box.left), p[1] - (e.clientY - box.top)) : 1e9;
+            const d = p ? Math.hypot(p[0] - (e.clientX - box.left), p[1] - (e.clientY - box.top)) * (44 / reach) : 1e9;
             if (d < 44 && (!best || d < best.d)) best = { d, s };
           }
         }
@@ -1039,6 +1075,10 @@ export async function mountCity(canvas, options = {}) {
 
     // Marken ueber den Lichtsaeulen
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (route.length) {
+      const d = route.map(([x, y, z]) => project(x, y, z));
+      line.setAttribute('d', d.every(Boolean) ? d.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('') : '');
+    }
     for (const f of floats) {
       const p = project(f.at[0], f.at[1], f.z);
       f.el.style.display = p ? '' : 'none';
@@ -1091,12 +1131,10 @@ export async function mountCity(canvas, options = {}) {
   return {
     head,
     setShops,
+    setPoints,
+    setRoute,
     pulse,
     flyTo,
-    setShift(x, y) {
-      shift = [x, y];
-      dirty = true;
-    },
     home(ms = 2600) {
       const to = (options.fit && fitted()) || start;
       swing = 0;
