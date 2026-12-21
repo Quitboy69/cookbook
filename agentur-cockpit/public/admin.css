@@ -72,6 +72,7 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 1.2rem 0; }
 .nav-links a:hover { background: rgba(214, 196, 255, .08); color: #fff; text-decoration: none; }
 .nav-links a.active { background: rgba(167, 139, 250, .22); color: #fff; font-weight: 600; }
 .nav-links a.active svg { opacity: 1; color: #ffd28a; }
+.nav-live { width: .5rem; height: .5rem; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 25%, transparent); margin-left: auto; }
 .side-foot { display: flex; justify-content: space-between; align-items: center; margin-top: .6rem; padding-top: .6rem; border-top: 1px solid rgba(214, 196, 255, .1); }
 .side-foot .logout { margin: 0; }
 button.link { background: none; border: 0; color: #9d8fc4; cursor: pointer; padding: .5rem .75rem; font: inherit; }

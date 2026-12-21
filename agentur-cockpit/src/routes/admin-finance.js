@@ -1,4 +1,4 @@
-import { DESKTOP, SETTING_ENV, baseUrlIsLocal, config, setByEnv } from '../config.js';
+import { DESKTOP, SETTING_ENV, baseIsLive, baseUrlIsLocal, config, setByEnv } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
 import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches, setAdminPassword } from '../lib/auth.js';
 import { addDays, formatDateDE, isDateString, today } from '../lib/dates.js';
@@ -235,8 +235,8 @@ function settingsPage(ctx) {
   const install = html`<section class="card install-card" id="app">
     <h2>📱 Cockpit als App auf iPhone 14/15 & Mac</h2>
     ${local
-      ? html`<p class="warn">Dafür muss das Cockpit online erreichbar sein (eigene Adresse mit https, z. B. auf deinem Server). Im Moment läuft es nur auf diesem Computer.</p>`
-      : html`<p>Adresse: <code>${config.baseUrl}/admin</code> – überall dieselben Daten, du machst am Mac genau dort weiter, wo du am Handy aufgehört hast.</p>`}
+      ? html`<p class="warn">Dafür brauchst du eine eigene Adresse und musst das Cockpit für unterwegs freigeben. Beides geht unter <a href="/admin/online">Online-Zugang</a>.</p>`
+      : html`<p>Adresse: <code>${config.baseUrl}/admin</code>. Überall dieselben Daten: Du machst am Mac genau dort weiter, wo du am Handy aufgehört hast.</p>`}
     <div class="grid3 install-steps">
       <div><strong>iPhone / iPad</strong><ol><li>Adresse in <b>Safari</b> öffnen und anmelden</li><li>Unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil)</li><li><b>„Zum Home-Bildschirm“</b> → Hinzufügen</li></ol></div>
       <div><strong>Mac</strong><ol><li>Safari: Menü <b>Ablage → Zum Dock hinzufügen</b></li><li>oder Chrome: Symbol <b>Installieren</b> rechts in der Adressleiste</li></ol></div>
@@ -340,9 +340,9 @@ function connectionsForm(ctx) {
     <section class="card">
       <h2>Online-Adresse deiner Bots</h2>
       ${local
-        ? html`<div class="flash err">Deine Buchungsseiten und Bots zeigen gerade auf <strong>${config.baseUrl}</strong> – das funktioniert nur auf diesem PC. Zum Testen und Vorführen reicht das. Für echte Kunden muss das Cockpit online erreichbar sein (siehe README: „Online stellen“).</div>`
-        : html`<p class="muted small">Buchungsseiten, Widget und Kalender-Links verwenden diese Adresse.</p>`}
-      ${connField('Öffentliche Adresse (BASE_URL)', 'base_url', s, { placeholder: config.baseUrl, help: 'z. B. https://termine.deine-agentur.at – leer = dieser PC' })}
+        ? html`<div class="flash info">Deine Buchungsseiten öffnen sich gerade nur an diesem Computer. Mit dem <a href="/admin/online">Online-Zugang</a> erreichen sie auch alle Handys.</div>`
+        : html`<p class="muted small">Buchungsseiten, Widget und Kalender-Links verwenden gerade <strong>${config.baseUrl}</strong>${baseIsLive() ? '' : html`. Der <a href="/admin/online">Online-Zugang</a> ist aber ausgeschaltet`}.</p>`}
+      ${connField('Öffentliche Adresse (BASE_URL)', 'base_url', s, { placeholder: config.baseUrl, help: 'Nur nötig, wenn das Cockpit auf einem Server läuft. Sonst leer lassen.' })}
       <h2>KI (optional, kostenloses Kontingent)</h2>
       <p class="muted small">Status: ${aiEnabled() ? 'aktiv' : 'aus – das Cockpit nutzt dann Textvorlagen'}. Den Schlüssel gibt es kostenlos bei Google AI Studio.</p>
       ${connField('Gemini API-Schlüssel', 'gemini_api_key', s, { placeholder: 'AIza…' })}

@@ -1,5 +1,5 @@
 // Uebersicht: oben die Stadt mit der Lage von heute, dann der naechste Schritt, Zahlen und Listen.
-import { baseUrlIsLocal, config } from '../config.js';
+import { baseIsLive, config } from '../config.js';
 import { REAL_CLIENTS, all, get } from '../db.js';
 import { addDays, diffDays, formatDateDE, longDay, monthName, today } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
@@ -93,7 +93,7 @@ function home(ctx) {
         ? html`<table class="table compact"><tbody>${upcoming.map((b) => html`<tr><td>${b.date === day ? 'Heute' : formatDateDE(b.date, { weekday: true })} ${b.start}</td><td><span class="geheim">${b.client_name}</span><br><small class="muted">${b.service_name}</small></td></tr>`)}</tbody></table>`
         : empty('Keine Termine in den nächsten 7 Tagen.')}</section>
     <section class="card"><h2>Systemstatus</h2><ul class="list">
-      <li>Kunden-Bots: ${baseUrlIsLocal() ? html`<span class="badge s-ueberfaellig">nur auf diesem Computer</span> <a href="/admin/online">Online stellen →</a>` : html`<span class="badge s-aktiv">online</span> ${config.baseUrl.replace(/^https?:\/\//, '')}`}</li>
+      <li>Kunden-Bots: ${baseIsLive() ? html`<span class="badge s-aktiv">online</span> ${config.baseUrl.replace(/^https?:\/\//, '')}` : html`<span class="badge s-ueberfaellig">nur auf diesem Computer</span> <a href="/admin/online">Online gehen →</a>`}</li>
       <li>E-Mails: ${mailConfigured() ? html`<span class="badge s-aktiv">werden verschickt</span>` : html`<span class="badge">nur im Protokoll</span> <a href="/admin/einstellungen#verbindungen">Einrichten →</a>`}</li>
       <li>KI: ${aiEnabled() ? html`<span class="badge s-aktiv">an</span>` : html`<span class="badge">aus, Vorlagen werden genutzt</span>`}</li></ul></section></div>
   </div>

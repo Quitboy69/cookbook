@@ -40,6 +40,8 @@ function fatal(message, err) {
 
 process.on('uncaughtException', (err) => fatal('Unerwarteter Fehler.', err));
 process.on('unhandledRejection', (err) => logError(err));
+// Fenster geschlossen: sauber beenden, damit auch der Online-Zugang endet
+process.on('SIGHUP', () => process.exit(0));
 
 function openBrowser(url) {
   if (process.env.COCKPIT_NO_BROWSER === '1') return;

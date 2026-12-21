@@ -95,10 +95,21 @@ export function isLocalUrl(url) {
 }
 
 let runtimeBase = '';
-/** Vom Online-Schalter: voruebergehende oeffentliche Adresse. Eine eigene Domain in den Einstellungen hat Vorrang. */
-export function setRuntimeBase(url) {
+let runtimeLive = false;
+/**
+ * Vom Online-Schalter: oeffentliche Adresse und ob sie gerade erreichbar ist. Links in E-Mails nutzen die eigene
+ * Adresse auch dann, wenn der Computer kurz offline ist. Eine Domain aus den Einstellungen hat Vorrang.
+ */
+export function setRuntimeBase(url, live = Boolean(url)) {
   runtimeBase = String(url || '').replace(/\/+$/, '');
+  runtimeLive = Boolean(runtimeBase && live);
 }
+const fixedBase = () => {
+  const fixed = value('base_url').trim().replace(/\/+$/, '');
+  return fixed && !isLocalUrl(fixed) ? fixed : '';
+};
+/** Erreichen fremde Handys die oeffentliche Adresse gerade? Eine fest eingetragene Domain gilt als erreichbar. */
+export const baseIsLive = () => Boolean(fixedBase()) || runtimeLive;
 
 export const config = {
   port: Number(env.PORT || 3000),

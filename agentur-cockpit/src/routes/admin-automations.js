@@ -1,6 +1,6 @@
 // EIN Automations-Dashboard (Stil n8n): oben Firma waehlen ("einsteigen"), darunter deren Workflows
 // als verbundene Bausteine, Ausfuehrungsverlauf, Systemstatus, Webhooks und Statistik.
-import { baseUrlIsLocal, config } from '../config.js';
+import { baseIsLive, config } from '../config.js';
 import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { formatTimestampDE } from '../lib/dates.js';
 import { escapeHtml, html, raw } from '../lib/html.js';
@@ -190,8 +190,8 @@ function dashboard(ctx) {
         <small class="muted">${running ? html`<i class="dot"></i> Alle Dienste laufen` : html`<i class="dot off"></i> Pausiert`}</small>
         <h3 style="margin:1rem 0 .2rem">Verbindungen</h3>
         ${conn('E-Mail-Versand', mailConfigured())}${conn('Telegram aufs Handy', telegramConfigured())}
-        ${conn('KI-Assistent (Gemini)', aiEnabled())}${conn('Online erreichbar', !baseUrlIsLocal())}
-        ${mailConfigured() && telegramConfigured() && aiEnabled() && !baseUrlIsLocal() ? '' : html`<small class="muted">Noch nicht verbunden? Es geht nichts verloren: E-Mails stehen im Protokoll, Nachrichten an dich als Aufgabe im Cockpit, der KI-Assistent nutzt Stichwörter. Verbinden kostet nichts.</small>`}</section>
+        ${conn('KI-Assistent (Gemini)', aiEnabled())}${conn('Online erreichbar', baseIsLive())}
+        ${mailConfigured() && telegramConfigured() && aiEnabled() && baseIsLive() ? '' : html`<small class="muted">Noch nicht verbunden? Es geht nichts verloren: E-Mails stehen im Protokoll, Nachrichten an dich als Aufgabe im Cockpit, der KI-Assistent nutzt Stichwörter. Verbinden kostet nichts.</small>`}</section>
       <section class="card"><h2>Webhook-Auslöser</h2>
         ${hooks.map(([path, label, on]) => html`<div class="hook"><div><code>${path}</code><br><small class="muted">${label}</small></div><span class="badge ${on ? 's-aktiv' : ''}">${on ? 'Aktiv' : 'Aus'}</span></div>`)}
         <small class="muted">Adresse: ${base} · geheimer Token unter <a href="/admin/automationen/system">System-Abläufe</a>${webhookToken() ? '' : ''}</small></section>

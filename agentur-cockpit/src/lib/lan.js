@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { baseUrlIsLocal, config } from '../config.js';
+import { baseIsLive, config } from '../config.js';
 
 const PRIVATE = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 const rank = (ip) => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2);
@@ -25,14 +25,14 @@ const lanOpen = () => process.env.COCKPIT_LAN === '1' || config.host === '0.0.0.
  * domain/tunnel: von ueberall, wlan: nur im selben WLAN, null: gar nicht.
  */
 export function reachable() {
-  if (!baseUrlIsLocal()) return { kind: /\.trycloudflare\.com$/.test(new URL(config.baseUrl).hostname) ? 'tunnel' : 'domain', url: config.baseUrl };
+  if (baseIsLive()) return { kind: /\.trycloudflare\.com$/.test(new URL(config.baseUrl).hostname) ? 'tunnel' : 'domain', url: config.baseUrl };
   const ip = lanOpen() ? lanAddresses()[0] : null;
   return ip ? { kind: 'wlan', url: `http://${ip}:${config.port}` } : null;
 }
 
 /** Anfang von Links in einer Antwort: im WLAN die Adresse, unter der gerade aufgerufen wird. */
 export function linkBase(req) {
-  if (!baseUrlIsLocal()) return config.baseUrl;
+  if (baseIsLive()) return config.baseUrl;
   const host = String(req?.headers?.host || '');
   return /^(\d{1,3}\.){3}\d{1,3}(:\d+)?$/.test(host) ? `http://${host}` : config.baseUrl;
 }

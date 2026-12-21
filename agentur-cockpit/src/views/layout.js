@@ -1,3 +1,4 @@
+import { baseIsLive } from '../config.js';
 import { html, raw } from '../lib/html.js';
 import { LANGS, lang, t } from '../lib/i18n.js';
 import { STATUS_LABELS } from '../services/billing.js';
@@ -24,6 +25,7 @@ const ICONS = {
   live: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   tour: '<circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/>',
   show: '<path d="M4 4h16v11H4zM12 15v5M8 20h8"/><path d="m10.5 7.2 4 2.3-4 2.3z"/>',
+  online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/>',
   suche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   einstellungen: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
 };
@@ -47,6 +49,7 @@ const NAV = [
   ['/admin/finanzen', 'Finanzen', 'finanzen'],
   ['/admin/leistungen', 'Leistungen & Preise', 'leistungen'],
   ['System'],
+  ['/admin/online', 'Online-Zugang', 'online'],
   ['/admin/protokoll', 'Protokoll', 'protokoll'],
   ['/admin/einstellungen', 'Einstellungen', 'einstellungen'],
 ];
@@ -145,7 +148,7 @@ ${appHead()}
     <div class="nav-links">
       ${NAV.map(([href, label, key]) =>
         key
-          ? html`<a href="${href}" class="${key === active ? 'active' : ''}">${svg(key)}${label}</a>`
+          ? html`<a href="${href}" class="${key === active ? 'active' : ''}">${svg(key)}${label}${key === 'online' && baseIsLive() ? raw(`<i class="nav-live" title="${t('Online')}"></i>`) : ''}</a>`
           : html`<span class="grp">${href}</span>`,
       )}
     </div>

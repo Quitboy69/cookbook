@@ -27,6 +27,7 @@ import { registerFinance } from './routes/admin-finance.js';
 import { registerHome } from './routes/admin-home.js';
 import { registerLeads } from './routes/admin-leads.js';
 import { registerLive } from './routes/admin-live.js';
+import { registerOnline } from './routes/admin-online.js';
 import { registerMain } from './routes/admin-main.js';
 import { registerPublic } from './routes/public.js';
 import { registerPublicNet } from './routes/public-net.js';
@@ -35,7 +36,8 @@ import { registerShow } from './routes/admin-show.js';
 import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
 import { startJobs } from './services/jobs.js';
-import { saveSettings } from './settings.js';
+import { fromInternet, resumeTunnel } from './services/tunnel.js';
+import { getSettings, saveSettings } from './settings.js';
 import { loginPage, setupPage } from './views/layout.js';
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -58,6 +60,7 @@ export function buildRouter() {
   registerRetter(r);
   registerLive(r);
   registerShow(r);
+  registerOnline(r);
   registerPwa(r);
   registerClientApp(r);
 
@@ -75,7 +78,8 @@ export function buildRouter() {
   });
   r.post('/login', (ctx) => {
     if (!passwordConfigured()) return redirect(ctx.res, '/einrichtung');
-    if (!rateLimit(`login:${clientIp(ctx.req)}`, 10, 15 * 60_000)) {
+    // Aus dem Internet zusaetzlich eine Obergrenze fuer alle zusammen: Durchprobieren von vielen Adressen aus lohnt sich nicht
+    if (!rateLimit(`login:${clientIp(ctx.req)}`, 10, 15 * 60_000) || (fromInternet(ctx.req) && !rateLimit('login:internet', 100, 60 * 60_000))) {
       return sendHtml(ctx.res, loginPage(ctx, 'Zu viele Versuche. Bitte 15 Minuten warten.', safeNext(ctx)), 429);
     }
     if (!passwordMatches(ctx.body.password || '')) return sendHtml(ctx.res, loginPage(ctx, 'Falsches Passwort.', safeNext(ctx)), 401);
@@ -146,6 +150,22 @@ function notFound(res) {
   sendNotFound(res);
 }
 
+const COCKPIT_PATHS = /^\/(admin|login|logout|einrichtung)(\/|$)/;
+
+/** Ueber den Online-Zugang sind nur die oeffentlichen Seiten erreichbar, das Cockpit erst nach Freigabe. true = beantwortet */
+function internetGuard(req, res, pathname) {
+  if (!fromInternet(req)) return false;
+  if (/\.trycloudflare\.com$/i.test(String(req.headers.host || ''))) res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if (getSettings().online_cockpit === '1') return false;
+  const start = pathname === '/' && !landingEnabled();
+  if (!start && !COCKPIT_PATHS.test(pathname)) return false;
+  const text = start
+    ? ['Hier läuft die Terminbuchung', 'Bitte öffnen Sie den Link oder den QR-Code, den Sie von Ihrem Betrieb bekommen haben.']
+    : ['Nicht über das Internet erreichbar', 'Dieser Bereich öffnet sich nur an dem Computer, auf dem das Programm läuft. Dort lässt er sich unter „Online-Zugang“ freigeben.'];
+  sendHtml(res, html`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>${text[0]}</title><link rel="stylesheet" href="/assets/public.css"></head><body><div class="wrap"><main class="pcard" style="margin-top:4rem"><h1>${text[0]}</h1><p>${text[1]}</p></main></div></body></html>`, start ? 200 : 403);
+  return true;
+}
+
 const UI_PATHS = /^\/(admin|login|logout|einrichtung|app|sprache|fern)(\/|$)/;
 
 /** Cockpit und Kunden-App: gewaehlte Sprache, sonst Deutsch. Buchungsseiten: gewaehlt, sonst die des Browsers. */
@@ -175,6 +195,7 @@ export function createApp() {
         if (serveStatic(res, PUBLIC_DIR, pathname.slice('/assets/'.length))) return;
         return notFound(res);
       }
+      if (internetGuard(req, res, pathname)) return;
       if (pathname === '/') return redirect(res, landingEnabled() ? '/agentur' : '/admin');
       if (pathname === '/admin/') return redirect(res, '/admin');
 
@@ -229,6 +250,7 @@ export function startServer({ port = config.port, host = config.host, jobs = con
       console.log(`  Öffentliche Adresse:    ${config.baseUrl}\n`);
     }
     if (jobs) stopJobs = startJobs();
+    resumeTunnel();
   });
   const shutdown = () => {
     stopJobs();

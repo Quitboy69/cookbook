@@ -21,6 +21,7 @@ import { normalizeHoursText, parseHoursJson } from '../services/slots.js';
 import { getSettings, smallBusinessNote } from '../settings.js';
 import { signature } from '../views/letter.js';
 import { appHead, csrfField, empty, input, page, postButton, scorePill, select } from '../views/layout.js';
+import { onlineStart } from './admin-online.js';
 import { parseAnalysis } from './admin-leads.js';
 import { MAP_SOURCE, jsonScript } from './admin-live.js';
 
@@ -193,7 +194,7 @@ async function readyPage(ctx, c) {
       ${check(state.day.date && state.victim, html`Beispieltag: ${state.day.label}, ${state.bookings.length} Termine`, 'Kein passender Arbeitstag in den nächsten acht Tagen. Bitte die Öffnungszeiten prüfen.')}
       ${check(Number.isFinite(c.lat), 'Adresse auf der Karte gefunden', html`Adresse nicht gefunden. <a href="/admin/show/${c.id}/anpassen">Straße und Ort prüfen</a>`)}
       ${check(hasCity, 'Stadt in 3D ist geladen und läuft auch ohne Internet', 'Die Stadt in 3D lädt noch oder ist nicht erreichbar. Dann startet die Vorführung mit einem Nachthimmel.')}
-      ${check(at, at ? REACH[at.kind][0] : '', html`Handys erreichen diesen Computer nicht. <a href="/admin/online">Online-Zugang einschalten</a>`)}
+      ${check(at, at ? REACH[at.kind][0] : '', html`Handys erreichen diesen Computer nicht. ${onlineStart(ctx, `/admin/show/${c.id}/bereit`)}`)}
     </ul>
     <div class="actions"><a class="btn primary sh-start" href="/admin/show/${c.id}">Vorführung starten</a><a class="btn" href="/admin/show/${c.id}/anpassen">Anpassen</a>${postButton(ctx, `/admin/show/${c.id}/neu-beginnen`, 'Beispieltag neu füllen', { cls: 'btn' })}</div>
     <p class="muted small">Weiter mit der Leertaste, den Pfeiltasten oder einem Presenter. F öffnet das Vollbild, N zeigt die Stichworte in einem eigenen Fenster.</p></section>

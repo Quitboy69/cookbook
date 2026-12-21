@@ -278,6 +278,9 @@ function imprintPage(ctx) {
   sendHtml(ctx.res, publicShell(client, { title: `Impressum – ${client.name}`, body, robots: 'noindex' }));
 }
 
+/** Online-Zugang oder ein eigener Server hinter Cloudflare: gehoert in die Datenschutzhinweise. */
+const viaCloudflare = (req) => Boolean(req.headers['cf-ray'] || req.headers['cf-connecting-ip'] || getSettings().tunnel_host);
+
 function privacyPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
   if (!client) return sendNotFound(ctx.res);
@@ -296,6 +299,7 @@ function privacyPage(ctx) {
     <h2>Dienstleister</h2>
     <p>Das Buchungssystem wird im Auftrag von ${client.name} durch ${s.agency_name} betrieben (Auftragsverarbeitung gemäß Art. 28 DSGVO).
     ${aiEnabled() ? ' Fragen, die Sie in das Chat-Feld eingeben, sowie der Text von Kontaktanfragen (ohne Name und Kontaktdaten) können zur automatischen Beantwortung bzw. für einen Antwortvorschlag an einen KI-Dienst (Google Gemini) übermittelt werden. Bitte geben Sie dort keine sensiblen Daten ein. Ihre Buchungsdaten werden nicht an den KI-Dienst übermittelt.' : ''}
+    ${viaCloudflare(ctx.req) ? ' Die Seiten werden verschlüsselt über das Netz von Cloudflare (Cloudflare, Inc., USA) ausgeliefert. Dabei verarbeitet Cloudflare technische Zugriffsdaten wie Ihre IP-Adresse.' : ''}
     ${forwarded ? ` Kontaktanfragen werden zusätzlich an ein von ${client.name} genutztes System (z. B. Kundenverwaltung) übermittelt.` : ''}</p>
     <h2>Speicherdauer</h2>
     <p>Ihre personenbezogenen Daten werden spätestens ${s.retention_days} Tage nach dem Termin bzw. nach Eingang Ihrer Anfrage automatisch anonymisiert.</p>

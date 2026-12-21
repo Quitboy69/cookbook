@@ -1,5 +1,5 @@
 // Kundenseite: gebuchte Pakete, Kunden-Website, Kunden-Portal, Automationen, IT-Inventar, Einmal-Rechnungen.
-import { baseUrlIsLocal, config } from '../config.js';
+import { baseIsLive, config } from '../config.js';
 import { all, get } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
@@ -185,7 +185,7 @@ function appAccess(ctx) {
   const text = `Ihr Zugang für ${c.name}\n\nAdresse: ${url}\nBenutzername: ${username}\nPasswort: ${password}\n\nDort tragen Sie Ihre freien Zeiten und Leistungen ein, sehen alle Termine und beantworten Anfragen. Bitte ändern Sie das Passwort nach der ersten Anmeldung unter „Konto“.`;
   const body = html`<section class="card print-sheet" style="max-width:640px"><h2>Zugang zur Kunden-App · ${c.name}</h2>
     <p class="muted">Das Passwort siehst du nur jetzt. Drucke das Blatt oder kopiere den Text und gib ihn dem Betrieb. Geht es verloren, erzeugst du einfach ein neues.</p>
-    ${baseUrlIsLocal() ? html`<div class="flash err">Die Adresse ist im Moment nur an diesem PC erreichbar. Damit sich der Betrieb von seinem Rechner oder Handy anmelden kann, muss das Cockpit online laufen (Einstellungen → Verbindungen → Öffentliche Adresse).</div>` : ''}
+    ${baseIsLive() ? '' : html`<div class="flash err">Diese Adresse funktioniert im Moment nur an diesem Computer. Damit sich der Betrieb anmelden kann, schalte zuerst den <a href="/admin/online">Online-Zugang</a> ein, am besten mit eigener Adresse.</div>`}
     <table class="table"><tbody><tr><th>Adresse</th><td><strong>${url}</strong></td></tr><tr><th>Benutzername</th><td><strong>${username}</strong></td></tr><tr><th>Passwort</th><td><strong style="font-size:1.2rem;letter-spacing:.04em">${password}</strong></td></tr></tbody></table>
     <label class="field"><span>Text zum Kopieren (E-Mail, WhatsApp)</span><textarea rows="9" readonly onclick="this.select()">${text}</textarea></label>
     <div class="actions"><button class="btn primary" onclick="window.print()">Drucken</button> <a class="btn" href="/admin/kunden/${c.id}#app">Fertig</a></div></section>`;
