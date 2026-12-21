@@ -1,5 +1,5 @@
 # Holt die offiziellen cloudflared-Dateien einer festen Version und zeigt ihre Pruefsummen.
-# Die Summen stehen in agentur-cockpit/src/services/tunnel.js. Neue Version: hier und dort eintragen.
+# Die Summen stehen in agentur-cockpit/src/lib/cloudflared.js. Neue Version: hier und dort eintragen.
 name: Agentur-Cockpit Cloudflared-Pruefsummen
 on:
   push:

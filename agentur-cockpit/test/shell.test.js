@@ -146,6 +146,8 @@ test('Ereignisse und Stand kommen beim Programm an, Beispieldaten nicht', async 
   assert.equal(booked.status, 200, await booked.clone().text());
   const event = await next('ereignis');
   assert.deepEqual([event.art, event.betrieb, event.betrag, event.pfad], ['buchung', 'Friseur Huber', 2500, `/admin/kunden/${client}`]);
+  assert.equal(event.was, 'Test');
+  assert.match(event.wann, /^\S+, \d{1,2}\.\d{1,2}\. \d\d:\d\d$/, 'Zeitpunkt steht einzeln bereit, für den Bon');
   assert.doesNotMatch(JSON.stringify(event), /Eva/, 'Namen von Kundinnen und Kunden verlassen das Cockpit nicht');
   const stand = await next('stand', (m) => m.gebucht > before.gebucht);
   assert.equal(stand.betriebe, 1);

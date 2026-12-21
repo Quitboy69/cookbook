@@ -74,7 +74,7 @@ export function appHead() {
 export const SUBMIT_GUARD = raw(`<script>document.addEventListener('submit',function(e){var f=e.target,b=e.submitter;if(f.target||e.defaultPrevented)return;setTimeout(function(){if(!b)return;b.disabled=true;b.dataset.guard='1';var t=b.dataset.busy||f.dataset.busy;if(t){b.dataset.label=b.textContent;b.textContent=t;b.classList.add('busy')}},0)});window.addEventListener('pageshow',function(){document.querySelectorAll('button[data-guard]').forEach(function(b){if(b.dataset.label)b.textContent=b.dataset.label;b.disabled=false;b.classList.remove('busy');delete b.dataset.guard})})</script>`);
 
 /** Gewaehltes Design (dunkel/hell) und Diskret-Modus vor dem ersten Zeichnen setzen – kein Aufblitzen. */
-export const THEME_INIT = raw("<script>try{var h=document.documentElement;h.dataset.theme=localStorage.getItem('theme')||'dark';if(window.cockpitGeraet)h.dataset.geraet=cockpitGeraet.name;if(localStorage.getItem('diskret')==='1')h.dataset.diskret='1'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
+export const THEME_INIT = raw("<script>try{var h=document.documentElement;h.dataset.theme=localStorage.getItem('theme')||'dark';var g=window.cockpitGeraet;if(g){h.dataset.geraet=g.name;if(g.randlos)h.dataset.randlos='1';if(g.glas)h.dataset.glas='1'}if(localStorage.getItem('diskret')==='1')h.dataset.diskret='1'}catch(e){document.documentElement.dataset.theme='dark'}</script>");
 
 const svg = (key) => raw(`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[key]}</svg>`);
 

@@ -4,15 +4,16 @@ import { el, price } from '/assets/netz.js';
 import { amount, discreet, onEvent, setDiscreet, setSound, soundOn } from '/assets/live.js';
 
 const state = JSON.parse(document.getElementById('puls-daten').textContent);
-const full = document.body.dataset.modus === 'voll';
+const desk = document.body.dataset.modus === 'tisch'; // Schreibtischhintergrund: nur Stadt und Karte
+const full = desk || document.body.dataset.modus === 'voll';
 const $ = (id) => document.getElementById(id);
 const saved = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* privates Fenster */ } };
 const COLORS = { hot: '#ff4fa3', warm: '#a78bfa', cold: '#6a5a9a' };
 let city = null;
 let shops = state.shops;
-let showLeads = full ? saved('puls-leads', '0') === '1' : true;
-let guided = saved('puls-regie', '1') === '1';
+let showLeads = desk ? false : full ? saved('puls-leads', '0') === '1' : true;
+let guided = desk || saved('puls-regie', '1') === '1';
 
 // ---------------------------------------------------------------- Stadt
 const label = (s) => (discreet() ? s.category || 'Betrieb' : s.name);
@@ -27,6 +28,7 @@ function redraw() {
 const canvas = $('stadt');
 mountCity(canvas, {
   url: '/api/heute/stadt',
+  idle: desk ? 80 : 0, // im Hintergrund genuegen 12 Bilder pro Sekunde
   shops: markers(),
   start: { dist: full ? 1150 : 980, pitch: full ? 0.56 : 0.5 },
   fit: full ? (innerWidth > 1000 ? { left: 0.07, right: 0.74, top: 0.2, bottom: 0.68 } : { left: 0.07, right: 0.93, top: 0.2, bottom: 0.44 }) : innerWidth > 900 ? { left: 0.47, right: 0.95, top: 0.2, bottom: 0.88 } : { left: 0.06, right: 0.94, top: 0.06, bottom: 0.44 },
@@ -113,8 +115,9 @@ onEvent((e) => {
   const light = () => city?.pulse({ id: e.clientId, kind: e.type, color: e.type === 'interessent' ? '#73b2ff' : undefined, text, power: e.type === 'gerettet' || e.type === 'zahlung' ? 1.35 : 1 });
   // Im Vollbild fliegt die Kamera zum Betrieb, bevor es dort aufleuchtet
   if (full && guided && city && shop?.lat && !touched()) {
-    city.flyTo({ lat: shop.lat, lon: shop.lon, dist: 520, pitch: 0.5, ms: 1500 }).then(() => { light(); card(shop); });
-    tourAt = Date.now() + 9000;
+    city.flyTo({ lat: shop.lat, lon: shop.lon, dist: 520, pitch: 0.5, ms: 1500 }).then(() => { light(); card(shop, desk ? e : null); });
+    out = true;
+    tourAt = Date.now() + (desk ? 12_000 : 9000);
   } else light();
   refresh();
 });
@@ -126,13 +129,13 @@ const touched = () => Date.now() - lastTouch < 30_000;
 canvas.addEventListener('pointerdown', () => { lastTouch = Date.now(); });
 canvas.addEventListener('wheel', () => { lastTouch = Date.now(); }, { passive: true });
 function hideCard() { if (box) box.hidden = true; }
-function card(s) {
+function card(s, event = null) {
   if (!box || !s) return;
   const n = s.today.length;
   box.style.setProperty('--m', s.color);
-  box.replaceChildren(el('span', { class: 'zeichen', 'aria-hidden': 'true' }, s.icon), el('div', {}, el('h2', {}, label(s)),
+  box.replaceChildren(el('span', { class: 'zeichen', 'aria-hidden': 'true' }, s.icon), el('div', {}, el('h2', {}, event ? [event.title, discreet() ? '' : amount(event)].filter(Boolean).join(' ') : label(s)), event ? el('p', {}, [label(s), event.text].filter(Boolean).join(' · ')) : null,
     el('p', {}, [n ? `${n} ${n === 1 ? 'Termin' : 'Termine'} heute` : 'Heute noch keine Termine', s.next ? `nächster um ${s.next}` : '', s.waiting ? `${s.waiting} auf der Warteliste` : '', s.running ? '' : 'pausiert'].filter(Boolean).join(' · ')),
-    discreet() ? null : el('a', { href: `/admin/kunden/${s.id}` }, 'Öffnen')));
+    discreet() || desk ? null : el('a', { href: `/admin/kunden/${s.id}` }, 'Öffnen')));
   box.hidden = false;
 }
 function leadCard(l) {
@@ -165,6 +168,7 @@ if (full) {
   setInterval(() => {
     if (!guided || !city || document.hidden || touched() || Date.now() < tourAt) return;
     const stops = shops.filter((s) => s.lat !== null && s.running);
+    if (desk && !out) return;
     if (out || !stops.length) {
       out = false;
       hideCard();
@@ -231,7 +235,7 @@ document.addEventListener('fullscreenchange', async () => {
   else await awake?.release?.().catch(() => {});
 });
 document.querySelectorAll('[data-tu]').forEach((b) => b.addEventListener('click', async () => { await act[b.dataset.tu](); buttons(); }));
-if (full) {
+if (full && !desk) {
   buttons();
   const KEYS = { l: 'leads', k: 'regie', d: 'diskret', t: 'ton', f: 'voll' };
   addEventListener('keydown', async (e) => {

@@ -42,6 +42,7 @@ function liveData(ctx) {
 function livePage(ctx) {
   const s = getSettings();
   const state = liveState();
+  if (ctx.query.has('schreibtisch')) return desktopPage(ctx, s, state);
   const n = state.numbers;
   const toggle = (action, label, title) => html`<button type="button" data-tu="${action}" title="${title}">${label}</button>`;
   sendHtml(ctx.res, html`<!DOCTYPE html>
@@ -64,6 +65,17 @@ function livePage(ctx) {
     <div><dt>Auf Wartelisten</dt><dd id="z-waiting">${n.waiting}</dd></div>
   </dl>
   <div class="pl-band" id="band" role="img" aria-label="Termine heute im Tagesverlauf"></div>${MAP_SOURCE}</footer>
+${jsonScript('puls-daten', state)}${cockpitData(ctx)}<script type="module" src="/assets/puls.js"></script>
+</body></html>`);
+}
+
+/** Schreibtischhintergrund im Mac- und Windows-Programm: nur die Stadt, bei einer Buchung kurz die Karte dazu */
+function desktopPage(ctx, s, state) {
+  sendHtml(ctx.res, html`<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Stadtpuls · ${s.agency_name}</title><link rel="stylesheet" href="/assets/admin.css"><link rel="stylesheet" href="/assets/puls.css">${THEME_INIT}</head>
+<body class="puls tisch" data-modus="tisch">
+<div class="pl-stadt"><canvas id="stadt" aria-hidden="true"></canvas></div><div class="pl-schleier"></div>
+<section class="pl-karte" id="karte" hidden></section>${MAP_SOURCE}
 ${jsonScript('puls-daten', state)}${cockpitData(ctx)}<script type="module" src="/assets/puls.js"></script>
 </body></html>`);
 }

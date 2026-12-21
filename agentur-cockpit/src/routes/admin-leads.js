@@ -6,6 +6,7 @@ import { aiEnabled, aiName, generateOutreach, OUTREACH_KINDS, summarizeAnalysis 
 import { convertLead } from '../services/clients.js';
 import { CATEGORIES, findAndImportLeads, initialLeadScore } from '../services/leadfinder.js';
 import { LEAD_STATUS, analyzeLead, processAnalysisQueue, queuedCount } from '../services/leads.js';
+import { readScan } from '../services/scan.js';
 import { priceLabel, recommendPackages } from '../services/catalog.js';
 import { leadSiteData } from '../services/sites.js';
 import { getSettings } from '../settings.js';
@@ -184,11 +185,20 @@ function leadData(body) {
   };
 }
 
-// Vom Mac- und Windows-Programm: markierte Adresse aus einem anderen Programm uebernehmen
 const PREFILL = ['name', 'phone', 'email', 'website', 'street', 'postcode', 'city'];
+/** Vorausgefuelltes Formular. text = markierte Adresse aus einem anderen Programm (Dienste-Menue am Mac) */
+function prefill(query) {
+  const known = Object.fromEntries(PREFILL.map((k) => [k, str(query.get(k), 200)]));
+  // Adressen stehen oft in einer Zeile: „Salon Mitte, Stadtplatz 12, 4600 Wels“
+  const text = str(query.get('text'), 2000).replace(/\s*[|·•;\t]\s*|,\s+/g, '\n');
+  if (!text) return known;
+  const found = readScan({ text }).contact || {};
+  const first = text.split('\n').map((l) => l.trim()).find(Boolean) || '';
+  return { ...known, ...found, name: found.name || first.slice(0, 80) };
+}
 
 function newForm(ctx) {
-  const body = html`<section class="card narrow">${leadForm(ctx, Object.fromEntries(PREFILL.map((k) => [k, str(ctx.query.get(k), 200)])), '/admin/leads/neu')}</section>`;
+  const body = html`<section class="card narrow">${leadForm(ctx, prefill(ctx.query), '/admin/leads/neu')}</section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Lead anlegen', active: 'leads', body }));
 }
 

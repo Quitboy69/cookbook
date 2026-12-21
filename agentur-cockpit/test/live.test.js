@@ -174,6 +174,14 @@ test('Nächster Schritt: erst Geld, dann Wartende, dann neue Kunden', () => {
   assert.equal(nextMoves(3).length, 3);
 });
 
+test('Schreibtischhintergrund zeigt nur die Stadt: keine Knöpfe, kein Feed, aber die Quelle der Karte', async () => {
+  const { status, text } = await req('/admin/live?schreibtisch=1');
+  assert.equal(status, 200);
+  assert.match(text, /data-modus="tisch"/);
+  assert.match(text, /openstreetmap/);
+  assert.doesNotMatch(text, /data-tu=|id="feed"|pl-zahlen/);
+});
+
 test('Seiten laden, Adressen für die Schnellsuche existieren', async () => {
   for (const url of ['/admin', '/admin/live', '/admin/mehr', '/assets/live.js', '/assets/puls.js', '/assets/puls.css', '/assets/tour.js']) assert.equal((await req(url)).status, 200, url);
   const page = (await req('/admin')).text;

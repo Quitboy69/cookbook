@@ -39,7 +39,7 @@ const pathOf = (e) => (e.leadId ? `/admin/leads/${e.leadId}` : e.clientId ? `/ad
 /** Ueberschrift, Zeile und Ziel fuer Fenster, Mitteilungen und Feed – ueberall dasselbe. */
 export function describe(event) {
   const [title, parts] = TEXT[event.type]?.(event) || [event.type, []];
-  return { title, text: parts.filter(Boolean).join(', '), url: pathOf(event) };
+  return { title, text: parts.filter(Boolean).join(', '), what: parts[0] || '', when: parts[1] || '', url: pathOf(event) };
 }
 
 /** Ereignis an alle verbundenen Fenster senden. Wirft nie. */

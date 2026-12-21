@@ -543,7 +543,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
  * Betrieb: { id, lat, lon, color, icon, label, big, dim }. Das Canvas braucht ein Elternelement mit position: relative.
  */
 export async function mountCity(canvas, options = {}) {
-  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+  const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: options.idle ? 'low-power' : 'high-performance' });
   if (!gl) return null;
   const res = await fetch(options.url || '/api/heute/stadt');
   if (!res.ok) return null;
@@ -959,7 +959,7 @@ export async function mountCity(canvas, options = {}) {
     if (!visible || document.hidden || gl.isContextLost()) return void (last = 0);
     const active = flight || now < busyUntil || now - lastTouch < 1500 || now - born < 3500;
     if (still && !dirty && !active) return;
-    if (last && !active && now - last < 30) return; // Leerlauf: 30 Bilder pro Sekunde schonen Akku und Luefter
+    if (last && !active && now - last < (options.idle || 30)) return; // Leerlauf: 30 Bilder pro Sekunde schonen Akku und Luefter
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0.016;
     if (last && active) {
       slow.push(now - last);

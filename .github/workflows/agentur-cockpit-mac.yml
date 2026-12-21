@@ -1,0 +1,57 @@
+name: Agentur-Cockpit Mac-Programm
+
+# Baut das Mac-Programm auf einem echten Mac, startet es und prueft es mit Testdaten.
+# Die Installationsdatei (.dmg) liegt danach als Download beim Lauf.
+on:
+  push:
+    paths:
+      - 'agentur-cockpit/mac/**'
+      - 'agentur-cockpit/src/**'
+      - 'agentur-cockpit/public/**'
+      - 'agentur-cockpit/package*.json'
+      - '.github/workflows/agentur-cockpit-mac.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agentur-cockpit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Swift pruefen
+        run: node mac/bauen.mjs --nur-pruefen
+      - name: Abhaengigkeiten
+        run: |
+          npm ci --no-audit --no-fund
+          python3 -m venv "$RUNNER_TEMP/dmg" && "$RUNNER_TEMP/dmg/bin/pip" install -q dmgbuild && echo "$RUNNER_TEMP/dmg/bin" >> "$GITHUB_PATH"
+      - name: Bauen
+        run: node mac/bauen.mjs
+      - name: Starten und pruefen
+        run: mac/selbsttest.sh dist/pruefung
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pruefung
+          path: agentur-cockpit/dist/pruefung
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agentur-Cockpit-Mac
+          path: agentur-cockpit/dist/Agentur-Cockpit-Mac.dmg
+          retention-days: 30
+      - name: Tests
+        run: npm test

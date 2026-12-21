@@ -478,10 +478,18 @@ a.co-card:hover { text-decoration: none; transform: translateY(-3px); border-col
 
 /* Im Mac-Programm liegen die drei Fensterknoepfe ueber der Seitenleiste */
 @media (min-width: 901px) {
-  html[data-geraet=mac] .side { padding-top: 2.9rem; }
-  html[data-geraet=mac] main { padding-top: 2.2rem; }
+  html[data-randlos] .side { padding-top: 2.9rem; }
+  html[data-randlos] main { padding-top: 2.2rem; }
+  /* … und durch die Leiste schimmert der Schreibtisch; der Rest der Seite bleibt deckend */
+  html[data-glas]:has(> body > .shell), html[data-glas] body:has(> .shell) { background: transparent !important; }
+  html[data-glas] .shell { background: linear-gradient(90deg, transparent 236px, var(--bg) 0); }
+  html[data-glas][data-theme='dark'] .shell { background: radial-gradient(1100px 560px at 88% 0, rgba(139, 92, 246, .16), transparent 62%), linear-gradient(90deg, transparent 236px, var(--bg) 0); }
+  html[data-glas] .side { background: linear-gradient(180deg, rgba(21, 12, 43, .5), rgba(28, 17, 64, .66)); }
 }
-@media (max-width: 900px) { html[data-geraet=mac] .side { padding-left: 5.6rem; } }
+@media (max-width: 900px) { html[data-randlos] .side { padding-left: 5.6rem; } }
+/* Ohne deckenden Hintergrund wuerde beim Seitenwechsel sonst kurz der Schreibtisch durchscheinen */
+html[data-glas]::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+html[data-glas]::view-transition-new(root) { mix-blend-mode: normal; }
 
 /* ---------------------------------------------------------------------------
    Handy, besonders iPhone 14 / 15 (390 bzw. 393 px breit, Notch bzw. Dynamic Island, Home-Leiste).

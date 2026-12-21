@@ -60,7 +60,7 @@ export function connectShell() {
       if (event.type === 'online') state();
       return;
     }
-    tellShell('ereignis', { art: event.type, titel: event.title, text: event.text, betrieb: event.name || '', betrag: PLUS.has(event.type) && event.cents > 0 ? event.cents : 0, farbe: event.color || '', pfad: event.url });
+    tellShell('ereignis', { art: event.type, titel: event.title, text: event.text, was: event.what, wann: event.when, betrieb: event.name || '', betrag: PLUS.has(event.type) && event.cents > 0 ? event.cents : 0, farbe: event.color || '', pfad: event.url });
     state();
   });
   onShell('stand', state);

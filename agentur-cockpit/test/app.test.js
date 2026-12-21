@@ -127,6 +127,13 @@ test('Kunde anlegen, Termin buchen, Kill-Switch', async () => {
   assert.equal(get('SELECT status FROM bookings WHERE cancel_token = ?', token).status, 'storniert');
 });
 
+test('Markierte Adresse aus einem anderen Programm füllt das Lead-Formular', async () => {
+  const value = (html, name) => html.match(new RegExp(`name="${name}"[^>]*value="([^"]*)"`))?.[1] ?? html.match(new RegExp(`value="([^"]*)"[^>]*name="${name}"`))?.[1];
+  const page = await (await req('GET', `/admin/leads/neu?text=${encodeURIComponent('Salon Mitte, Stadtplatz 12, 4600 Wels, 07242 123456')}`)).text();
+  assert.deepEqual(['name', 'street', 'postcode', 'city', 'phone'].map((n) => value(page, n)), ['Salon Mitte', 'Stadtplatz 12', '4600', 'Wels', '07242 123456']);
+  assert.equal(value(await (await req('GET', '/admin/leads/neu?text=Barbershop%20Klinge')).text(), 'name'), 'Barbershop Klinge');
+});
+
 test('Alle Admin-Seiten laden', async () => {
   for (const url of ['/admin', '/admin/leads', '/admin/leads/suche', '/admin/leads/neu', '/admin/kunden', '/admin/buchungen', '/admin/finanzen', '/admin/protokoll', '/admin/einstellungen']) {
     const res = await req('GET', url);

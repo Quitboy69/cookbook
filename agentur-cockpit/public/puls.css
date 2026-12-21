@@ -78,6 +78,12 @@ body.puls::before { display: none; }
 .pl-band small { position: absolute; bottom: 0; color: var(--leise); font-size: 12px; font-variant-numeric: tabular-nums; }
 .pl-band small::after { content: ' Uhr'; opacity: .7; }
 .pl-band > b { position: absolute; top: -6px; bottom: 14px; width: 2px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 12px #fff; }
+/* Schreibtischhintergrund: Platz fuer Menueleiste und Dock lassen */
+.tisch .pl-schleier { background: linear-gradient(rgba(13, 7, 25, .55), transparent 16%, transparent 70%, rgba(13, 7, 25, .5)); }
+.tisch .pl-karte { bottom: 128px; }
+.tisch > .quelle { position: absolute; z-index: 2; right: 14px; bottom: 6px; }
+/* Mac-Hauptfenster: Fensterknoepfe und Streifen zum Ziehen liegen oben auf der Seite */
+html[data-randlos] .pl-oben { padding-top: 44px; }
 .puls.ruhe { cursor: none; }
 .puls.ruhe .pl-knoepfe { opacity: 0; }
 .puls.ruhe .pl-knoepfe:focus-within { opacity: 1; }
