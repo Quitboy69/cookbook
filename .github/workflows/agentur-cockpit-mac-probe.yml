@@ -1,0 +1,45 @@
+# Fragt die Mac-Rechner von GitHub ab, was sie koennen. Laeuft nur, wenn sich diese Datei aendert.
+name: Agentur-Cockpit Mac-Probe
+on:
+  push:
+    paths: ['.github/workflows/agentur-cockpit-mac-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - name: Rechner
+        run: |
+          sw_vers; uname -m; xcodebuild -version; swift --version 2>&1 | head -2; xcrun --show-sdk-version
+          ls -d /Applications/Xcode*.app
+          ls "$(xcrun --show-sdk-path)/System/Library/Frameworks" | grep -E "FoundationModels|Speech|Vision|SensitiveContent" || true
+          system_profiler SPDisplaysDataType | head -30
+      - name: Faehigkeiten
+        run: |
+          cat > p.swift <<'SWIFT'
+          import AppKit
+          import Speech
+          import Vision
+          import LocalAuthentication
+          #if canImport(FoundationModels)
+          import FoundationModels
+          #endif
+          for id in ["de-DE", "de-AT", "tr-TR", "hr-HR", "en-US"] { let r = SFSpeechRecognizer(locale: Locale(identifier: id)); print("Sprache", id, r != nil, r?.supportsOnDeviceRecognition ?? false, r?.isAvailable ?? false) }
+          let v = VNRecognizeTextRequest(); v.recognitionLevel = .accurate
+          print("Texterkennung", (try? v.supportedRecognitionLanguages()) ?? [])
+          #if canImport(FoundationModels)
+          if #available(macOS 26.0, *) { print("KI", SystemLanguageModel.default.availability, SystemLanguageModel.default.supportedLanguages.compactMap { $0.languageCode?.identifier }.sorted()) }
+          #endif
+          var e: NSError?
+          print("Touch ID", LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e), "Kennwort", LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &e))
+          for s in NSScreen.screens { print("Bildschirm", s.frame, s.backingScaleFactor, s.safeAreaInsets.top, s.auxiliaryTopLeftArea as Any) }
+          SWIFT
+          swiftc -swift-version 5 -target arm64-apple-macos14 -Xlinker -weak_framework -Xlinker FoundationModels p.swift -o p && ./p; otool -L p | grep -i foundationmodels || true
+      - name: Bildschirmfoto
+        run: screencapture -x schirm.png && ls -la schirm.png && sips -g pixelWidth -g pixelHeight schirm.png
