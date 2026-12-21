@@ -1,0 +1,30 @@
+# Holt die offiziellen cloudflared-Dateien einer festen Version und zeigt ihre Pruefsummen.
+# Die Summen stehen in agentur-cockpit/src/services/tunnel.js. Neue Version: hier und dort eintragen.
+name: Agentur-Cockpit Cloudflared-Pruefsummen
+on:
+  push:
+    paths: ['.github/workflows/agentur-cockpit-pruefsummen.yml']
+permissions:
+  contents: read
+jobs:
+  summen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      VERSION: 2026.12.2
+    steps:
+      - name: Dateien laden und Pruefsummen berechnen
+        run: |
+          base="https://github.com/cloudflare/cloudflared/releases/download/$VERSION"
+          for f in cloudflared-darwin-arm64.tgz cloudflared-darwin-amd64.tgz cloudflared-windows-amd64.exe cloudflared-linux-amd64 cloudflared-linux-arm64; do
+            curl -fsSL -o "$f" "$base/$f"
+          done
+          sha256sum cloudflared-*
+          ls -l cloudflared-*
+      - name: Mit den veroeffentlichten Pruefsummen vergleichen
+        run: |
+          curl -fsSL "https://api.github.com/repos/cloudflare/cloudflared/releases/tags/$VERSION" | jq -r .body | tee notes.txt
+          for f in cloudflared-darwin-arm64.tgz cloudflared-windows-amd64.exe cloudflared-linux-amd64; do
+            sum=$(sha256sum "$f" | cut -d' ' -f1)
+            grep -q "$sum" notes.txt && echo "$f: stimmt mit der Veroeffentlichung ueberein" || echo "$f: nicht in den Versionshinweisen gefunden"
+          done
