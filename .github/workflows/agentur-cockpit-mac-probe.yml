@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-26]
+        os: [macos-latest, macos-26, macos-15, macos-14, macos-15-intel, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -40,6 +40,6 @@ jobs:
           print("Touch ID", LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &e), "Kennwort", LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: &e))
           for s in NSScreen.screens { print("Bildschirm", s.frame, s.backingScaleFactor, s.safeAreaInsets.top, s.auxiliaryTopLeftArea as Any) }
           SWIFT
-          swiftc -swift-version 5 -target arm64-apple-macos14 -Xlinker -weak_framework -Xlinker FoundationModels p.swift -o p && ./p; otool -L p | grep -i foundationmodels || true
+          swiftc -swift-version 5 -target $(uname -m)-apple-macos14 -Xlinker -weak_framework -Xlinker FoundationModels p.swift -o p && ./p; otool -L p | grep -i foundationmodels || true
       - name: Bildschirmfoto
         run: screencapture -x schirm.png && ls -la schirm.png && sips -g pixelWidth -g pixelHeight schirm.png

@@ -50,4 +50,6 @@ jobs:
           docker compose ps cockpit | grep -q healthy
       - name: Logs bei Fehler
         if: failure()
-        run: docker compose logs --tail=200
+        run: |
+          sudo ss -ltnp | grep -E ':(80|443) ' || true
+          docker compose logs --tail=200
