@@ -3,6 +3,7 @@ import { REAL_CLIENTS, all, get, logEvent, run } from '../db.js';
 import { addDays, formatDateDE, isDateString, isTimeString, longDay, monthName, today } from '../lib/dates.js';
 import { html, raw } from '../lib/html.js';
 import { int, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { t, t as say } from '../lib/i18n.js';
 import { LIVE_SINCE, recentEvents, serveLive } from '../lib/live.js';
 import { CATEGORIES } from '../services/leadfinder.js';
 import { leadPoints, pulseData, pulseHistory, shortLabel } from '../services/pulse.js';
@@ -97,9 +98,9 @@ function search(ctx) {
   const quotes = all(`SELECT q.id, q.number, COALESCE(c.name, l.name, '') AS who FROM quotes q LEFT JOIN clients c ON c.id = q.client_id LEFT JOIN leads l ON l.id = q.lead_id WHERE ${like(QUOTE)} ORDER BY q.id DESC LIMIT 4`, ...args(QUOTE));
   sendJson(ctx.res, {
     hits: [
-      ...clients.map((c) => ({ group: 'Kunden', title: c.name, sub: [shortLabel(c.category), c.city].filter(Boolean).join(', '), url: `/admin/kunden/${c.id}` })),
-      ...leads.map((l) => ({ group: 'Leads', title: l.name, sub: [l.street, l.city].filter(Boolean).join(', '), url: `/admin/leads/${l.id}` })),
-      ...quotes.map((q) => ({ group: 'Angebote', title: q.number, sub: q.who, url: `/admin/angebote/${q.id}` })),
+      ...clients.map((c) => ({ group: t('Kunden'), title: c.name, sub: [shortLabel(c.category), c.city].filter(Boolean).join(', '), url: `/admin/kunden/${c.id}` })),
+      ...leads.map((l) => ({ group: t('Leads'), title: l.name, sub: [l.street, l.city].filter(Boolean).join(', '), url: `/admin/leads/${l.id}` })),
+      ...quotes.map((q) => ({ group: t('Angebote'), title: q.number, sub: q.who, url: `/admin/angebote/${q.id}` })),
     ],
   });
 }
@@ -114,7 +115,7 @@ const VISITS = {
   nein: { label: 'Nein', note: 'kein Interesse', status: 'verloren', days: null },
 };
 const numberOr = (v, fallback) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fallback);
-const span = (m) => (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`);
+const span = (m) => (m < 60 ? t`${m} Min.` : m % 60 ? t`${Math.floor(m / 60)} Std. ${m % 60} Min.` : t`${m / 60} Std.`);
 
 function tourPage(ctx) {
   const q = ctx.query;
@@ -162,9 +163,9 @@ function stopCard(ctx, { lead, walk, arrive, open, until }, i, here) {
   const why = [lead.website ? '' : 'keine Website', lead.has_booking === 0 ? 'keine Online-Buchung' : '', shortLabel(lead.category)].filter(Boolean).join(', ');
   return html`<li class="${done ? 'fertig' : ''}" id="halt-${lead.id}">
     <div class="tour-nr">${i + 1}</div>
-    <div><p class="tour-weg">${arrive} Uhr${walk ? `, ${walk} Min. zu Fuß` : ''} ${open === null ? '' : open ? html`<span class="pos">offen bis ${until}</span>` : html`<span class="neg">hat dann laut Karte zu</span>`}</p>
+    <div><p class="tour-weg">${arrive} Uhr${walk ? t`, ${walk} Min. zu Fuß` : ''} ${open === null ? '' : open ? html`<span class="pos">offen bis ${until}</span>` : html`<span class="neg">hat dann laut Karte zu</span>`}</p>
       <h3><a href="/admin/leads/${lead.id}">${lead.name}</a> ${scorePill(lead.lead_score)}</h3><p class="muted">${[lead.street, lead.city].filter(Boolean).join(', ')}${why ? html`<br>${why}` : ''}</p>
-      ${done ? html`<p><span class="badge l-${lead.status}">${lead.status === 'verloren' ? 'Kein Interesse' : lead.status === 'interessiert' ? 'Interesse!' : lead.status === 'gewonnen' ? 'Kunde!' : `Wieder am ${lead.next_action_at ? formatDateDE(lead.next_action_at) : 'später'}`}</span></p>` : ''}
+      ${done ? html`<p><span class="badge l-${lead.status}">${lead.status === 'verloren' ? 'Kein Interesse' : lead.status === 'interessiert' ? 'Interesse!' : lead.status === 'gewonnen' ? 'Kunde!' : lead.next_action_at ? t`Wieder am ${formatDateDE(lead.next_action_at)}` : 'Später wieder'}</span></p>` : ''}
       <div class="tour-knoepfe"><a class="btn primary small" href="/admin/show/neu?lead=${lead.id}">Vorführen</a>${lead.phone ? html`<a class="btn small" href="tel:${lead.phone.replace(/[^\d+]/g, '')}">Anrufen</a>` : ''}
       <form method="post" action="/admin/tour/${lead.id}/besuch">${csrfField(ctx)}<input type="hidden" name="back" value="${here}">${Object.entries(VISITS).map(([key, v]) => html`<button class="btn small" name="ergebnis" value="${key}">${v.label}</button>`)}</form></div></div></li>`;
 }
@@ -174,9 +175,9 @@ function visit(ctx) {
   const result = VISITS[ctx.body.ergebnis];
   if (!lead || !result) return sendNotFound(ctx.res);
   const t = today(getSettings().default_timezone);
-  const note = `${formatDateDE(t)} vor Ort: ${result.note}`;
+  const note = say`${formatDateDE(t)} vor Ort: ${result.note}`;
   run("UPDATE leads SET status = ?, next_action_at = ?, notes = ?, updated_at = datetime('now') WHERE id = ?", result.status, result.days ? addDays(t, result.days) : null, [note, lead.notes].filter(Boolean).join('\n').slice(0, 5000), lead.id);
-  logEvent('lead', `${lead.name}: Besuch, ${result.note}`, { leadId: lead.id });
+  logEvent('lead', `${lead.name}: Besuch vor Ort, ${result.note}`, { leadId: lead.id });
   const back = str(ctx.body.back, 600);
   redirectMsg(ctx.res, back.startsWith('/admin/tour?') ? back : '/admin/tour', `${lead.name}: ${result.note}${result.days ? `, Erinnerung am ${formatDateDE(addDays(t, result.days))}` : ''}`);
 }

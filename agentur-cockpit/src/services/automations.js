@@ -2,13 +2,14 @@
 import { randomBytes } from 'node:crypto';
 import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
+import { labels } from '../lib/i18n.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
 
 const STARTED = Date.now();
 
 /** Alle Ablaeufe, die das Cockpit automatisch ausfuehrt (Anzeige unter "Automationen"). */
-export const WORKFLOWS = {
+export const WORKFLOWS = labels({
   buchung: {
     label: 'Online-Terminbuchung',
     trigger: 'Webhook',
@@ -74,7 +75,7 @@ export const WORKFLOWS = {
     trigger: 'Webhook',
     steps: ['Signatur prüfen', 'Zahlung buchen', 'Bot freischalten'],
   },
-};
+});
 
 /** Ausfuehrung protokollieren (Dauer, Erfolg) – wie die "Execution History" in n8n. */
 export async function track(workflow, mode, fn, { clientId = null } = {}) {

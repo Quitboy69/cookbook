@@ -1,13 +1,14 @@
 // Aufgaben & Tickets (IT-Service, Website-Aenderungen, Social Media, Automationen).
 import { all, get, insertRow, logEvent } from '../db.js';
 import { addDays, today } from '../lib/dates.js';
+import { labels } from '../lib/i18n.js';
 
-export const TASK_STATUS = { offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt' };
-export const TASK_PRIORITY = { hoch: 'Hoch', normal: 'Normal', niedrig: 'Niedrig' };
-export const TASK_AREAS = { it: 'IT-Service', website: 'Website', social: 'Social Media', automation: 'Automatisierung', buchung: 'Buchungsbot', vertrieb: 'Vertrieb', gruendung: 'Gründung', allgemein: 'Allgemein' };
+export const TASK_STATUS = labels({ offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt' });
+export const TASK_PRIORITY = labels({ hoch: 'Hoch', normal: 'Normal', niedrig: 'Niedrig' });
+export const TASK_AREAS = labels({ it: 'IT-Service', website: 'Website', social: 'Social Media', automation: 'Automatisierung', buchung: 'Buchungsbot', vertrieb: 'Vertrieb', gruendung: 'Gründung', allgemein: 'Allgemein' });
 
 /** Checklisten-Vorlagen fuer typische Auftraege. */
-export const TASK_TEMPLATES = {
+export const TASK_TEMPLATES = labels({
   it: {
     label: 'IT-Einrichtung (Kleinbetrieb)',
     area: 'it',
@@ -84,7 +85,7 @@ export const TASK_TEMPLATES = {
       'Ziel: 3 zahlende Kunden',
     ],
   },
-};
+});
 
 export function createTask({ clientId = null, area = 'allgemein', title, details = '', dueDate = null, priority = 'normal', assignee = null }) {
   return insertRow('tasks', {

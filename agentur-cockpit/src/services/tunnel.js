@@ -12,6 +12,7 @@ import path from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { DESKTOP, config, setRuntimeBase } from '../config.js';
 import { RELEASE, TOOL_FILES, TOOL_VERSION } from '../lib/cloudflared.js';
+import { labels } from '../lib/i18n.js';
 import { signal } from '../lib/live.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
 
@@ -217,16 +218,16 @@ function writeConfig(mode) {
   return file;
 }
 
-const UNKNOWN = 'Cloudflare kennt diese Adresse nicht mehr. Bitte die eigene Adresse trennen und neu einrichten.';
+const UNKNOWN = labels('Cloudflare kennt diese Adresse nicht mehr. Bitte die eigene Adresse trennen und neu einrichten.');
 
 /** Aus der Ausgabe ablesen, woran es liegt – in Worten, mit denen man etwas anfangen kann. */
 export function explain(log) {
   const text = log.join('\n');
-  if (/429|too many requests/i.test(text)) return 'Cloudflare vergibt gerade keine neuen Probe-Adressen. Bitte in ein paar Minuten noch einmal versuchen.';
-  if (/component="(UDP|TCP) Connectivity"[^\n]*status=fail/i.test(text) || /failed to dial|quic: |timeout: no recent network activity/i.test(text)) return 'Dieses Netz lässt die Verbindung nicht zu. Über den Hotspot deines Handys klappt es meistens.';
-  if (/no such host|network is unreachable|no route to host|failed to request quick tunnel|dns query failed|connection refused/i.test(text)) return 'Keine Verbindung zu Cloudflare. Bitte die Internetverbindung prüfen.';
+  if (/429|too many requests/i.test(text)) return labels('Cloudflare vergibt gerade keine neuen Probe-Adressen. Bitte in ein paar Minuten noch einmal versuchen.');
+  if (/component="(UDP|TCP) Connectivity"[^\n]*status=fail/i.test(text) || /failed to dial|quic: |timeout: no recent network activity/i.test(text)) return labels('Dieses Netz lässt die Verbindung nicht zu. Über den Hotspot deines Handys klappt es meistens.');
+  if (/no such host|network is unreachable|no route to host|failed to request quick tunnel|dns query failed|connection refused/i.test(text)) return labels('Keine Verbindung zu Cloudflare. Bitte die Internetverbindung prüfen.');
   if (/unauthorized|invalid tunnel secret|tunnel not found|credentials file/i.test(text)) return UNKNOWN;
-  return 'Die Verbindung kam nicht zustande. Bitte noch einmal versuchen.';
+  return labels('Die Verbindung kam nicht zustande. Bitte noch einmal versuchen.');
 }
 
 const RETRY = [2, 5, 10, 30, 60];
@@ -247,7 +248,7 @@ export function startTunnel(mode = 'probe') {
     if (mine !== run) return;
     set({ phase: 'verbindet', progress: null });
     await connect(mine, mode, 0);
-  })().catch((err) => fail(mine, err instanceof TunnelError ? err.message : 'Die Verbindung kam nicht zustande. Bitte noch einmal versuchen.', err));
+  })().catch((err) => fail(mine, err instanceof TunnelError ? err.message : labels('Die Verbindung kam nicht zustande. Bitte noch einmal versuchen.'), err));
 }
 
 function fail(mine, message, err) {
@@ -299,7 +300,7 @@ async function connect(mine, mode, attempt) {
       if (first) check(mine, url);
     } else if (!ready && state.phase === 'online') {
       // Kurz weg (z. B. WLAN gewechselt): Das Werkzeug verbindet sich von selbst neu
-      set({ phase: 'verbindet', error: 'Die Verbindung ist unterbrochen und wird wieder aufgebaut.' });
+      set({ phase: 'verbindet', error: labels('Die Verbindung ist unterbrochen und wird wieder aufgebaut.') });
     } else if (!ready && !wasOnline && Date.now() - begin > 60_000 * SPEED) {
       kill(proc);
     }
@@ -383,7 +384,7 @@ export async function connectAccount() {
     loginChild = null;
     const ok = existsSync(certFile());
     if (ok) try { chmodSync(certFile(), 0o600); } catch { /* Windows */ }
-    login = ok ? { phase: 'verbunden', url: null, error: null } : { phase: 'fehler', url: null, error: 'Die Anmeldung wurde nicht abgeschlossen. Bitte noch einmal verbinden.' };
+    login = ok ? { phase: 'verbunden', url: null, error: null } : { phase: 'fehler', url: null, error: labels('Die Anmeldung wurde nicht abgeschlossen. Bitte noch einmal verbinden.') };
     signal('online', { login: login.phase });
   };
   proc.on('error', done);

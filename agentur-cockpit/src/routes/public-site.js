@@ -7,6 +7,7 @@ import { addDays, formatDateDE, formatTimestampDE, nowInTz } from '../lib/dates.
 import { html, money, raw, textToHtml } from '../lib/html.js';
 import { publish } from '../lib/live.js';
 import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { inGerman } from '../lib/i18n.js';
 import { ONLINE_SOURCES } from '../services/bookings.js';
 import { aiKind, answerQuestion } from '../services/ai.js';
 import { buildFindings } from '../services/analyzer.js';
@@ -25,7 +26,9 @@ import { clientSiteData, splitList } from '../services/sites.js';
 import { getSettings } from '../settings.js';
 import { renderSite } from '../views/site.js';
 
-export function registerPublicSite(r) {
+export function registerPublicSite(router) {
+  // Website der Agentur, Websites der Betriebe, Portal und Schnittstellen bleiben deutsch
+  const r = Object.fromEntries(['get', 'post'].map((method) => [method, (path, fn) => router[method](path, (ctx) => inGerman(() => fn(ctx)))]));
   r.get('/w/:slug', clientSite);
   r.post('/w/:slug/anfrage', clientSiteInquiry);
   r.post('/api/w/:key/anfrage', apiInquiry);

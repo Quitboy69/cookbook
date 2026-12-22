@@ -3,6 +3,7 @@ import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, toMinutes, today, weekdayKey } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { t as say } from '../lib/i18n.js';
 import { BookingError, createBooking, isOnlineSource, sourceLabel } from '../services/bookings.js';
 import { clientServices } from '../services/clients.js';
 import { parseHoursJson, parseIntervals } from '../services/slots.js';
@@ -108,7 +109,7 @@ function calendarPage(ctx) {
     ${client
       ? services.length
         ? html`<form method="post" action="/admin/kalender/termin" class="form">${csrfField(ctx)}<input type="hidden" name="client_id" value="${client.id}"><input type="hidden" name="back" value="${back}">
-          <div class="row4">${select('Leistung', 'service_id', services.map((sv) => [sv.id, `${sv.name} (${sv.duration_min} Min)`]), services[0].id)}
+          <div class="row4">${select('Leistung', 'service_id', services.map((sv) => [sv.id, say`${sv.name} (${sv.duration_min} Min)`]), services[0].id)}
             ${input('Datum', 'date', t >= start && t <= end ? t : start, { type: 'date', required: true })}${input('Uhrzeit', 'start', '10:00', { type: 'time', required: true })}${input('Name', 'customer_name', '', { required: true })}</div>
           <div class="row">${input('Telefon', 'customer_phone', '', { type: 'tel' })}${input('E-Mail', 'customer_email', '', { type: 'email' })}</div>
           ${input('Notiz', 'note', '')}

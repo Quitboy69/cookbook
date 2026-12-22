@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, isDemoClient, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
-import { inGerman, lang, t, withLang } from '../lib/i18n.js';
+import { inGerman, labels, lang, t, withLang } from '../lib/i18n.js';
 import { publish } from '../lib/live.js';
 import { forwardEvent, logExecution } from './automations.js';
 import { serviceState } from './billing.js';
@@ -116,7 +116,7 @@ export const afterBooking = (client, booking, options) => inGerman(() => announc
 
 function announce(client, booking, { ms = 0 } = {}) {
   const { date, start, end, source } = booking;
-  logEvent('buchung', `${client.name}: ${booking.service_name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
+  logEvent('buchung', `${client.name}: ${booking.service_name}, ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
   logExecution('buchung', source, 'ok', ms, null, client.id);
   publish('buchung', { ...liveClient(client), service: booking.service_name, date, start, end, cents: booking.price_cents, source });
   callHooks(bookingHooks.created, client, booking);
@@ -280,7 +280,7 @@ export function anonymizeOldBookings(retentionDays) {
 }
 
 // Woher kam der Termin? (fuer Anzeigen im Cockpit)
-const SOURCE_LABELS = { admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook', retter: 'Lücken-Retter (Warteliste)', blitz: 'Lücken-Retter (Blitz-Termin)', heute: 'Online (Heute frei)', kombi: 'Online (Kombi-Termin)', show: 'Live-Vorführung' };
+const SOURCE_LABELS = labels({ admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook', retter: 'Lücken-Retter (Warteliste)', blitz: 'Lücken-Retter (Blitz-Termin)', heute: 'Online (Heute frei)', kombi: 'Online (Kombi-Termin)', show: 'Live-Vorführung' });
 
 /** Quellen, die als Online-Buchung zaehlen (fuer SQL: source IN ...). */
 const ONLINE = ['widget', 'seite', 'website', 'retter', 'blitz', 'heute', 'kombi'];

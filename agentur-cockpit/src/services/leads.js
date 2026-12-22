@@ -1,8 +1,9 @@
 import { get, logEvent, run } from '../db.js';
+import { labels } from '../lib/i18n.js';
 import { analyzeWebsite, computeLeadScore } from './analyzer.js';
 import { track } from './automations.js';
 
-export const LEAD_STATUS = {
+export const LEAD_STATUS = labels({
   neu: 'Neu',
   analysiert: 'Analysiert',
   kontaktiert: 'Kontaktiert',
@@ -10,7 +11,7 @@ export const LEAD_STATUS = {
   gewonnen: 'Gewonnen',
   verloren: 'Kein Interesse',
   ungeeignet: 'Ungeeignet (hat schon Buchung)',
-};
+});
 
 /** Website eines Leads pruefen und Ergebnis speichern. */
 export async function analyzeLead(leadId, opts = {}) {

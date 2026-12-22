@@ -596,7 +596,7 @@ export function retterOverview(client) {
     ...gap,
     public: gap.wave >= PUBLIC_WAVE,
     offers: all(
-      `SELECT o.*, w.name, w.phone, w.email, s.name AS service_label, s.price_cents FROM offers o
+      `SELECT o.*, w.name, w.phone, w.email, w.lang, s.name AS service_label, s.price_cents FROM offers o
        JOIN waitlist w ON w.id = o.waitlist_id JOIN services s ON s.id = o.service_id WHERE o.gap_id = ? AND w.anonymized = 0 ORDER BY o.id`,
       gap.id,
     ).map((o) => ({ ...o, whatsapp: whatsappLink(client, gap, o) })),

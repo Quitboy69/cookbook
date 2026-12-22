@@ -2,46 +2,47 @@ import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { addDays, addMonths, formatDateDE, today } from '../lib/dates.js';
 import { randomToken } from '../lib/auth.js';
 import { money } from '../lib/html.js';
+import { german, labels, t } from '../lib/i18n.js';
 import { getSettings } from '../settings.js';
 import { nextInvoiceNumber } from './billing.js';
 import { adoptDemo, convertLead } from './clients.js';
 
 /** Geschaeftsbereiche der Agentur (aus dem Businessplan). */
-export const AREAS = {
+export const AREAS = labels({
   buchung: 'Terminbuchung & Buchungsbot',
   automation: 'KI & Automatisierung',
   website: 'Websites',
   social: 'Social Media',
   it: 'IT-Service',
   sonstiges: 'Sonstiges',
-};
+});
 
-export const BILLING = { monatlich: 'pro Monat', einmalig: 'einmalig', stunde: 'pro Stunde' };
+export const BILLING = labels({ monatlich: 'pro Monat', einmalig: 'einmalig', stunde: 'pro Stunde' });
 
 /**
  * Startkatalog. Alles ist unter "Leistungen & Preise" frei aenderbar.
  * [Bereich, Name, Abrechnung, Preis, Text fuer Angebote und Website, Beitraege pro Monat, Notiz nur fuer die Agentur]
  */
-export const DEFAULT_PRODUCTS = [
-  ['buchung', 'Online-Terminbuchung + Buchungsbot', 'monatlich', 4900, 'Buchungsseite, Assistent für Ihre Website, Bestätigungen, Erinnerungen, Warteliste mit Lücken-Retter und Kalender-Abo. Hosting und Betreuung inklusive.'],
-  ['buchung', 'Terminverwaltung Basis', 'monatlich', 3900, 'Online-Buchung ohne Website-Assistent, gedacht für kleine Betriebe.'],
-  ['automation', 'KI-Chatbot für die Website', 'einmalig', 45000, 'Beantwortet Fragen Ihrer Kundschaft rund um die Uhr: Öffnungszeiten, Preise, häufige Fragen.', null, 'Übliche Spanne: 300–600 €'],
-  ['automation', 'Automatisierungssystem (Anfragen → CRM)', 'einmalig', 99000, 'Kontaktformular mit automatischer Einordnung, Eingangsbestätigung, Übersicht und Antwortentwurf für jede Anfrage.', null, 'Übliche Spanne: 500–1.500 €'],
-  ['automation', 'Größeres Automatisierungsprojekt', 'einmalig', 225000, 'Individuelle Abläufe, zum Beispiel für Angebote, Rechnungen oder E-Mail-Antworten.', null, 'Übliche Spanne: 1.500–3.000 €'],
-  ['automation', 'Monatliche Betreuung Automationen', 'monatlich', 9900, 'Überwachung, Anpassungen und Support.', null, 'Übliche Spanne: 50–200 € pro Monat'],
-  ['website', 'Professionelle Website', 'einmalig', 79900, 'Modernes Design, für Handys optimiert, mit Kontaktformular, Karte und Suchmaschinen-Grundlagen. Impressum und Datenschutzerklärung geben Sie vor der Veröffentlichung frei.'],
-  ['website', 'Website im Abo (inkl. Hosting & Wartung)', 'monatlich', 7900, 'Website, Hosting und laufende Änderungen in einem Monatspreis, ohne Einmalkosten.', null, 'Passt gut, wenn beim Betrieb kein Startkapital da ist.'],
-  ['website', 'Website-Wartung', 'monatlich', 4900, 'Updates, kleine Änderungen und Sicherheit.', null, 'Übliche Spanne: 49–99 € pro Monat'],
+export const DEFAULT_PRODUCTS = german([
+  ['buchung', 'Online-Terminbuchung + Buchungsbot', 'monatlich', 4900, labels('Buchungsseite, Assistent für Ihre Website, Bestätigungen, Erinnerungen, Warteliste mit Lücken-Retter und Kalender-Abo. Hosting und Betreuung inklusive.')],
+  ['buchung', 'Terminverwaltung Basis', 'monatlich', 3900, labels('Online-Buchung ohne Website-Assistent, gedacht für kleine Betriebe.')],
+  ['automation', 'KI-Chatbot für die Website', 'einmalig', 45000, 'Beantwortet Fragen Ihrer Kundschaft rund um die Uhr: Öffnungszeiten, Preise, häufige Fragen.', null, labels('Übliche Spanne: 300–600 €')],
+  ['automation', 'Automatisierungssystem (Anfragen → CRM)', 'einmalig', 99000, 'Kontaktformular mit automatischer Einordnung, Eingangsbestätigung, Übersicht und Antwortentwurf für jede Anfrage.', null, labels('Übliche Spanne: 500–1.500 €')],
+  ['automation', 'Größeres Automatisierungsprojekt', 'einmalig', 225000, 'Individuelle Abläufe, zum Beispiel für Angebote, Rechnungen oder E-Mail-Antworten.', null, labels('Übliche Spanne: 1.500–3.000 €')],
+  ['automation', 'Monatliche Betreuung Automationen', 'monatlich', 9900, 'Überwachung, Anpassungen und Support.', null, labels('Übliche Spanne: 50–200 € pro Monat')],
+  ['website', 'Professionelle Website', 'einmalig', 79900, labels('Modernes Design, für Handys optimiert, mit Kontaktformular, Karte und Suchmaschinen-Grundlagen. Impressum und Datenschutzerklärung geben Sie vor der Veröffentlichung frei.')],
+  ['website', 'Website im Abo (inkl. Hosting & Wartung)', 'monatlich', 7900, 'Website, Hosting und laufende Änderungen in einem Monatspreis, ohne Einmalkosten.', null, labels('Passt gut, wenn beim Betrieb kein Startkapital da ist.')],
+  ['website', 'Website-Wartung', 'monatlich', 4900, 'Updates, kleine Änderungen und Sicherheit.', null, labels('Übliche Spanne: 49–99 € pro Monat')],
   ['social', 'Social Media Basic', 'monatlich', 29900, 'Content-Planung, 8 Beiträge pro Monat, Veröffentlichung.', 8],
   ['social', 'Social Media Standard', 'monatlich', 59900, '12 Beiträge und 4 kurze Videos pro Monat, Videobearbeitung, Planung.', 16],
   ['social', 'Social Media Premium', 'monatlich', 99900, '20 Beiträge und 8 kurze Videos pro Monat, Aufnahmen vor Ort, Auswertung.', 28],
-  ['it', 'Microsoft 365 & E-Mail einrichten', 'einmalig', 24900, 'Konten, Postfächer, Domains, Geräte verbinden.'],
-  ['it', 'Backup-Lösung einrichten', 'einmalig', 19900, 'Automatische Sicherung in der Cloud und vor Ort, Wiederherstellung getestet.'],
-  ['it', 'IT-Betreuung', 'monatlich', 7900, 'Ansprechpartner für Computer, Software, Cloud-Speicher und kleines Firmennetzwerk.'],
-  ['it', 'IT-Einsatz nach Aufwand', 'stunde', 4900, 'Einrichtung von Computern, Software und Netzwerken.', null, 'Nur anbieten, was du sicher beherrschst.'],
-];
+  ['it', 'Microsoft 365 & E-Mail einrichten', 'einmalig', 24900, labels('Konten, Postfächer, Domains, Geräte verbinden.')],
+  ['it', 'Backup-Lösung einrichten', 'einmalig', 19900, labels('Automatische Sicherung in der Cloud und vor Ort, Wiederherstellung getestet.')],
+  ['it', 'IT-Betreuung', 'monatlich', 7900, labels('Ansprechpartner für Computer, Software, Cloud-Speicher und kleines Firmennetzwerk.')],
+  ['it', 'IT-Einsatz nach Aufwand', 'stunde', 4900, 'Einrichtung von Computern, Software und Netzwerken.', null, labels('Nur anbieten, was du sicher beherrschst.')],
+]);
 /** Fruehere Starttexte enthielten interne Hinweise ("Spanne laut Plan"), die so auch in Angeboten standen. */
-const OLD_TEXTS = {
+const OLD_TEXTS = german({
   'Buchungsseite, Website-Widget mit Assistent, Bestätigungen, Erinnerungen, Kalender-Abo. Inkl. Hosting & Betreuung.': 0,
   'Online-Buchung ohne Website-Assistent – Einstieg für kleine Betriebe.': 1,
   'Beantwortet Kundenfragen rund um die Uhr (Öffnungszeiten, Preise, FAQ). Spanne laut Plan: 300–600 €.': 2,
@@ -55,7 +56,7 @@ const OLD_TEXTS = {
   '20 Beiträge + 8 Reels/TikToks pro Monat, Shootings, Auswertung.': 11,
   'Automatische Sicherung (Cloud + lokal), Wiederherstellung getestet.': 13,
   'Einrichtung von Computern, Software und Netzwerken. Nur Leistungen, die du sicher beherrschst!': 15,
-};
+});
 /** Text einer Position ohne interne Hinweise – auch in Angeboten und Rechnungen von frueher. */
 export const publicText = (text) => (text in OLD_TEXTS ? DEFAULT_PRODUCTS[OLD_TEXTS[text]][4] : text || '');
 
@@ -156,7 +157,7 @@ export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung',
 
 // ---------- Angebote ----------
 
-export const QUOTE_STATUS = { entwurf: 'Entwurf', gesendet: 'Gesendet', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' };
+export const QUOTE_STATUS = labels({ entwurf: 'Entwurf', gesendet: 'Gesendet', angenommen: 'Angenommen', abgelehnt: 'Abgelehnt' });
 
 export function nextQuoteNumber(year = today().slice(0, 4)) {
   const prefix = `AN-${year}-`;
@@ -307,18 +308,18 @@ export function recommendPackages(lead, a) {
   const add = (p, reason) => p && !out.some((x) => x.product.id === p.id) && out.push({ product: p, reason });
   const site = a?.hasWebsite && a.reachable !== false;
   if (!a?.booking?.detected && lead.category !== 'restaurant' && !ANFRAGE_BRANCHEN.has(lead.category)) {
-    add(pick('buchung', /buchungsbot/i), 'Keine Online-Terminbuchung gefunden – Kund:innen können nur anrufen.');
+    add(pick('buchung', /buchungsbot/i), t('Keine Online-Terminbuchung gefunden – Kund:innen können nur anrufen.'));
   }
-  if (lead.category === 'restaurant' && !a?.booking?.detected) add(pick('buchung', /buchungsbot/i), 'Keine Online-Tischreservierung – Gäste reservieren nur telefonisch.');
-  if (!site) add(pick('website', /abo/i), 'Keine (erreichbare) Website – Website im Abo ohne Einmalkosten.');
-  else if ((a.webScore ?? 100) < 60) add(pick('website', /professionelle/i), `Website-Check nur ${a.webScore}/100 – Neugestaltung lohnt sich.`);
-  else if ((a.webScore ?? 100) < 80) add(pick('website', /wartung/i), 'Website ok, aber Verbesserungen und laufende Pflege nötig.');
+  if (lead.category === 'restaurant' && !a?.booking?.detected) add(pick('buchung', /buchungsbot/i), t('Keine Online-Tischreservierung – Gäste reservieren nur telefonisch.'));
+  if (!site) add(pick('website', /abo/i), t('Keine (erreichbare) Website – Website im Abo ohne Einmalkosten.'));
+  else if ((a.webScore ?? 100) < 60) add(pick('website', /professionelle/i), t`Website-Check nur ${a.webScore}/100 – Neugestaltung lohnt sich.`);
+  else if ((a.webScore ?? 100) < 80) add(pick('website', /wartung/i), t('Website ok, aber Verbesserungen und laufende Pflege nötig.'));
   if (ANFRAGE_BRANCHEN.has(lead.category)) {
-    add(pick('automation', /anfragen|automatisierungssystem/i), 'Handwerk/Dienstleistung: Anfragen automatisch sortieren, bestätigen und Antwort vorbereiten (wie im Elektriker-Beispiel).');
+    add(pick('automation', /anfragen|automatisierungssystem/i), t('Handwerk/Dienstleistung: Anfragen automatisch sortieren, bestätigen und Antwort vorbereiten (wie im Elektriker-Beispiel).'));
   }
-  if (site && !(a.phoneLink || a.emailLink)) add(pick('automation', /chatbot/i), 'Auf der Website fehlt eine schnelle Kontaktmöglichkeit – KI-Chatbot beantwortet Fragen rund um die Uhr.');
+  if (site && !(a.phoneLink || a.emailLink)) add(pick('automation', /chatbot/i), t('Auf der Website fehlt eine schnelle Kontaktmöglichkeit – KI-Chatbot beantwortet Fragen rund um die Uhr.'));
   if (!lead.instagram && !a?.socials?.instagram && ['friseur', 'kosmetik', 'nagelstudio', 'restaurant', 'fitness', 'tattoo', 'autohaus'].includes(lead.category)) {
-    add(pick('social', /basic/i), 'Kein Instagram gefunden – in dieser Branche kommen viele Neukunden über Social Media.');
+    add(pick('social', /basic/i), t('Kein Instagram gefunden – in dieser Branche kommen viele Neukunden über Social Media.'));
   }
   return out.slice(0, 4);
 }

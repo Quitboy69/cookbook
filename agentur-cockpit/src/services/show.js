@@ -6,7 +6,7 @@ import { all, get, insertRow, isDemoClient as isDemo, logEvent, run, tx } from '
 import { randomToken } from '../lib/auth.js';
 import { addDays, fromMinutes, localDay, longDay, nowInTz, today, weekdayKey } from '../lib/dates.js';
 import { money } from '../lib/html.js';
-import { t } from '../lib/i18n.js';
+import { german, labels, t, tr } from '../lib/i18n.js';
 import { reachable } from '../lib/lan.js';
 import { onLive, publish, signal } from '../lib/live.js';
 import { getSettings } from '../settings.js';
@@ -19,7 +19,7 @@ import { CATEGORY_ICONS, comboPartners, heuteEnabled, isDropOff, netClients, wal
 import { claimOffer } from './retter.js';
 import { availableSlots, closedDateSet, osmOpeningHoursToJson, parseHoursJson, parseIntervals } from './slots.js';
 
-export const SCENES = [
+export const SCENES = labels([
   { key: 'stadt', title: 'Ihre Stadt bei Nacht', steps: 2 },
   { key: 'luecken', title: 'Was leere Plätze kosten', steps: 2 },
   { key: 'buchen', title: 'Selbst buchen', steps: 2 },
@@ -27,12 +27,12 @@ export const SCENES = [
   { key: 'netz', title: 'Gemeinsam voll', steps: 2 },
   { key: 'angebot', title: 'Das Angebot', steps: 2 },
   { key: 'start', title: 'Es geht los', steps: 1 },
-];
+]);
 const scene = (key) => SCENES.findIndex((s) => s.key === key);
 const KEEP_DAYS = 30;
 const REMOTE_HOURS = 12;
-const NAMES = ['Anna B.', 'Lukas H.', 'Sofia M.', 'Elif K.', 'Marko P.', 'Lena W.', 'David R.', 'Mia S.', 'Emir T.', 'Nina F.', 'Paul G.', 'Sara L.', 'Felix E.', 'Julia N.', 'Amir D.', 'Clara Z.', 'Tobias V.', 'Ivana J.', 'Max O.', 'Leyla A.'];
-const WAITING = ['Hannah S.', 'Daniel F.', 'Merve Y.'];
+const NAMES = german(['Anna B.', 'Lukas H.', 'Sofia M.', 'Elif K.', 'Marko P.', 'Lena W.', 'David R.', 'Mia S.', 'Emir T.', 'Nina F.', 'Paul G.', 'Sara L.', 'Felix E.', 'Julia N.', 'Amir D.', 'Clara Z.', 'Tobias V.', 'Ivana J.', 'Max O.', 'Leyla A.']);
+const WAITING = german(['Hannah S.', 'Daniel F.', 'Merve Y.']);
 const NO_PHONE = '000 0000 0'; // gibt es nicht – so kann nie jemand versehentlich angerufen werden
 
 // ---------------------------------------------------------------------------
@@ -383,7 +383,7 @@ function around(client) {
   const members = heuteEnabled() ? near(netClients()) : [];
   if (members.length >= 2) return { mode: 'netz', count: members.length, shops: members.slice(0, 7).map((c) => ({ id: c.id, name: c.name, icon: CATEGORY_ICONS[c.category] || '📍', lat: c.lat, lon: c.lon, walk: c.walk, color: c.brand_color })) };
   const leads = near(all('SELECT id, category, lat, lon FROM leads WHERE lat IS NOT NULL AND ABS(lat - ?) < 0.02 AND ABS(lon - ?) < 0.03', client.lat, client.lon));
-  return { mode: 'umgebung', count: leads.length, shops: leads.slice(0, 8).map((l) => ({ id: `l${l.id}`, name: CATEGORIES[l.category]?.label.split(' / ')[0] || '', icon: CATEGORY_ICONS[l.category] || '📍', lat: l.lat, lon: l.lon, walk: l.walk, color: COLORS[l.category] || '#8b5cf6' })) };
+  return { mode: 'umgebung', count: leads.length, shops: leads.slice(0, 8).map((l) => ({ id: `l${l.id}`, name: tr(CATEGORIES[l.category]?.label || '').split(' / ')[0], icon: CATEGORY_ICONS[l.category] || '📍', lat: l.lat, lon: l.lon, walk: l.walk, color: COLORS[l.category] || '#8b5cf6' })) };
 }
 
 /** Beispiel fuer einen Kombi-Termin: Wer gibt etwas ab, wer nutzt die Wartezeit? */

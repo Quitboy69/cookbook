@@ -1,18 +1,19 @@
 // Kennzahlen wie in SaaS-Dashboards: MRR, ARR, Churn, Umsatzverlauf, Budget & Ausgaben.
 import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { addMonths, today } from '../lib/dates.js';
+import { labels } from '../lib/i18n.js';
 import { getSettings } from '../settings.js';
 import { financeSummary } from './billing.js';
 
 /** Budget-Posten aus dem Businessplan (frei aenderbar in den Einstellungen). */
-export const BUDGET_CATEGORIES = {
+export const BUDGET_CATEGORIES = labels({
   website_branding: ['Website & Branding', 200],
   software: ['Software & Tools', 300],
   gewerbe: ['Gewerbe & Administration', 300],
   marketing: ['Marketing & Kundengewinnung', 500],
   weiterbildung: ['Weiterbildung', 300],
   sonstiges: ['Sonstige Ausgaben', 200],
-};
+});
 
 export function budgetFor(key, s = getSettings()) {
   const v = s[`budget_${key}`];

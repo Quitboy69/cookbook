@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { LANGS, lang, t } from '../lib/i18n.js';
+import { labels, lang, LANGS, t } from '../lib/i18n.js';
 import { CATEGORIES } from './leadfinder.js';
 
 /**
@@ -52,7 +52,7 @@ async function askGemini({ system, prompt, temperature = 0.5, maxOutputTokens = 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 429) throw new Error('KI-Kontingent im Moment erschöpft (kostenloses Limit). Bitte später erneut versuchen.');
-    throw new Error(`KI-Fehler ${res.status}: ${data?.error?.message || 'unbekannt'}`);
+    throw new Error(`Fehler der KI (${res.status}): ${data?.error?.message || 'unbekannt'}`);
   }
   const text = (data.candidates?.[0]?.content?.parts || [])
     .filter((p) => !p.thought)
@@ -101,11 +101,11 @@ Ein natürlicher erster Satz für ein persönliches Gespräch vor Ort.`;
 // ---------------------------------------------------------------------------
 // 2) Ansprache (Besuch, Brief, Telefon)
 // ---------------------------------------------------------------------------
-export const OUTREACH_KINDS = {
+export const OUTREACH_KINDS = labels({
   besuch: 'Gesprächsleitfaden für persönlichen Besuch',
   brief: 'Brief zum Ausdrucken / Einwerfen',
   telefon: 'Telefon-Leitfaden',
-};
+});
 
 export function outreachTemplate(kind, lead, analysis, s) {
   const me = s.owner_name || 'Ihr Ansprechpartner';

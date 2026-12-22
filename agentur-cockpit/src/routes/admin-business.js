@@ -9,6 +9,7 @@ import { INQUIRY_CATEGORIES, INQUIRY_STATUS, listInquiries } from '../services/i
 import { mailConfigured, sendMail } from '../services/notify.js';
 import { TASK_AREAS, TASK_PRIORITY, TASK_STATUS, TASK_TEMPLATES, applyTemplate, createTask, listTasks } from '../services/tasks.js';
 import { config } from '../config.js';
+import { german, inGerman, t as say } from '../lib/i18n.js';
 import { getSettings, smallBusinessNote, teamMembers } from '../settings.js';
 import { letterHead, recipientBlock, signature } from '../views/letter.js';
 import { csrfField, empty, input, page, postButton, select, textarea } from '../views/layout.js';
@@ -149,7 +150,7 @@ function quoteForm(ctx) {
       : html`<div class="row">${select('Kunde', 'client_id', clientOptions(), '')}
         ${select('… oder Lead', 'lead_id', [['', '–'], ...leads.map((l) => [l.id, `${l.name}${l.city ? ` (${l.city})` : ''}`])], '')}</div>`}
     ${input('Titel', 'title', recipient ? `Angebot für ${recipient.name}` : 'Angebot', { required: true })}
-    ${textarea('Einleitung', 'intro', `vielen Dank für das nette Gespräch. Wie besprochen erhalten Sie unser Angebot. Monatliche Leistungen sind monatlich kündbar – Sie gehen kein Risiko ein.`, { rows: 3 })}
+    ${textarea('Einleitung', 'intro', german(`vielen Dank für das nette Gespräch. Wie besprochen erhalten Sie unser Angebot. Monatliche Leistungen sind monatlich kündbar – Sie gehen kein Risiko ein.`), { rows: 3 })}
   </section>
   <section class="card"><h2>Positionen aus dem Katalog</h2>
     <div class="table-wrap"><table class="table compact"><thead><tr><th></th><th>Leistung</th><th>Abrechnung</th><th>Preis €</th><th>Menge</th></tr></thead><tbody>
@@ -218,7 +219,7 @@ function quoteView(ctx) {
 </div>
 ${ctx.query.get('ok') ? html`<p class="noprint" style="text-align:center;background:#e3f6ee;margin:0;padding:.5rem">${ctx.query.get('ok')}</p>` : ''}
 ${ctx.query.get('err') ? html`<p class="noprint" style="text-align:center;background:#fde8e8;margin:0;padding:.5rem">${ctx.query.get('err')}</p>` : ''}
-<article class="invoice">
+${inGerman(() => html`<article class="invoice" lang="de">
   ${letterHead(s)}
   ${recipientBlock(rec)}
   <table class="meta"><tr><td>Angebotsnummer</td><td><strong>${q.number}</strong></td></tr><tr><td>Datum</td><td>${formatDateDE(q.created_at)}</td></tr><tr><td>Gültig bis</td><td>${formatValidUntil(q)}</td></tr></table>
@@ -236,7 +237,7 @@ ${ctx.query.get('err') ? html`<p class="noprint" style="text-align:center;backgr
     : html`<p>Zur Annahme genügt eine kurze Antwort per E-Mail oder Ihre Unterschrift:</p>
   <p style="margin-top:2.5rem">______________________________<br><small>Datum, Unterschrift ${rec.name || ''}</small></p>`}
   <footer class="inv-foot"><div>${s.agency_name}<br>${s.owner_name}</div><div>${s.tax_number ? html`Steuernr.: ${s.tax_number}<br>` : ''}${s.vat_id ? html`USt-IdNr.: ${s.vat_id}` : ''}</div><div>${s.bank_name}<br>${s.iban ? html`IBAN: ${s.iban}` : ''}</div></footer>
-</article></body></html>`;
+</article>`)}</body></html>`;
   sendHtml(ctx.res, out);
 }
 
@@ -247,7 +248,7 @@ function quoteStatus(ctx) {
   if (!QUOTE_STATUS[status] || status === 'angenommen') return redirectMsg(ctx.res, `/admin/angebote/${q.id}`, 'Ungültiger Status', 'err');
   run("UPDATE quotes SET status = ?, decided_at = CASE WHEN ? = 'abgelehnt' THEN datetime('now') ELSE decided_at END WHERE id = ?", status, status, q.id);
   if (status === 'abgelehnt' && q.lead_id) run("UPDATE leads SET status = 'verloren', updated_at = datetime('now') WHERE id = ? AND client_id IS NULL", q.lead_id);
-  redirectMsg(ctx.res, `/admin/angebote/${q.id}`, `Status: ${QUOTE_STATUS[status]}`);
+  redirectMsg(ctx.res, `/admin/angebote/${q.id}`, say`Status: ${QUOTE_STATUS[status]}`);
 }
 
 async function quoteSend(ctx) {
@@ -258,7 +259,7 @@ async function quoteSend(ctx) {
   let msg = 'Als gesendet markiert. Tipp: Drucken → „Als PDF speichern“ und per E-Mail/WhatsApp schicken.';
   if (mailConfigured() && rec?.email) {
     try {
-      await sendMail({ to: rec.email, subject: `${q.title} (${q.number})`, text: quoteText(q, rec, s), replyTo: s.agency_email || undefined });
+      await sendMail({ to: rec.email, subject: `${q.title} (${q.number})`, text: inGerman(() => quoteText(q, rec, s)), replyTo: s.agency_email || undefined });
       msg = `Angebot an ${rec.email} gesendet.`;
     } catch (err) {
       return redirectMsg(ctx.res, `/admin/angebote/${q.id}`, `E-Mail fehlgeschlagen: ${err.message}`, 'err');
@@ -385,7 +386,7 @@ function tasksPage(ctx) {
         ${assets.map((a) => {
           const left = a.expires_on ? diffDays(a.expires_on, t) : null;
           return html`<tr class="${left !== null && left < 30 ? 'overdue' : ''}"><td>${a.client_name ? html`<a href="/admin/kunden/${a.client_id}">${a.client_name}</a>` : 'Agentur'}</td><td>${ASSET_KINDS[a.kind] || a.kind}</td><td>${a.name}</td><td><small>${a.details || ''}</small></td>
-            <td>${a.expires_on ? html`${formatDateDE(a.expires_on)}${left !== null && left < 30 ? html` <strong>(${left < 0 ? 'abgelaufen' : `in ${left} T.`})</strong>` : ''}` : '–'}</td>
+            <td>${a.expires_on ? html`${formatDateDE(a.expires_on)}${left !== null && left < 30 ? html` <strong>(${left < 0 ? 'abgelaufen' : say`in ${left} T.`})</strong>` : ''}` : '–'}</td>
             <td>${postButton(ctx, `/admin/it-inventar/${a.id}/loeschen`, '✕', { cls: 'btn small danger', confirm: 'Eintrag löschen?' })}</td></tr>`;
         })}</tbody></table>`
       : empty('Noch nichts erfasst. Trage z. B. Microsoft-365-Lizenzen, Domains, Router oder Backups ein – Ablaufdaten werden 30 Tage vorher markiert.')}

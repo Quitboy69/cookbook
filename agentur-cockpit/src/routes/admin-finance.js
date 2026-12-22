@@ -4,6 +4,7 @@ import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches
 import { addDays, formatDateDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { redirectMsg, sendHtml, str } from '../lib/http.js';
+import { german, inGerman } from '../lib/i18n.js';
 import { BUDGET_CATEGORIES, areaDistribution, budgetOverview, geoDistribution, newClientsPerMonth, planCalc, planDistribution, revenueSeries, saasKpis } from '../services/analytics.js';
 import { PAYMENT_METHODS, STATUS_LABELS, serviceState } from '../services/billing.js';
 import { AREAS, clientItems, quoteItems, settleInvoice } from '../services/catalog.js';
@@ -22,7 +23,7 @@ import {
   smallBusinessNote,
   teamMembers,
 } from '../settings.js';
-import { csrfField, empty, input, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
+import { csrfField, empty, input, langPicker, page, postButton, select, statusBadge, textarea } from '../views/layout.js';
 import { lanAddresses } from '../lib/lan.js';
 
 export function registerFinance(r) {
@@ -188,18 +189,18 @@ function invoice(ctx) {
     if (lines.length) lines[0].net += diff;
   } else {
     const extras = clientItems(c.id).map((i) => i.name);
-    lines = [
+    lines = german([
       {
         name: `${c.plan_name}: Online-Buchungsassistent inkl. Betrieb, Hosting & Betreuung${extras.length ? ` + ${extras.join(', ')}` : ''}`,
         sub: `${formatDateDE(p.period_from)} – ${formatDateDE(p.period_to)}${p.note ? ` · ${p.note}` : ''}`,
         net,
       },
-    ];
+    ]);
   }
   const out = html`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Rechnung ${p.invoice_no}</title>
 <link rel="stylesheet" href="/assets/report.css"></head><body>
 <div class="noprint bar"><button onclick="window.print()">Drucken / als PDF speichern</button> <a href="/admin/kunden/${c.id}#abo">← zurück</a> <a href="/admin/finanzen">Finanzen</a></div>
-<article class="invoice">
+${inGerman(() => html`<article class="invoice" lang="de">
   ${letterHead(s)}
   ${recipientBlock(c)}
   <table class="meta">
@@ -225,7 +226,7 @@ function invoice(ctx) {
     <div>${s.tax_number ? html`Steuernr.: ${s.tax_number}<br>` : ''}${s.vat_id ? html`USt-IdNr.: ${s.vat_id}` : ''}</div>
     <div>${s.bank_name ? html`${s.bank_name}<br>` : ''}${s.iban ? html`IBAN: ${s.iban}<br>` : ''}${s.bic ? html`BIC: ${s.bic}` : ''}</div>
   </footer>
-</article></body></html>`;
+</article>`)}</body></html>`;
   sendHtml(ctx.res, out);
 }
 
@@ -243,7 +244,8 @@ function settingsPage(ctx) {
       <div><strong>Gut zu wissen</strong><ol><li>Du bleibst 30 Tage angemeldet</li><li>Unten die Tab-Leiste, unter <b>Mehr</b> findest du alle Bereiche</li></ol></div>
     </div>
   </section>`;
-  const body = html`${install}<form method="post" action="/admin/einstellungen" class="form">
+  const body = html`<section class="card" id="sprache"><h2>Sprache</h2><p class="muted small">Gilt für dieses Gerät. Rechnungen, Angebote und Rechtstexte bleiben deutsch.</p>${langPicker('/admin/einstellungen')}</section>
+  ${install}<form method="post" action="/admin/einstellungen" class="form">
   ${csrfField(ctx)}
   <div class="grid2">
     <section class="card">

@@ -1,6 +1,6 @@
 import { baseIsLive } from '../config.js';
 import { escapeHtml, html, raw } from '../lib/html.js';
-import { LANGS, lang, t } from '../lib/i18n.js';
+import { lang, LANGS, t, tr } from '../lib/i18n.js';
 import { SHELL, shellCan } from '../lib/shell.js';
 import { STATUS_LABELS } from '../services/billing.js';
 import { LEAD_STATUS } from '../services/leads.js';
@@ -125,7 +125,7 @@ export function shareButton(url, title, { cls = 'btn small' } = {}) {
 
 /** Kleines POST-Formular mit nur einem Knopf. */
 export function postButton(ctx, action, label, { cls = 'btn', confirm = '', fields = {}, busy = '' } = {}) {
-  return html`<form method="post" action="${action}" class="inline"${confirm ? raw(` onsubmit="return confirm(${html`${JSON.stringify(confirm)}`})"`) : ''}>
+  return html`<form method="post" action="${action}" class="inline"${confirm ? raw(` onsubmit="return confirm(${escapeHtml(JSON.stringify(tr(confirm)))})"`) : ''}>
     ${csrfField(ctx)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
     <button class="${cls}"${busy ? html` data-busy="${busy}"` : ''}>${label}</button></form>`;
 }

@@ -1,17 +1,18 @@
 import { REAL_CLIENTS, all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { addDays, addMonths, diffDays, formatDateDE, today } from '../lib/dates.js';
+import { labels } from '../lib/i18n.js';
 import { publish } from '../lib/live.js';
 import { getSettings, saveSettings } from '../settings.js';
 
-export const PAYMENT_METHODS = { ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' };
+export const PAYMENT_METHODS = labels({ ueberweisung: 'Überweisung', bar: 'Bar', stripe: 'Stripe', paypal: 'PayPal', kulanz: 'Kulanz (0 €)', sonstig: 'Sonstiges' });
 
-export const STATUS_LABELS = {
+export const STATUS_LABELS = labels({
   test: 'Probezeit',
   aktiv: 'Aktiv',
   ueberfaellig: 'Zahlung überfällig',
   pausiert: 'Pausiert',
   gekuendigt: 'Gekündigt',
-};
+});
 
 /** Status, in denen der Bot fuer den Kunden laeuft. */
 export const RUNNING_STATUSES = new Set(['test', 'aktiv', 'ueberfaellig']);

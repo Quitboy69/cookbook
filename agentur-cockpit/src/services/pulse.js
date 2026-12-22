@@ -2,6 +2,7 @@
 // Namen und Kontaktdaten von Endkund:innen kommen hier nie vor.
 import { REAL_CLIENTS, all, get } from '../db.js';
 import { nowInTz, zonedToUtc } from '../lib/dates.js';
+import { tr } from '../lib/i18n.js';
 import { describe } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { financeSummary, serviceState } from './billing.js';
@@ -11,7 +12,7 @@ import { RESCUE_SOURCES, retterStats } from './retter.js';
 
 const icon = (category) => CATEGORY_ICONS[category] || '📍';
 const color = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#8b5cf6');
-export const shortLabel = (category) => (CATEGORIES[category]?.label || '').split(/ [/(]/)[0];
+export const shortLabel = (category) => tr(CATEGORIES[category]?.label || '').split(/ [/(]/)[0];
 
 export function pulseData() {
   const tz = getSettings().default_timezone;

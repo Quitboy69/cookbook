@@ -1,5 +1,6 @@
 // Daten fuer Kunden-Websites und Demo-Websites (aus einem Lead) zusammenstellen.
 import { config } from '../config.js';
+import { german } from '../lib/i18n.js';
 import { getSettings } from '../settings.js';
 import { clientMeta } from './catalog.js';
 import { DEFAULT_HOURS, SERVICE_TEMPLATES, clientServices } from './clients.js';
@@ -8,7 +9,7 @@ import { osmOpeningHoursToJson, parseHoursJson } from './slots.js';
 import { SITE_THEMES } from '../views/site.js';
 
 /** Standard-Slogans je Branche (Platzhalter {stadt}). */
-const TAGLINES = {
+const TAGLINES = german({
   friseur: 'Ihr Friseur in {stadt} – jetzt online Termin buchen',
   kosmetik: 'Zeit für Sie: Kosmetik & Pflege in {stadt}',
   nagelstudio: 'Schöne Nägel in {stadt} – Termin in 30 Sekunden',
@@ -22,9 +23,9 @@ const TAGLINES = {
   handwerk: 'Handwerk aus {stadt} – Qualität, die bleibt',
   autohaus: 'Ihr Autohaus in {stadt} – Probefahrt online buchen',
   fitness: 'Fitter in {stadt} – jetzt Probetraining sichern',
-};
+});
 
-const DEFAULT_USPS = ['Online-Termin rund um die Uhr', 'Persönliche Beratung', 'Faire Preise', 'Schnelle Antwort'];
+const DEFAULT_USPS = german(['Online-Termin rund um die Uhr', 'Persönliche Beratung', 'Faire Preise', 'Schnelle Antwort']);
 
 export function splitList(text) {
   return String(text || '')

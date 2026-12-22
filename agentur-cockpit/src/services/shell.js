@@ -6,8 +6,9 @@ import path from 'node:path';
 import { REAL_CLIENTS, get } from '../db.js';
 import { config } from '../config.js';
 import { createLoginTicket, passwordConfigured } from '../lib/auth.js';
+import { labels, tr, withLang } from '../lib/i18n.js';
 import { askShell, onShell, setShellAbilities, tellShell } from '../lib/shell.js';
-import { onLive } from '../lib/live.js';
+import { inLanguage, onLive } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { setLocalAI } from './ai.js';
 import { pulseData } from './pulse.js';
@@ -32,6 +33,9 @@ export async function readImage(buffer) {
   }
 }
 
+/** Sprache des Programms: die zuletzt am Computer selbst gewaehlte */
+const language = () => getSettings().ui_lang || 'de';
+
 /** Zahlen fuer Menueleiste, Dock und Sperrbildschirm */
 export function shellState() {
   const { numbers, time, date } = pulseData();
@@ -43,8 +47,8 @@ export function shellState() {
   const tunnel = tunnelState();
   return {
     heute: numbers.today, erledigt: past, gebucht: numbers.booked, gerettet: numbers.rescued, betriebe: numbers.running, anfragen: open,
-    naechster: next ? { zeit: next.start, leistung: next.service_name, betrieb: next.name } : null,
-    online: tunnel.phase, adresse: tunnel.url, agentur: getSettings().agency_name, eingerichtet: passwordConfigured(), sprache: getSettings().ui_lang || 'de',
+    naechster: next ? { zeit: next.start, leistung: tr(next.service_name, language()), betrieb: next.name } : null,
+    online: tunnel.phase, adresse: tunnel.url, agentur: getSettings().agency_name, eingerichtet: passwordConfigured(), sprache: language(),
   };
 }
 
@@ -54,12 +58,13 @@ export function connectShell() {
     // Mehrere Ereignisse auf einmal ergeben nur eine Meldung
     pending ||= setTimeout(() => { pending = null; tellShell('stand', shellState()); }, 80);
   };
-  onLive((event) => {
-    if (event.demo) return;
-    if (event.signal) {
-      if (event.type === 'online') state();
+  onLive((live) => {
+    if (live.demo) return;
+    if (live.signal) {
+      if (live.type === 'online' || live.type === 'sprache') state();
       return;
     }
+    const event = withLang(language(), () => inLanguage(live));
     tellShell('ereignis', { art: event.type, titel: event.title, text: event.text, was: event.what, wann: event.when, betrieb: event.name || '', betrag: PLUS.has(event.type) && event.cents > 0 ? event.cents : 0, farbe: event.color || '', pfad: event.url });
     state();
   });
@@ -70,7 +75,7 @@ export function connectShell() {
     return { pfad: `/programm/${createLoginTicket()}?ziel=${encodeURIComponent(String(ziel || '/admin'))}` };
   });
   onShell('online', ({ an }) => (an ? startTunnel(tunnelState().domain.ready ? 'domain' : 'probe') : stopTunnel()));
-  onShell('ki', ({ bereit, name }) => setLocalAI(bereit ? { name: String(name || 'KI auf diesem Computer'), ask: (request) => askShell('ki', request, request.timeoutMs) } : null));
+  onShell('ki', ({ bereit, name }) => setLocalAI(bereit ? { name: String(name || labels('KI auf diesem Computer')), ask: (request) => askShell('ki', request, request.timeoutMs) } : null));
   const timer = setInterval(state, 60_000);
   timer.unref();
   tellShell('bereit', { port: config.port, ...shellState() });

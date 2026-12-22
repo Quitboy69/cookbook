@@ -84,7 +84,7 @@ export function clearSettingsCache() {
 export const CONNECTION_KEYS = Object.keys(SETTING_ENV);
 /** Diese Werte werden nie wieder im Formular angezeigt. */
 export const SECRET_KEYS = ['gemini_api_key', 'smtp_pass', 'telegram_bot_token', 'stripe_webhook_secret'];
-const INTERNAL_KEYS = new Set([...CONNECTION_KEYS, 'admin_password_hash', 'webhook_token', 'tunnel_host', 'tunnel_id', 'tunnel_auto', 'online_cockpit']);
+const INTERNAL_KEYS = new Set([...CONNECTION_KEYS, 'admin_password_hash', 'webhook_token', 'tunnel_host', 'tunnel_id', 'tunnel_auto', 'online_cockpit', 'ui_lang']);
 
 /** Speichert Zugangsdaten und interne Werte (nicht ueber das allgemeine Einstellungsformular erreichbar). */
 export function saveInternalSettings(values) {

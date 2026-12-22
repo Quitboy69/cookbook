@@ -32,6 +32,8 @@ export const inGerman = (fn) => withLang('de', fn);
 // ---------------------------------------------------------------------------
 const LETTERS = /\p{L}{2}/u;
 const clean = (s) => s.replace(/\s+/g, ' ').trim();
+/** Leerraum am Rand gehoert nicht zum Schluessel, bleibt aber stehen */
+const around = (source, text) => /^\s*/.exec(source)[0] + text + /\s*$/.exec(source)[0];
 
 /** Fehlende Texte sammeln (Test und scripts/i18n.mjs). */
 export const missing = new Map();
@@ -87,7 +89,7 @@ export function tr(text, code = lang()) {
   const words = WORDS[code];
   if (!words) return text;
   const hit = words[key];
-  if (hit !== undefined) return hit;
+  if (hit !== undefined) return around(text, hit);
   const byWord = patternsFor(code);
   for (const word of new Set(key.match(/[\p{L}]{3,}/gu) || [])) {
     for (const p of byWord.get(word) || []) {
@@ -95,7 +97,7 @@ export function tr(text, code = lang()) {
       if (!m) continue;
       const values = [];
       p.order.forEach((n, i) => (values[n] = words[m[i + 1]] ?? m[i + 1]));
-      return fill(p.text, values, code);
+      return around(text, fill(p.text, values, code));
     }
   }
   miss(key, 'wert');
@@ -110,11 +112,13 @@ export function t(strings, ...values) {
   if (code === 'de') return plain;
   const key = clean(strings[0] + values.map((_, i) => `{${i}}${strings[i + 1]}`).join(''));
   const hit = lookup(key, code, 't');
-  return hit === null ? plain : fill(hit, values.map((v) => (typeof v === 'string' ? (WORDS[code]?.[v] ?? v) : v)), code);
+  return hit === null ? plain : around(strings.join('…'), fill(hit, values.map((v) => (typeof v === 'string' ? (WORDS[code]?.[v] ?? v) : v)), code));
 }
 
 /** Tabelle mit Beschriftungen: unveraendert, aber scripts/i18n.mjs nimmt alle Texte darin auf. Uebersetzt wird beim Anzeigen. */
 export const labels = (table) => table;
+/** Bleibt mit Absicht deutsch (Vorlagen fuer Briefe, Beitraege, Leistungskatalog). */
+export const german = (table) => table;
 
 /** Ein- und Mehrzahl: n(3, 'Termin', 'Termine') -> "3 Termine". */
 export const count = (n, one, many) => (n === 1 ? t([`${'1'} ${one}`]) : t(['', ` ${many}`], n));

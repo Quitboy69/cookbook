@@ -1,11 +1,12 @@
 import { config } from '../config.js';
 import { get, insertRow, logEvent } from '../db.js';
+import { labels } from '../lib/i18n.js';
 
 /**
  * Branchen fuer die Lead-Suche. Datenquelle: OpenStreetMap (kostenlos, ODbL-Lizenz).
  * `tags` = OpenStreetMap-Merkmale (Overpass + Nominatim).
  */
-export const CATEGORIES = {
+export const CATEGORIES = labels({
   friseur: { label: 'Friseur / Barbier', tags: [['shop', 'hairdresser']] },
   kosmetik: { label: 'Kosmetikstudio', tags: [['shop', 'beauty']] },
   nagelstudio: { label: 'Nagelstudio', tags: [['shop', 'beauty']], extra: '["beauty"~"nails"]', match: (t, name) => /nail/i.test(t.beauty || '') || /nail|nägel|nagel/i.test(name) },
@@ -24,7 +25,7 @@ export const CATEGORIES = {
   reinigung: { label: 'Reinigungsunternehmen', tags: [['craft', 'cleaning'], ['shop', 'dry_cleaning']] },
   handwerk: { label: 'Handwerksbetrieb (Tischler, Maler, Dachdecker, Fliesenleger)', tags: [['craft', 'carpenter'], ['craft', 'painter'], ['craft', 'roofer'], ['craft', 'tiler']] },
   autohaus: { label: 'Autohaus', tags: [['shop', 'car']] },
-};
+});
 
 const geocodeCache = new Map();
 

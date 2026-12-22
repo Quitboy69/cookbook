@@ -4,6 +4,7 @@ import { randomToken } from '../lib/auth.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { t as say } from '../lib/i18n.js';
 import { PAYMENT_METHODS, STATUS_LABELS, recordPayment, serviceState, setClientStatus } from '../services/billing.js';
 import { BookingError, createBooking } from '../services/bookings.js';
 import { SERVICE_TEMPLATES, clientServices, createClient } from '../services/clients.js';
@@ -275,7 +276,7 @@ function detail(ctx) {
       <form method="post" action="/admin/kunden/${c.id}/buchung" class="form box">
         ${csrfField(ctx)}
         <h3>Termin manuell eintragen</h3>
-        ${select('Leistung', 'service_id', services.map((sv) => [sv.id, `${sv.name} (${sv.duration_min} Min)`]), services[0]?.id)}
+        ${select('Leistung', 'service_id', services.map((sv) => [sv.id, say`${sv.name} (${sv.duration_min} Min)`]), services[0]?.id)}
         <div class="row">${input('Datum', 'date', t, { type: 'date', required: true })}${input('Uhrzeit', 'start', '10:00', { type: 'time', required: true })}</div>
         <div class="row">${input('Name', 'customer_name', '', { required: true })}${input('Telefon', 'customer_phone', '', { type: 'tel' })}</div>
         ${input('E-Mail (für Bestätigung/Erinnerung)', 'customer_email', '', { type: 'email' })}
@@ -422,7 +423,7 @@ function changeStatus(ctx) {
     return redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, `Probezeit bis ${formatDateDE(addDays(base, days))}`);
   }
   setClientStatus(c.id, status);
-  redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, `Status: ${STATUS_LABELS[status]}`);
+  redirectMsg(ctx.res, `/admin/kunden/${c.id}#abo`, say`Status: ${STATUS_LABELS[status]}`);
 }
 
 function newToken(ctx) {

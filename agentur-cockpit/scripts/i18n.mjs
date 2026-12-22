@@ -2,7 +2,7 @@
 //   npm run i18n              -> Uebersicht: was fehlt in welcher Sprache?
 //   npm run i18n -- en        -> fehlende Texte fuer Englisch, nummeriert
 //   npm run i18n -- en datei  -> Uebersetzungen uebernehmen (je Zeile: Nummer, Tabulator, Uebersetzung)
-//   npm run i18n -- lose      -> Texte im Quelltext, die noch nicht markiert sind
+//   npm run i18n -- lose      -> Texte im Quelltext, die nicht aufgenommen sind
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,13 +28,33 @@ function* walk(node, parent = null) {
 
 const joined = (quasi) => clean(quasi.quasis.map((q) => q.value.cooked).reduce((s, part, i) => (i ? `${s}{${i - 1}}${part}` : part), ''));
 /** Diese Aufrufe zeigen ihre Texte selbst uebersetzt an: Funktion -> Stellen der Texte */
-const SHOWN = new Map(Object.entries({ redirectMsg: [2], sendErrorPage: [2, 3], sendNotFound: [1], HttpError: [1], BookingError: [0], cancelShell: [0], setupPage: [0], loginPage: [1] }));
+const SHOWN = new Map(Object.entries({ say: [0], finding: [1, 2, 3], logEvent: [1], Error: [0], TunnelError: [0], InquiryError: [0], QuoteError: [0], redirectMsg: [2], sendErrorPage: [2, 3], sendNotFound: [1], HttpError: [1], BookingError: [0], cancelShell: [0], setupPage: [0], loginPage: [1] }));
+/** Bleibt deutsch: Texte in diesen Aufrufen und Funktionen, die nur so aufgerufen werden: inGerman(() => seite(ctx)) */
+const GERMAN = new Set(['inGerman', 'german']);
+/** Bleibt als Ganzes deutsch: Website der Agentur, Websites der Betriebe, Briefkopf */
+const GERMAN_FILES = /routes\/public-site\.js$|views\/(site|letter)\.js$/;
+/** In diesen Dateien wird fast jeder Text angezeigt; dort zaehlen auch Texte ohne Markierung */
+const PAGES = /src\/(routes|views)\/|src\/server\.js$/;
+const TECHNICAL = /^[a-z][\w.:/-]*$|^(X|Content|Cache|Set|Referrer|Permissions|Accept|Retry|User)-[A-Z]|^https?:\S+$|^\/\S|\b(SELECT|UPDATE|DELETE|DESC|ASC|NOCASE|IS NULL)\b|\bIN [({]| = \?|\? AND |^[<}.#]|=>|\w=\S|;$|\bpx\b|^(?=.*[{\d])\S*[_/#:.-]\S*$|^(selected|online|Std\.|Min\.)$|\{\d+\} ms$/;
+/** In labels({...}) sind das keine Beschriftungen */
+const NO_LABEL = new Set(['key', 'icon', 'area', 'tags', 'extra', 'match', 'words', 'event', 'type', 'text', 'cond_category', 'color']);
 const isKey = (node) => node.parent?.type === 'Property' && node.parent.key === node && !node.parent.computed;
+const nameOf = (call) => call.callee?.name || call.callee?.property?.name;
 
-/** Texte einer Datei: Vorlagen (html`...`), t`...`, t('...'), count(), labels({...}) und Meldungen aus SHOWN. */
+/** Texte einer Datei: Vorlagen (html`...`), t`...`, t('...'), count(), labels({...}) und Meldungen aus SHOWN; `loose` ist der Rest. */
 export function keysOf(file) {
   const ast = acorn.parse(readFileSync(file, 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' });
-  const nodes = [...walk(ast)];
+  const all = [...walk(ast)];
+  const calls = all.filter((n) => n.type === 'CallExpression');
+  const direct = new Set(calls.filter((n) => nameOf(n) === 'inGerman').map((n) => n.arguments[0]?.body).filter((n) => n?.type === 'CallExpression'));
+  const germanFns = new Set([...direct].map(nameOf).filter((name) => calls.every((n) => nameOf(n) !== name || direct.has(n))));
+  const skipped = new Set(GERMAN_FILES.test(file) ? [ast] : []);
+  const nodes = all.filter((n) => {
+    if (n.type === 'CallExpression' && ['labels', 'logEvent'].includes(nameOf(n))) return true;
+    const skip = skipped.has(n.parent) || (n.type === 'CallExpression' && GERMAN.has(nameOf(n))) || (n.type === 'FunctionDeclaration' && germanFns.has(n.id.name) && !n.parent.type.startsWith('Export'));
+    if (skip) skipped.add(n);
+    return !skip;
+  });
   const found = [];
   const loose = [];
   const known = new Set();
@@ -49,9 +69,9 @@ export function keysOf(file) {
     if (node.type === 'TaggedTemplateExpression') {
       known.add(node.quasi);
       if (node.tag.name === 'html') found.push(...templateKeys(node.quasi.quasis.map((q) => q.value.cooked)));
-      if (node.tag.name === 't') found.push(joined(node.quasi));
+      if (node.tag.name === 't' || node.tag.name === 'say') found.push(joined(node.quasi));
     } else if (node.type === 'CallExpression' || node.type === 'NewExpression') {
-      const name = node.callee.name || node.callee.property?.name;
+      const name = nameOf(node);
       const args = node.arguments;
       if (name === 't' && args[0]) take(args[0]);
       else if (name === 'count' && args.length === 3) {
@@ -59,16 +79,23 @@ export function keysOf(file) {
         known.add(one).add(many);
         if (one.type === 'Literal') found.push(`1 ${one.value}`, `{0} ${many.value}`);
       } else if (name === 'labels') {
-        for (const x of walk(args[0], node)) if ((x.type === 'Literal' || x.type === 'TemplateLiteral') && !isKey(x) && x.parent.type !== 'MemberExpression') take(x);
+        const without = new Set();
+        for (const x of walk(args[0], node)) {
+          if (without.has(x.parent) || (x.type === 'Property' && NO_LABEL.has(x.key.name))) without.add(x);
+          if ((x.type === 'Literal' || x.type === 'TemplateLiteral') && !isKey(x) && x.parent.type !== 'MemberExpression') without.has(x) ? known.add(x) : take(x);
+        }
       } else for (const i of SHOWN.get(name) || []) if (args[i]) take(args[i]);
-    }
+    } else if (node.type === 'Property' && node.key.name === 'error') take(node.value);
   }
+  const pages = PAGES.test(file);
   for (const node of nodes) {
-    if (known.has(node) || isKey(node)) continue;
-    if (node.type === 'Literal' && typeof node.value === 'string') loose.push(clean(node.value));
-    if (node.type === 'TemplateLiteral') loose.push(joined(node));
+    if (known.has(node) || isKey(node) || node.parent?.type === 'ImportDeclaration') continue;
+    const text = node.type === 'Literal' && typeof node.value === 'string' ? clean(node.value) : node.type === 'TemplateLiteral' ? joined(node) : '';
+    if (!wordy(text)) continue;
+    if (pages && !TECHNICAL.test(text)) found.push(text);
+    else loose.push(text);
   }
-  return { found: found.filter(wordy), loose: loose.filter(wordy) };
+  return { found: found.filter(wordy), loose };
 }
 
 export function sourceFiles(...dirs) {

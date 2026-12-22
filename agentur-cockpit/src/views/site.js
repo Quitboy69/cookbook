@@ -1,13 +1,14 @@
 // Kunden-Websites (Webdesign-Paket): modernes Design, mobil, Kontaktformular, Karte, SEO, Impressum/Datenschutz.
 import { WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/dates.js';
 import { html, money, raw } from '../lib/html.js';
+import { inGerman, labels } from '../lib/i18n.js';
 
-export const SITE_THEMES = {
+export const SITE_THEMES = labels({
   hell: 'Hell & modern (wie „Local Biz Studio“)',
   elegant: 'Dunkel & elegant mit Gold (wie „The Chesterfield“ / „Aurelian“)',
   kraftvoll: 'Schwarz-Gelb mit Laufband (wie „AXISVART“)',
   frisch: 'Frisch & freundlich in Markenfarbe',
-};
+});
 
 const JSON_LD_DAYS = { mo: 'Monday', di: 'Tuesday', mi: 'Wednesday', do: 'Thursday', fr: 'Friday', sa: 'Saturday', so: 'Sunday' };
 
@@ -46,7 +47,8 @@ function priceText(p) {
  *      heroUrl, usps[], trust, services[], hours{}, bookingUrl, botKey, baseUrl, formAction, imprintUrl, privacyUrl,
  *      sent, error, preview, branding, url, ctaLabel }
  */
-export function renderSite(d) {
+export const renderSite = (d) => inGerman(() => site(d));
+function site(d) {
   const theme = SITE_THEMES[d.theme] ? d.theme : 'hell';
   const address = [d.street, [d.postcode, d.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const mapsQuery = address ? `${d.name}, ${address}` : '';

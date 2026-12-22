@@ -1,3 +1,4 @@
+import { labels } from '../lib/i18n.js';
 import { safeFetch } from '../lib/safe-fetch.js';
 
 /**
@@ -215,21 +216,21 @@ const WEIGHT = { kritisch: 20, wichtig: 8, tipp: 3, chance: 0 };
 
 export function buildFindings(a) {
   const f = [];
-  const add = (level, title, detail, pitch) => f.push({ level, title, detail, pitch });
+  const finding = (level, title, detail, pitch) => f.push({ level, title, detail, pitch });
   const year = new Date().getFullYear();
 
   if (!a.hasWebsite) {
-    add('chance', 'Keine eigene Website',
+    finding('chance', 'Keine eigene Website',
       'Kund:innen finden den Betrieb nur über Google Maps, Instagram oder Mundpropaganda.',
       'Wir stellen eine fertige Buchungsseite mit Leistungen, Preisen und Öffnungszeiten bereit – ohne Aufwand für Sie.');
   } else if (!a.reachable) {
-    add('kritisch', 'Website nicht erreichbar',
+    finding('kritisch', 'Website nicht erreichbar',
       `Die Seite lädt nicht${a.error ? ` (${a.error})` : ''}. Interessierte springen sofort ab.`,
       'Wir liefern eine zuverlässige Buchungsseite, die rund um die Uhr erreichbar ist.');
   }
 
   if (a.booking && !a.booking.detected) {
-    add('chance', 'Keine Online-Terminbuchung',
+    finding('chance', 'Keine Online-Terminbuchung',
       a.socials?.whatsapp
         ? 'Termine laufen offenbar per Telefon oder WhatsApp – das kostet täglich Zeit und unterbricht die Arbeit.'
         : 'Termine gehen nur per Telefon. Wer abends oder am Wochenende buchen will, landet bei der Konkurrenz.',
@@ -237,25 +238,25 @@ export function buildFindings(a) {
   }
 
   if (a.hasWebsite && a.reachable) {
-    if (!a.https) add('kritisch', 'Keine sichere Verbindung (HTTPS)', 'Browser zeigen „Nicht sicher“ an – das schreckt ab und schadet dem Google-Ranking.', 'Unsere Seiten laufen ausschließlich verschlüsselt.');
-    if (!a.viewport) add('kritisch', 'Nicht für Smartphones optimiert', 'Die meisten Besucher kommen mit dem Handy – ohne responsives Design ist die Seite dort schwer bedienbar.', 'Buchungsseite und Assistent sind für das Handy gebaut.');
-    if (!a.impressum) add('kritisch', 'Kein Impressum auf der Startseite verlinkt', 'Das Impressum muss von jeder Seite aus leicht erreichbar sein – fehlt der Link, ist das abmahnfähig.', 'Wir achten auf die Pflichtangaben.');
-    if (!a.datenschutz) add('kritisch', 'Keine Datenschutzerklärung auf der Startseite verlinkt', 'Ohne leicht auffindbare Datenschutzerklärung drohen Abmahnungen (DSGVO).', 'Wir achten auf die Pflichtangaben.');
-    if (a.wordCount !== undefined && a.wordCount < 80) add('wichtig', 'Sehr wenig Text auf der Startseite', 'Google kann kaum erkennen, was angeboten wird – schlecht für die Suche nach „Friseur in der Nähe“.', 'Klare Inhalte: Leistungen, Preise, Öffnungszeiten.');
-    if (a.responseMs && a.responseMs > 3000) add('wichtig', `Langsame Ladezeit (${(a.responseMs / 1000).toFixed(1)} s)`, 'Ab 3 Sekunden springen viele Besucher ab.', 'Schlanke, schnelle Seiten.');
-    if (a.bytes && a.bytes > 2_500_000) add('wichtig', 'Sehr große Seite', `Die Startseite ist ${(a.bytes / 1_000_000).toFixed(1)} MB groß – langsam im mobilen Netz.`, '');
-    if (!a.title) add('wichtig', 'Kein Seitentitel', 'Google zeigt keinen sinnvollen Titel an.', 'Saubere Grundlagen für lokale Google-Suche.');
-    if (!a.description) add('wichtig', 'Keine Seitenbeschreibung (Meta-Description)', 'In den Google-Ergebnissen erscheint ein zufälliger Textausschnitt.', 'Saubere Grundlagen für lokale Google-Suche.');
-    if (!a.phoneLink) add('wichtig', 'Telefonnummer nicht antippbar', 'Auf dem Handy kann man nicht direkt anrufen.', 'Anruf- und Buchungsknopf mit einem Fingertipp.');
-    if (!a.openingHours) add('wichtig', 'Öffnungszeiten nicht gefunden', 'Eine der häufigsten Fragen bleibt unbeantwortet.', 'Der Assistent beantwortet solche Fragen automatisch.');
-    if (a.copyrightYear && a.copyrightYear < year - 2) add('wichtig', `Wirkt veraltet (© ${a.copyrightYear})`, 'Ein altes Jahr im Fußbereich lässt vermuten, dass sich niemand um die Seite kümmert.', 'Wir halten Inhalte aktuell.');
-    if (a.googleFonts) add('wichtig', 'Google Fonts werden extern geladen', 'Das überträgt IP-Adressen an Google – deswegen gab es bereits Abmahnwellen.', 'Unsere Seiten laden keine externen Schriften.');
-    if (a.googleMapsEmbed && !a.cookieBanner) add('wichtig', 'Google Maps ohne Einwilligung eingebunden', 'Datenschutzrechtlich riskant.', '');
-    if (!a.prices) add('tipp', 'Keine Preise sichtbar', 'Viele Kund:innen möchten vor der Buchung wissen, was es kostet.', 'Leistungen mit Preisen direkt in der Buchung.');
-    if (!a.structuredData) add('tipp', 'Keine strukturierten Daten für Google', 'Google versteht Adresse und Öffnungszeiten schlechter (lokale Suche).', '');
-    if (!a.openGraph) add('tipp', 'Keine Vorschau für WhatsApp/Facebook', 'Geteilte Links sehen ohne Bild und Titel unattraktiv aus.', '');
-    if (a.images > 3 && a.imagesWithoutAlt / a.images > 0.5) add('tipp', 'Bilder ohne Beschreibung (Alt-Text)', 'Schlecht für Barrierefreiheit und Google-Bildersuche.', '');
-    if (a.socials && !a.socials.instagram && !a.socials.facebook) add('tipp', 'Keine Social-Media-Verlinkung', 'Gerade für Beauty-Betriebe ist Instagram ein wichtiger Vertrauensfaktor.', '');
+    if (!a.https) finding('kritisch', 'Keine sichere Verbindung (HTTPS)', 'Browser zeigen „Nicht sicher“ an – das schreckt ab und schadet dem Google-Ranking.', 'Unsere Seiten laufen ausschließlich verschlüsselt.');
+    if (!a.viewport) finding('kritisch', 'Nicht für Smartphones optimiert', 'Die meisten Besucher kommen mit dem Handy – ohne responsives Design ist die Seite dort schwer bedienbar.', 'Buchungsseite und Assistent sind für das Handy gebaut.');
+    if (!a.impressum) finding('kritisch', 'Kein Impressum auf der Startseite verlinkt', 'Das Impressum muss von jeder Seite aus leicht erreichbar sein – fehlt der Link, ist das abmahnfähig.', 'Wir achten auf die Pflichtangaben.');
+    if (!a.datenschutz) finding('kritisch', 'Keine Datenschutzerklärung auf der Startseite verlinkt', 'Ohne leicht auffindbare Datenschutzerklärung drohen Abmahnungen (DSGVO).', 'Wir achten auf die Pflichtangaben.');
+    if (a.wordCount !== undefined && a.wordCount < 80) finding('wichtig', 'Sehr wenig Text auf der Startseite', 'Google kann kaum erkennen, was angeboten wird – schlecht für die Suche nach „Friseur in der Nähe“.', 'Klare Inhalte: Leistungen, Preise, Öffnungszeiten.');
+    if (a.responseMs && a.responseMs > 3000) finding('wichtig', `Langsame Ladezeit (${(a.responseMs / 1000).toFixed(1)} s)`, 'Ab 3 Sekunden springen viele Besucher ab.', 'Schlanke, schnelle Seiten.');
+    if (a.bytes && a.bytes > 2_500_000) finding('wichtig', 'Sehr große Seite', `Die Startseite ist ${(a.bytes / 1_000_000).toFixed(1)} MB groß – langsam im mobilen Netz.`, '');
+    if (!a.title) finding('wichtig', 'Kein Seitentitel', 'Google zeigt keinen sinnvollen Titel an.', 'Saubere Grundlagen für lokale Google-Suche.');
+    if (!a.description) finding('wichtig', 'Keine Seitenbeschreibung (Meta-Description)', 'In den Google-Ergebnissen erscheint ein zufälliger Textausschnitt.', 'Saubere Grundlagen für lokale Google-Suche.');
+    if (!a.phoneLink) finding('wichtig', 'Telefonnummer nicht antippbar', 'Auf dem Handy kann man nicht direkt anrufen.', 'Anruf- und Buchungsknopf mit einem Fingertipp.');
+    if (!a.openingHours) finding('wichtig', 'Öffnungszeiten nicht gefunden', 'Eine der häufigsten Fragen bleibt unbeantwortet.', 'Der Assistent beantwortet solche Fragen automatisch.');
+    if (a.copyrightYear && a.copyrightYear < year - 2) finding('wichtig', `Wirkt veraltet (© ${a.copyrightYear})`, 'Ein altes Jahr im Fußbereich lässt vermuten, dass sich niemand um die Seite kümmert.', 'Wir halten Inhalte aktuell.');
+    if (a.googleFonts) finding('wichtig', 'Google Fonts werden extern geladen', 'Das überträgt IP-Adressen an Google – deswegen gab es bereits Abmahnwellen.', 'Unsere Seiten laden keine externen Schriften.');
+    if (a.googleMapsEmbed && !a.cookieBanner) finding('wichtig', 'Google Maps ohne Einwilligung eingebunden', 'Datenschutzrechtlich riskant.', '');
+    if (!a.prices) finding('tipp', 'Keine Preise sichtbar', 'Viele Kund:innen möchten vor der Buchung wissen, was es kostet.', 'Leistungen mit Preisen direkt in der Buchung.');
+    if (!a.structuredData) finding('tipp', 'Keine strukturierten Daten für Google', 'Google versteht Adresse und Öffnungszeiten schlechter (lokale Suche).', '');
+    if (!a.openGraph) finding('tipp', 'Keine Vorschau für WhatsApp/Facebook', 'Geteilte Links sehen ohne Bild und Titel unattraktiv aus.', '');
+    if (a.images > 3 && a.imagesWithoutAlt / a.images > 0.5) finding('tipp', 'Bilder ohne Beschreibung (Alt-Text)', 'Schlecht für Barrierefreiheit und Google-Bildersuche.', '');
+    if (a.socials && !a.socials.instagram && !a.socials.facebook) finding('tipp', 'Keine Social-Media-Verlinkung', 'Gerade für Beauty-Betriebe ist Instagram ein wichtiger Vertrauensfaktor.', '');
   }
   return f;
 }
@@ -341,9 +342,9 @@ export async function analyzeWebsite(url, { fetcher = safeFetch } = {}) {
 
 function shortError(err) {
   const code = err?.cause?.code || err?.code;
-  if (code === 'ENOTFOUND') return 'Domain existiert nicht';
-  if (code === 'ECONNREFUSED') return 'Verbindung abgelehnt';
-  if (err?.name === 'AbortError' || err?.name === 'TimeoutError') return 'Zeitüberschreitung';
-  if (/certificate|SSL|TLS/i.test(String(err?.message) + String(err?.cause?.message))) return 'SSL-Zertifikat fehlerhaft';
+  if (code === 'ENOTFOUND') return labels('Domain existiert nicht');
+  if (code === 'ECONNREFUSED') return labels('Verbindung abgelehnt');
+  if (err?.name === 'AbortError' || err?.name === 'TimeoutError') return labels('Zeitüberschreitung');
+  if (/certificate|SSL|TLS/i.test(String(err?.message) + String(err?.cause?.message))) return labels('SSL-Zertifikat fehlerhaft');
   return String(err?.message || err).slice(0, 120);
 }

@@ -1,13 +1,14 @@
 // Social-Media-Agentur: Redaktionsplan, KI-Ideen, Kennzahlen pro Kunde.
 import { all, get, insertRow, run } from '../db.js';
+import { german, labels } from '../lib/i18n.js';
 import { aiEnabled, generate } from './ai.js';
 
-export const PLATFORMS = { instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', google: 'Google-Profil', youtube: 'YouTube', linkedin: 'LinkedIn' };
-export const FORMATS = { reel: 'Reel / Kurzvideo', beitrag: 'Beitrag (Bild)', karussell: 'Karussell', story: 'Story', video: 'Video' };
-export const POST_STATUS = { idee: 'Idee', produktion: 'In Produktion', geplant: 'Geplant', veroeffentlicht: 'Veröffentlicht' };
+export const PLATFORMS = labels({ instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', google: 'Google-Profil', youtube: 'YouTube', linkedin: 'LinkedIn' });
+export const FORMATS = labels({ reel: 'Reel / Kurzvideo', beitrag: 'Beitrag (Bild)', karussell: 'Karussell', story: 'Story', video: 'Video' });
+export const POST_STATUS = labels({ idee: 'Idee', produktion: 'In Produktion', geplant: 'Geplant', veroeffentlicht: 'Veröffentlicht' });
 
 /** Content-Ideen je Branche – Vorlagen, wenn keine KI eingerichtet ist. */
-const IDEAS = {
+const IDEAS = german({
   _: [
     ['reel', 'Ein Tag bei uns – hinter den Kulissen', 'So sieht ein ganz normaler Arbeitstag bei uns aus 👀'],
     ['beitrag', 'Team vorstellen', 'Die Gesichter hinter unserem Betrieb – sagt Hallo! 👋'],
@@ -36,7 +37,7 @@ const IDEAS = {
     ['reel', 'Darum leuchtet diese Warnlampe', 'Ignorieren ist teuer 🚗'],
     ['beitrag', 'Reifenwechsel-Saison: jetzt Termin sichern', 'Online buchen geht schneller'],
   ],
-};
+});
 
 export function postsForMonth(clientId, month) {
   return all(

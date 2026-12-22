@@ -2,6 +2,7 @@
 import { formatDateDE } from '../lib/dates.js';
 import { html, money, raw } from '../lib/html.js';
 import { str } from '../lib/http.js';
+import { t } from '../lib/i18n.js';
 import { BookingError } from '../services/bookings.js';
 import { clientMeta, setClientMeta } from '../services/catalog.js';
 import { heuteEnabled, networkStats } from '../services/network.js';
@@ -9,7 +10,7 @@ import { leaveWaitlist, offerIdle, rangeLabel, retterConfig, retterOverview, ret
 import { getSettings } from '../settings.js';
 
 const termine = (n) => `${n} ${n === 1 ? 'Termin' : 'Termine'}`;
-const span = (m) => (m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`);
+const span = (m) => (m < 60 ? t`${m} Min.` : m % 60 ? t`${Math.floor(m / 60)} Std. ${m % 60} Min.` : t`${m / 60} Std.`);
 
 /** kit: { secure, shell, csrf, back } aus der Kunden-App. */
 export function registerClientAppRetter(r, kit) {

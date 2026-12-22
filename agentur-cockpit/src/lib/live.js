@@ -5,7 +5,7 @@ import { EventEmitter } from 'node:events';
 import { isDemoClient } from '../db.js';
 import { getSettings } from '../settings.js';
 import { addDays, formatDateDE, today } from './dates.js';
-import { inGerman, labels, lang, tr, withLang } from './i18n.js';
+import { inGerman, labels, lang, t, tr, withLang } from './i18n.js';
 
 const bus = new EventEmitter();
 bus.setMaxListeners(200);
@@ -18,7 +18,7 @@ let nextId = 1;
 function when({ date, start }) {
   if (!date) return '';
   const now = today(getSettings().default_timezone);
-  return `${date === now ? 'heute' : date === addDays(now, 1) ? 'morgen' : formatDateDE(date, { weekday: true }).slice(0, -4)} ${start}`;
+  return date === now ? t`heute ${start}` : date === addDays(now, 1) ? t`morgen ${start}` : `${formatDateDE(date, { weekday: true }).slice(0, -4)} ${start}`;
 }
 const TEXT = labels({
   buchung: (e) => ['Neue Buchung', [e.service, when(e)]],
@@ -39,8 +39,9 @@ const pathOf = (e) => (e.leadId ? `/admin/leads/${e.leadId}` : e.clientId ? `/ad
 
 /** Ueberschrift, Zeile und Ziel fuer Fenster, Mitteilungen und Feed – ueberall dasselbe. */
 export function describe(event) {
-  const [title, parts] = TEXT[event.type]?.(event) || [event.type, []];
-  return { title, text: parts.filter(Boolean).join(', '), what: parts[0] || '', when: parts[1] || '', url: pathOf(event) };
+  const [title, [what = '', at = '']] = TEXT[event.type]?.(event) || [event.type, []];
+  const parts = [tr(what || ''), at];
+  return { title: tr(title), text: parts.filter(Boolean).join(', '), what: parts[0], when: at, url: pathOf(event) };
 }
 
 /** Ereignis an alle verbundenen Fenster senden. Wirft nie. */
@@ -64,9 +65,7 @@ export const signal = (type, data = {}) => bus.emit('event', { id: 0, type, at: 
 
 /** Ereignis in der Sprache dieses Fensters; gespeichert ist es deutsch. */
 export function inLanguage(event) {
-  if (lang() === 'de' || event.signal) return event;
-  const [title, ...rest] = [event.title, event.what, event.when].map((x) => tr(x));
-  return { ...event, title, what: rest[0], when: rest[1], text: rest.filter(Boolean).join(', ') };
+  return lang() === 'de' || event.signal ? event : { ...event, ...describe(event) };
 }
 
 export const recentEvents = () => recent.map(inLanguage);
@@ -90,8 +89,8 @@ export function serveLive(req, res, filter = (e) => e) {
   res.write('retry: 3000\n\n');
   const code = lang();
   const write = (event) => {
-    const out = filter(event);
-    if (out) res.write(`${out.id ? `id: ${out.id}\n` : ''}data: ${JSON.stringify(withLang(code, () => inLanguage(out)))}\n\n`);
+    const out = filter(withLang(code, () => inLanguage(event)));
+    if (out) res.write(`${out.id ? `id: ${out.id}\n` : ''}data: ${JSON.stringify(out)}\n\n`);
   };
   // Nach kurzer Unterbrechung verpasste Ereignisse nachliefern
   const last = Number(req.headers['last-event-id'] || 0);

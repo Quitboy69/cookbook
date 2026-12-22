@@ -1,14 +1,15 @@
 // Anfragen-Automation: Kontaktformular -> Kategorie -> Eingangsbestaetigung -> Uebersicht -> Antwortentwurf.
 import { REAL_CLIENTS, all, get, insertRow, logEvent, run } from '../db.js';
+import { labels } from '../lib/i18n.js';
 import { publish } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
 import { notifyAdmin, sendMail } from './notify.js';
 
-export const INQUIRY_STATUS = { neu: 'Neu', in_arbeit: 'In Bearbeitung', erledigt: 'Erledigt' };
+export const INQUIRY_STATUS = labels({ neu: 'Neu', in_arbeit: 'In Bearbeitung', erledigt: 'Erledigt' });
 
 /** Kategorien mit Stichwoertern – funktioniert ohne KI. */
-export const INQUIRY_CATEGORIES = {
+export const INQUIRY_CATEGORIES = labels({
   notfall: { label: 'Notfall / dringend', words: ['notfall', 'dringend', 'sofort', 'heute noch', 'kaputt', 'ausgefallen', 'wasserschaden', 'rohrbruch', 'kein strom', 'stromausfall', 'brennt', 'eilig'] },
   termin: { label: 'Terminwunsch', words: ['termin', 'wann', 'zeit', 'vorbeikommen', 'besichtigung', 'buchen', 'reservier'] },
   angebot: { label: 'Angebot / Preis', words: ['angebot', 'preis', 'kosten', 'kostet', 'kostenvoranschlag', 'was kostet', 'budget', 'offerte'] },
@@ -16,7 +17,7 @@ export const INQUIRY_CATEGORIES = {
   rechnung: { label: 'Rechnung / Zahlung', words: ['rechnung', 'zahlung', 'überweisung', 'mahnung', 'bezahlt'] },
   job: { label: 'Bewerbung', words: ['bewerbung', 'job', 'stelle', 'lehrstelle', 'praktikum', 'mitarbeit'] },
   frage: { label: 'Allgemeine Frage', words: [] },
-};
+});
 
 export function categorize(message) {
   const text = String(message || '').toLowerCase();

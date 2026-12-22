@@ -2,7 +2,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { config } from '../config.js';
 import { Raw } from './html.js';
-import { LANGS, lang, tr } from './i18n.js';
+import { labels, lang, LANGS, tr } from './i18n.js';
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -241,6 +241,6 @@ export function sendErrorPage(res, status, title, text) {
 <body><main><b>${status}</b><h1>${esc(title)}</h1><p>${esc(text)}</p></main></body></html>`, status);
 }
 
-export function sendNotFound(res, text = 'Diese Seite gibt es nicht (mehr). Bitte prüfen Sie die Adresse.') {
+export function sendNotFound(res, text = labels('Diese Seite gibt es nicht (mehr). Bitte prüfen Sie die Adresse.')) {
   sendErrorPage(res, 404, 'Seite nicht gefunden', text);
 }

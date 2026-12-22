@@ -5,6 +5,7 @@ import { REAL_CLIENTS, all, get, run } from '../db.js';
 import { formatTimestampDE } from '../lib/dates.js';
 import { escapeHtml, html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { t } from '../lib/i18n.js';
 import { aiEnabled, aiName } from '../services/ai.js';
 import { WORKFLOWS, webhookToken } from '../services/automations.js';
 import { serviceState } from '../services/billing.js';
@@ -166,7 +167,7 @@ function dashboard(ctx) {
       <section class="card">
         ${r
           ? html`<div class="wf-head"><div><h2 style="margin:0">${r.name} <span class="badge ${r.active ? 's-aktiv' : ''}">${r.active ? 'Aktiv' : 'Aus'}</span></h2>
-              <small class="muted">ID wf-${r.id} · ${EVENTS[r.event].label}${conditionLabel(r) ? ` · nur ${conditionLabel(r)}` : ''} · ${runsOf(r.id)} ${runsOf(r.id) === 1 ? 'Lauf' : 'Läufe'}</small></div>
+              <small class="muted">ID wf-${r.id} · ${EVENTS[r.event].label}${conditionLabel(r) ? t` · nur ${conditionLabel(r)}` : ''} · ${runsOf(r.id)} ${runsOf(r.id) === 1 ? 'Lauf' : 'Läufe'}</small></div>
             <div class="actions">${postButton(ctx, `/admin/automationen/regel/${r.id}/aktiv`, r.active ? 'Ausschalten' : 'Einschalten', { cls: 'btn' })}
               ${postButton(ctx, `/admin/automationen/regel/${r.id}/ausfuehren`, '▶ Jetzt ausführen', { cls: 'btn primary' })}
               ${postButton(ctx, `/admin/automationen/regel/${r.id}/loeschen`, 'Löschen', { cls: 'btn danger', confirm: 'Workflow wirklich löschen?' })}</div></div>

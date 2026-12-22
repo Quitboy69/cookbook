@@ -1,6 +1,7 @@
 // Workflows je Firma: Ausloeser -> Bedingung -> Schritte (wie ein kleines n8n, aber eingebaut).
 import { all, get, insertRow, run } from '../db.js';
 import { formatDateDE } from '../lib/dates.js';
+import { german, labels } from '../lib/i18n.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
@@ -9,31 +10,31 @@ import { INQUIRY_CATEGORIES, categorize } from './inquiries.js';
 import { mailConfigured, notifyAdmin, sendMail, telegramConfigured } from './notify.js';
 import { createTask } from './tasks.js';
 
-export const EVENTS = {
+export const EVENTS = labels({
   anfrage: { label: 'Neue Anfrage', icon: '📨', sub: 'Formular / Webhook' },
   buchung: { label: 'Neue Buchung', icon: '📅', sub: 'Online-Termin' },
   storno: { label: 'Termin storniert', icon: '❌', sub: 'Absage' },
-};
+});
 
-export const ACTIONS = {
+export const ACTIONS = labels({
   mail_kunde: { label: 'E-Mail an die Person', icon: '💬', sub: 'Antwort senden' },
   mail_betrieb: { label: 'E-Mail an den Betrieb', icon: '✉️', sub: 'Info senden' },
   aufgabe: { label: 'Aufgabe anlegen', icon: '✅', sub: 'Ticket' },
   telegram: { label: 'Nachricht an mich', icon: '🔔', sub: 'Telegram' },
   webhook: { label: 'An anderes System', icon: '🌐', sub: 'HTTP Request' },
-};
+});
 
 export const PLACEHOLDERS = '{name} {nachricht} {kategorie} {termin} {leistung} {firma} {telefon} {email}';
 
-const DEFAULT_TEXT = {
+const DEFAULT_TEXT = german({
   mail_kunde: 'Hallo {name},\n\nvielen Dank für Ihre Nachricht. Wir melden uns so schnell wie möglich.\n\n{firma}',
   mail_betrieb: 'Neu von {name} ({telefon} {email}):\n{nachricht}{leistung} {termin}',
   aufgabe: '{name} zurückmelden',
   telegram: '{firma}: {name} – {nachricht}{leistung} {termin}',
   webhook: '',
-};
+});
 
-export const PRESETS = [
+export const PRESETS = labels([
   { name: 'Notfall sofort melden', event: 'anfrage', cond_urgent: 1, steps: [
     { type: 'telegram', text: '🚨 {firma}: Notfall von {name} ({telefon}) – {nachricht}' },
     { type: 'aufgabe', text: 'NOTFALL: {name} sofort zurückrufen ({telefon})' },
@@ -48,7 +49,7 @@ export const PRESETS = [
   { name: 'Reklamation ist Chefsache', event: 'anfrage', cond_category: 'reklamation', steps: [
     { type: 'mail_betrieb', text: 'REKLAMATION von {name} ({telefon} {email}):\n{nachricht}\n\nBitte heute noch persönlich melden.' },
     { type: 'aufgabe', text: 'Reklamation {name}: persönlich anrufen' } ] },
-];
+]);
 
 /** Eingaben pruefen und vereinheitlichen. Wirft Error mit verstaendlichem Text. */
 export function normalizeRule(input) {
@@ -111,7 +112,7 @@ const MARK = '[Probelauf] ';
 function mailNote(sent) {
   if (sent) return '';
   if (mailConfigured()) throw new Error('E-Mail konnte nicht gesendet werden (Details im Protokoll)');
-  return 'E-Mail nicht verbunden → nur im Protokoll';
+  return labels('E-Mail nicht verbunden → nur im Protokoll');
 }
 
 /**
@@ -123,7 +124,7 @@ async function runStep(step, r, client, event, d, manual) {
   const mark = manual ? MARK : '';
   if (step.type === 'mail_kunde') {
     if (manual) return '';
-    if (!d.email) return 'Keine E-Mail-Adresse angegeben → keine Antwort gesendet';
+    if (!d.email) return labels('Keine E-Mail-Adresse angegeben → keine Antwort gesendet');
     return mailNote(await sendMail({ to: d.email, subject: `Nachricht von ${client.name}`, text, replyTo: client.notify_email || client.email || undefined }));
   }
   if (step.type === 'mail_betrieb') {
@@ -147,12 +148,12 @@ async function runStep(step, r, client, event, d, manual) {
     const me = getSettings().agency_email;
     if (mailConfigured() && me) {
       if (!(await sendMail({ to: me, subject: `${mark}${client.name}: ${r.name}`, text }))) throw new Error('E-Mail an dich konnte nicht gesendet werden');
-      return 'Telegram nicht verbunden → E-Mail an dich';
+      return labels('Telegram nicht verbunden → E-Mail an dich');
     }
     if (!r.steps.some((s) => s.type === 'aufgabe')) {
       createTask({ clientId: client.id, area: 'automation', title: `${mark}🔔 ${text}`, details: d.message || '', priority: 'hoch' });
     }
-    return 'Telegram nicht verbunden → als Aufgabe im Cockpit';
+    return labels('Telegram nicht verbunden → als Aufgabe im Cockpit');
   }
   if (step.type === 'webhook') {
     if (!(await forwardEvent(client, event, { ...d, workflow: r.name, test: manual }, step.text))) throw new Error('Adresse nicht erreichbar');
@@ -196,7 +197,7 @@ export const sampleData = (r) => ({
   category: r.cond_category || 'frage', urgent: !!r.cond_urgent, service: 'Beispiel-Leistung', date: new Date().toISOString().slice(0, 10), start: '10:00',
 });
 
-const SHORT = { mail_kunde: 'Antwort', mail_betrieb: 'Betrieb informieren', aufgabe: 'Aufgabe', telegram: 'Meldung', webhook: 'Weiterleiten' };
+const SHORT = labels({ mail_kunde: 'Antwort', mail_betrieb: 'Betrieb informieren', aufgabe: 'Aufgabe', telegram: 'Meldung', webhook: 'Weiterleiten' });
 
 /** Aus einem Satz einen Workflow-Entwurf bauen – ohne KI per Stichwort-Logik. */
 export function draftFromText(text) {

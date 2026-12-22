@@ -17,6 +17,7 @@ import {
 import { html } from './lib/html.js';
 import { CORS_HEADERS, HttpError, Router, clientIp, parseBody, parseCookies, rateLimit, readBody, readBuffer, redirect, redirectMsg, sendHtml, sendJson, sendNotFound, serveStatic } from './lib/http.js';
 import { LANGS, LANG_COOKIE, acceptedLang, isLang, tr, withLang } from './lib/i18n.js';
+import { signal } from './lib/live.js';
 import { SHELL } from './lib/shell.js';
 import { registerBusiness } from './routes/admin-business.js';
 import { registerCalendar } from './routes/admin-calendar.js';
@@ -41,7 +42,7 @@ import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
 import { startJobs } from './services/jobs.js';
 import { fromInternet, resumeTunnel } from './services/tunnel.js';
-import { getSettings, saveSettings } from './settings.js';
+import { getSettings, saveInternalSettings, saveSettings } from './settings.js';
 import { loginPage, setupPage } from './views/layout.js';
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
@@ -70,10 +71,16 @@ export function buildRouter() {
   registerClientApp(r);
   registerWords(r);
 
-  // Sprache waehlen (Anmeldung, Einstellungen, Buchungsseiten): merkt sich nur dieses Geraet
+  // Sprache waehlen (Anmeldung, Einstellungen, Buchungsseiten): merkt sich nur dieses Geraet.
+  // Im Mac- und Windows-Programm folgen auch Menue, Bon und Mitteilungen.
   r.get('/sprache/:code', (ctx) => {
+    const { code } = ctx.params;
     const back = String(ctx.query.get('zurueck') || '');
-    if (isLang(ctx.params.code)) ctx.res.setHeader('Set-Cookie', `${LANG_COOKIE}=${ctx.params.code}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    if (isLang(code)) ctx.res.setHeader('Set-Cookie', `${LANG_COOKIE}=${code}; Path=/; Max-Age=31536000; SameSite=Lax`);
+    if (SHELL && LANGS[code]?.ui && isLocalSetupRequest(ctx.req)) {
+      saveInternalSettings({ ui_lang: code });
+      signal('sprache');
+    }
     redirect(ctx.res, /^\/(?![/\\])/.test(back) ? back : '/login');
   });
 

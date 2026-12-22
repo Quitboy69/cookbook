@@ -80,6 +80,7 @@ export const BROWSER = {
   "Bitte im Feld unterschreiben.",
   "Absagen pro Woche",
   "Preis pro Termin",
+  "Kein Programm",
   "Das hat leider nicht geklappt.",
   "Alles",
   "{0} statt",
