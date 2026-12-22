@@ -12,7 +12,8 @@ const SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 const inWords = (dateStr, options) => new Intl.DateTimeFormat(locale(), { ...options, timeZone: 'UTC' }).format(new Date(`${dateStr}T12:00:00Z`));
 /** „Do“ – in der Sprache der Anfrage */
-const shortDay = (dateStr) => (lang() === 'de' ? SHORT[parseDate(dateStr).getUTCDay()] : inWords(dateStr, { weekday: 'short' }).replace(/\.$/, ''));
+/** Wochentag kurz: "Mo", "Mon", "Pzt" */
+export const shortDay = (dateStr) => (lang() === 'de' ? SHORT[parseDate(dateStr).getUTCDay()] : inWords(dateStr, { weekday: 'short' }).replace(/\.$/, ''));
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -60,6 +61,9 @@ export function addMonths(dateStr, months) {
 export function diffDays(a, b) {
   return Math.round((parseDate(a) - parseDate(b)) / 86400000);
 }
+
+/** Kurznamen von Montag bis Sonntag in der Sprache der Seite (1.1.2024 war ein Montag) */
+export const shortWeek = () => WEEKDAY_ORDER.map((k, i) => shortDay(`2024-01-0${i + 1}`));
 
 export function weekdayKey(dateStr) {
   return WEEKDAY_KEYS[parseDate(dateStr).getUTCDay()];

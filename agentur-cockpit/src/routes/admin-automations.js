@@ -202,7 +202,7 @@ function dashboard(ctx) {
         <div class="stat-row"><span>Fehler</span><strong class="${errors ? 'neg' : ''}">${errors}</strong></div></section>
     </aside>
   </div>`;
-  sendHtml(ctx.res, page(ctx, { title: `Automationen · ${c.name}`, active: 'automationen', body, actions: sysLink }));
+  sendHtml(ctx.res, page(ctx, { title: `${t('Automationen')} · ${c.name}`, active: 'automationen', body, actions: sysLink }));
 }
 
 const clientOf = (ctx) => get('SELECT * FROM clients WHERE id = ?', int(ctx.body.kunde, 0));

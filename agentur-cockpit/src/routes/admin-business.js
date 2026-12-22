@@ -476,7 +476,7 @@ function automationsPage(ctx) {
     <div class="kpi"><span>Ausführungen</span><strong>${sys.runs.toLocaleString('de-DE')}</strong><small>gesamt seit Start: ${totalAll.toLocaleString('de-DE')}</small></div>
     <div class="kpi ${sys.successRate < 95 ? 'warn' : ''}"><span>Erfolgsquote</span><strong>${String(sys.successRate).replace('.', ',')} %</strong><small>Fehler: ${sys.errors}</small></div>
     <div class="kpi"><span>Ø Dauer</span><strong>${sys.avgMs < 1000 ? `${sys.avgMs} ms` : `${(sys.avgMs / 1000).toFixed(2).replace('.', ',')} s`}</strong></div>
-    <div class="kpi"><span>System</span><strong>läuft seit ${formatDuration(sys.uptimeMs)}</strong><small>E-Mails: ${sys.mails} (${sys.mailErrors} Fehler)</small></div></section>
+    <div class="kpi"><span>System läuft seit</span><strong>${formatDuration(sys.uptimeMs)}</strong><small>E-Mails: ${sys.mails} (${sys.mailErrors} Fehler)</small></div></section>
   <section class="card"><h2>Workflows</h2>
     ${Object.entries(WORKFLOWS).map(([key, w]) => {
       const st = stats[key];

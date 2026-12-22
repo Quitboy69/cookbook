@@ -234,8 +234,14 @@ const views = {
     const code = state.links.buchen ? el('div', { class: 'scan' }, qrImage('buchen', t('Code zum Buchen')), el('p', {}, state.public.kind === 'wlan' ? t('Im selben WLAN scannen und einen Termin buchen') : t('Mit dem Handy scannen und einen Termin buchen'))) : null;
     const own = el('div', { class: 'eigene' });
     root.replaceChildren(el('section', { class: `sz drei buchen${code ? '' : ' ohne-code'}` }, el('div', { class: 'kopf' }, headline), sheet.node, el('div', { class: 'mitte' }, code || el('div', { class: 'wink' }, el('p', {}, t('Hier auf „Termin buchen“ tippen')), svg('<svg viewBox="0 0 150 60"><path d="M6 14C44 54 92 56 138 34M116 24l24 9-14 21"/></svg>')), own), phone));
-    // Pfeiltasten und Presenter sollen auch nach einem Klick ins Handy funktionieren
-    const pass = (f) => f.addEventListener('load', () => { try { f.contentWindow.addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'Escape'].includes(e.key)) keys(e); }); } catch { /* fremde Seite */ } });
+    // Pfeiltasten und Presenter sollen auch nach einem Klick ins Handy funktionieren, aber nicht beim Tippen in ein Feld
+    const pass = (f) => f.addEventListener('load', () => {
+      try {
+        f.contentWindow.addEventListener('keydown', (e) => {
+          if (['PageDown', 'PageUp', 'Escape'].includes(e.key) || (['ArrowLeft', 'ArrowRight'].includes(e.key) && !e.target.closest?.('input, select, textarea'))) keys(e);
+        });
+      } catch { /* fremde Seite */ }
+    });
     pass(frame);
     const known = new Set(state.bookings.filter((b) => b.kind === 'eigen').map((b) => b.id));
     // Schritt 3: dieselbe echte Seite in jeder Sprache. Die naechste laedt unsichtbar und blendet dann ueber.

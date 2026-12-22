@@ -1,6 +1,6 @@
 // Admin: Social-Media-Paket – Redaktionsplan, Kennzahlen-Dashboard, Strategie, Konkurrenz.
 import { REAL_CLIENTS, all, get, insertRow, run, updateRow } from '../db.js';
-import { addMonths, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
+import { WEEKDAY_ORDER, addMonths, formatDateDE, isDateString, isTimeString, shortWeek, today } from '../lib/dates.js';
 import { html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { t as say } from '../lib/i18n.js';
@@ -20,7 +20,6 @@ import {
   upcomingPosts,
   upsertSocialStats,
 } from '../services/social.js';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/dates.js';
 import { barChart, donut, heatmap, lineChart, progress } from '../views/charts.js';
 import { csrfField, empty, input, page, postButton, select, textarea } from '../views/layout.js';
 
@@ -149,9 +148,9 @@ function clientDashboard(ctx, { client, month, nav, t }) {
         )
       : empty('Stimmung: Anzahl positiver/neutraler/negativer Kommentare im Formular unten eintragen.')}</section>
     <section class="card">${heatmap(
-      WEEKDAY_ORDER.map((k) => ({ label: WEEKDAY_LABELS[k].slice(0, 2), cells: heat.grid[k] })),
+      shortWeek().map((label, i) => ({ label, cells: heat.grid[WEEKDAY_ORDER[i]] })),
       HEAT_HOURS.map((h) => `${h}h`),
-      { title: `Beste Posting-Zeiten ${heat.own >= 5 ? `(aus ${heat.own} eigenen Beiträgen verfeinert)` : '(Richtwerte für lokale Betriebe)'}` },
+      { title: heat.own >= 5 ? say`Beste Posting-Zeiten (aus ${heat.own} eigenen Beiträgen verfeinert)` : say('Beste Posting-Zeiten (Richtwerte für lokale Betriebe)') },
     )}</section>
   </div>
   <section class="card"><h2>Plattform-Leistung ${lastM ? monthLabel(lastM) : ''}</h2>
@@ -226,7 +225,7 @@ function clientDashboard(ctx, { client, month, nav, t }) {
       <div class="row4">${input('Name / Account', 'name', '', { required: true })}${select('Plattform', 'platform', PLATFORMS, 'instagram')}${input('Follower', 'followers', '', { type: 'number' })}${input('Engagement %', 'engagement', '')}</div>
       ${input('Notiz (was machen sie gut?)', 'note', '')}<button class="btn">Hinzufügen</button></form>
   </section>`;
-  sendHtml(ctx.res, page(ctx, { title: `Social Media · ${client.name}`, active: 'social', body }));
+  sendHtml(ctx.res, page(ctx, { title: `${say('Social Media')} · ${client.name}`, active: 'social', body }));
 }
 
 function backTo(ctx, fallback) {

@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
-import { labels } from '../lib/i18n.js';
+import { labels, t } from '../lib/i18n.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
 import { sourceLabel } from '../lib/sources.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
@@ -191,5 +191,5 @@ export function formatDuration(ms) {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return d ? `${d} T ${h} Std` : h ? `${h} Std ${m} Min` : `${m} Min`;
+  return d ? t`${d} Tg. ${h} Std.` : h ? t`${h} Std. ${m} Min.` : t`${m} Min.`;
 }

@@ -1,6 +1,6 @@
 // Admin: Wochenkalender mit Kennzahlen (wie die Termin-App im Businessplan) + Anwesenheit.
 import { REAL_CLIENTS, all, get, run } from '../db.js';
-import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, toMinutes, today, weekdayKey } from '../lib/dates.js';
+import { WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isTimeString, shortDay, toMinutes, today, weekdayKey } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { t as say } from '../lib/i18n.js';
@@ -88,7 +88,7 @@ function calendarPage(ctx) {
       <div class="cal-times">${hourMarks.map((m) => html`<span style="top:${((m - DAY_START) / (DAY_END - DAY_START)) * 100}%">${String(m / 60).padStart(2, '0')}:00</span>`)}</div>
       ${days.map((d) => {
         const list = bookings.filter((b) => b.date === d);
-        return html`<div class="cal-day ${d === t ? 'today' : ''}"><div class="cal-head">${WEEKDAY_LABELS[weekdayKey(d)].slice(0, 2)} ${d.slice(8)}.${d.slice(5, 7)}.</div>
+        return html`<div class="cal-day ${d === t ? 'today' : ''}"><div class="cal-head">${shortDay(d)} ${d.slice(8)}.${d.slice(5, 7)}.</div>
           <div class="cal-body">${hourMarks.map((m) => html`<i style="top:${((m - DAY_START) / (DAY_END - DAY_START)) * 100}%"></i>`)}
           ${list.map((b) => {
             const top = pos(b.start);

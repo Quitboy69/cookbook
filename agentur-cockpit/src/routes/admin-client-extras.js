@@ -190,7 +190,7 @@ function appAccess(ctx) {
     <label class="field"><span>Text zum Kopieren (E-Mail, WhatsApp)</span><textarea rows="9" readonly onclick="this.select()">${text}</textarea></label>
     <div class="actions"><button class="btn primary" onclick="window.print()">Drucken</button> <a class="btn" href="/admin/kunden/${c.id}#app">Fertig</a></div></section>`;
   ctx.res.setHeader('Cache-Control', 'no-store');
-  sendHtml(ctx.res, page(ctx, { title: `App-Zugang · ${c.name}`, active: 'kunden', body }));
+  sendHtml(ctx.res, page(ctx, { title: `${t('App-Zugang')} · ${c.name}`, active: 'kunden', body }));
 }
 
 function appAccessRemove(ctx) {
