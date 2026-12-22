@@ -31,12 +31,12 @@
 .er:last-child { border-bottom: 0; padding-bottom: 0; }
 .er:hover { text-decoration: none; }
 .er:hover strong { text-decoration: underline; }
-.er strong { font-family: var(--rund); font-size: .98rem; }
-.er b { color: var(--good); font-variant-numeric: tabular-nums; }
-.er span { font-size: .88rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
+.er strong { grid-area: 1 / 1; font-family: var(--rund); font-size: .98rem; }
+.er b { grid-area: 1 / 2; color: var(--good); font-variant-numeric: tabular-nums; }
+.er span { grid-area: 2 / 1; font-size: .88rem; color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
 .er i { font-style: normal; font-weight: 600; color: var(--text); }
 .er i:not(:empty)::after { content: ' '; }
-.er time { font-size: .82rem; color: var(--muted); text-align: right; white-space: nowrap; }
+.er time { grid-area: 2 / 2; font-size: .82rem; color: var(--muted); text-align: right; white-space: nowrap; }
 .er.frisch { animation: frisch 1.1s cubic-bezier(.2, .9, .3, 1); }
 @keyframes frisch { from { opacity: 0; transform: translateY(-16px); background: rgba(255, 210, 138, .5); } }
 
