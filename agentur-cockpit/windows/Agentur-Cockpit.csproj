@@ -9,7 +9,7 @@
     <AssemblyName>Agentur-Cockpit</AssemblyName>
     <RootNamespace>Cockpit</RootNamespace>
     <LangVersion>12</LangVersion>
-    <ApplicationIcon>..\desktop\icon.ico</ApplicationIcon>
+    <ApplicationIcon>Symbol.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Product>Agentur-Cockpit</Product>
     <Company>vollgebucht</Company>

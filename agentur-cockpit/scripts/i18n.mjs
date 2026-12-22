@@ -32,7 +32,7 @@ const SHOWN = new Map(Object.entries({ say: [0], finding: [1, 2, 3], logEvent: [
 /** Bleibt deutsch: Texte in diesen Aufrufen und Funktionen, die nur so aufgerufen werden: inGerman(() => seite(ctx)) */
 const GERMAN = new Set(['inGerman', 'german']);
 /** Bleibt als Ganzes deutsch: Website der Agentur, Websites der Betriebe, Briefkopf */
-const GERMAN_FILES = /routes\/public-site\.js$|views\/(site|letter)\.js$/;
+const GERMAN_FILES = /routes[\\/]public-site\.js$|views[\\/](site|letter)\.js$/;
 /** In diesen Dateien wird fast jeder Text angezeigt; dort zaehlen auch Texte ohne Markierung */
 const PAGES = /src\/(routes|views)\/|src\/server\.js$/;
 const TECHNICAL = /^[a-z][\w.:/-]*$|^(X|Cache|Set|Referrer|Permissions|Accept|Retry|User)-[A-Z]|^Content-(Type|Disposition|Encoding|Length|Security)|^https?:\S+$|^\/\S|\b(SELECT|UPDATE|DELETE|DESC|ASC|NOCASE|IS NULL)\b|\bIN [({]| = \?|\? AND |^[<}.#]|=>|\w=\S|;$|\bpx\b|^(?=.*[{\d])\S*[_/#:.-]\S*$|^(selected|online|Std\.|Min\.|WHERE|AND|OR|POST|GET|HEAD|DENY|RIFF|WEBP|SIGTERM|SIGINT|Vary|KI-|data-busy.*)$|\{\d+\} ms$|^(btn|noindex|index|leistungen|POST|b\.date|COALESCE|var)\b(?=.*[ ,(\/])|\bLIKE \?/;
