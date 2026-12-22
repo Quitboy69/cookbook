@@ -514,7 +514,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         services.submenu = serviceMenu
         NSApp.servicesMenu = serviceMenu
         let phone = NSMenuItem(title: T("Vom iPhone einfügen"), action: nil, keyEquivalent: "")
-        phone.identifier = .importFromDeviceIdentifier
+        phone.identifier = NSMenuItem.importFromDeviceIdentifier
         bar.addItem(menu("Agentur-Cockpit", [
             item(T("Über Agentur-Cockpit"), #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
             item(T("Einstellungen …"), #selector(showPreferences), ","), item(T("Jetzt sperren"), #selector(lockNow), "l", [.command, .control]), .separator(), services, .separator(),

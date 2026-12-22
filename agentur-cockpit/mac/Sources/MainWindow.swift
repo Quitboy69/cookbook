@@ -84,7 +84,7 @@ final class MainWindow: NSObject, NSWindowDelegate {
         window.makeFirstResponder(root)
         let menu = NSMenu()
         let item = NSMenuItem(title: T("Vom iPhone einfügen"), action: nil, keyEquivalent: "")
-        item.identifier = .importFromDeviceIdentifier
+        item.identifier = NSMenuItem.importFromDeviceIdentifier
         menu.addItem(item)
         menu.popUp(positioning: nil, at: CGPoint(x: rect.minX, y: rect.maxY + 6), in: web.view)
     }
