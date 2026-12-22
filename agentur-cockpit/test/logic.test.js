@@ -16,6 +16,7 @@ const { verifyStripeSignature } = await import('../src/services/stripe.js');
 const { keywordAnswer } = await import('../src/services/ai.js');
 const { isPrivateIp } = await import('../src/lib/safe-fetch.js');
 const { clientIp } = await import('../src/lib/http.js');
+const { sideBySide } = await import('../src/routes/admin-calendar.js');
 
 test('html`` escaped Werte, raw() nicht', () => {
   const evil = '<script>alert("x")</script>';
@@ -161,4 +162,13 @@ test('clientIp: Cloudflare-Tunnel vom selben PC liefert den echten Besucher', ()
   // Geraete im WLAN duerfen sich nicht als jemand anderes ausgeben
   assert.equal(clientIp(req('192.168.1.50', { 'cf-connecting-ip': '203.0.113.9' })), '192.168.1.50');
   assert.equal(clientIp(req('127.0.0.1')), '127.0.0.1');
+});
+
+test('Kalender: gleichzeitige Termine stehen nebeneinander, die uebrigen haben die volle Breite', () => {
+  const place = (list) => sideBySide(list.map(([start, end]) => ({ start, end }))).map(([b, lane, lanes]) => `${b.start} ${lane + 1}/${lanes}`);
+  assert.deepEqual(place([]), []);
+  assert.deepEqual(place([['10:00', '11:00'], ['09:00', '10:00']]), ['09:00 1/1', '10:00 1/1']);
+  // Zwei kurze Termine hintereinander passen neben einen langen in dieselbe Spalte
+  assert.deepEqual(place([['09:00', '11:00'], ['09:30', '10:00'], ['10:00', '10:30'], ['11:00', '12:00']]), ['09:00 1/2', '09:30 2/2', '10:00 2/2', '11:00 1/1']);
+  assert.deepEqual(place([['09:00', '09:30'], ['09:00', '10:00'], ['09:00', '09:45']]), ['09:00 1/3', '09:00 2/3', '09:00 3/3']);
 });

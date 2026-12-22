@@ -19,6 +19,24 @@ export function registerCalendar(r) {
 }
 
 export const ATTENDANCE = { erschienen: 'Erschienen', nicht_erschienen: 'Nicht erschienen' };
+
+/** Termine, die sich ueberschneiden, stehen nebeneinander. Liefert [Termin, Spalte, Spalten]. */
+export function sideBySide(list) {
+  const out = [];
+  let group = [], free = [], until = '';
+  const close = () => { for (const [b, lane] of group) out.push([b, lane, free.length]); group = []; free = []; };
+  for (const b of [...list].sort((x, y) => x.start.localeCompare(y.start) || y.end.localeCompare(x.end))) {
+    if (b.start >= until) close();
+    let lane = free.findIndex((end) => end <= b.start);
+    if (lane < 0) lane = free.length;
+    free[lane] = b.end;
+    until = group.length && until > b.end ? until : b.end;
+    group.push([b, lane]);
+  }
+  close();
+  return out;
+}
+
 const DAY_START = 7 * 60;
 const DAY_END = 21 * 60;
 
@@ -90,11 +108,11 @@ function calendarPage(ctx) {
         const list = bookings.filter((b) => b.date === d);
         return html`<div class="cal-day ${d === t ? 'today' : ''}"><div class="cal-head">${shortDay(d)} ${d.slice(8)}.${d.slice(5, 7)}.</div>
           <div class="cal-body">${hourMarks.map((m) => html`<i style="top:${((m - DAY_START) / (DAY_END - DAY_START)) * 100}%"></i>`)}
-          ${list.map((b) => {
+          ${sideBySide(list).map(([b, lane, lanes]) => {
             const top = pos(b.start);
-            const h = Math.max(4.5, pos(b.end) - top);
-            return html`<details class="ev ${b.status === 'storniert' ? 'cancelled' : ''} ${b.attendance ? `att-${b.attendance}` : ''}" style="top:${top}%;height:${h}%;--c:${b.brand_color || '#4f46e5'}">
-              <summary><b>${b.start}</b> ${b.customer_name}<br><small>${b.service_name}${clientId ? '' : ` · ${b.client_name}`}</small></summary>
+            const h = Math.max(3, pos(b.end) - top);
+            return html`<details class="ev ${h < 5.4 ? 'kurz' : ''} ${lanes > 1 ? 'eng' : ''} ${b.status === 'storniert' ? 'cancelled' : ''} ${b.attendance ? `att-${b.attendance}` : ''}" style="top:${top}%;height:${h}%;--platz:${lane};--plaetze:${lanes};--c:${b.brand_color || '#4f46e5'}">
+              <summary><b>${b.start}</b> ${b.customer_name} <br><small>${b.service_name}${clientId ? '' : ` · ${b.client_name}`}</small></summary>
               <div class="ev-pop"><strong>${b.service_name}</strong><br>${formatDateDE(b.date, { weekday: true })}, ${b.start}–${b.end}<br>${b.customer_name} ${b.customer_phone || ''}<br><small>${b.client_name} · Quelle: ${sourceLabel(b.source)}${b.note ? ` · ${b.note}` : ''}</small>
                 ${b.status === 'storniert'
                   ? html`<p><em>storniert</em></p>`

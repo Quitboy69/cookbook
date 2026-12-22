@@ -290,10 +290,12 @@ details.mail pre { white-space: pre-wrap; background: var(--soft); padding: .7re
 .cal-day.today .cal-head { color: var(--accent); }
 .cal-body { position: relative; height: 640px; }
 .cal-body > i { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--line); }
-.ev { position: absolute; left: 3px; right: 3px; background: color-mix(in srgb, var(--c) 18%, var(--card)); border-left: 3px solid var(--c); border-radius: 6px; font-size: .72rem; line-height: 1.25; overflow: hidden; z-index: 1; }
+.ev { position: absolute; left: calc(100% / var(--plaetze, 1) * var(--platz, 0) + 2px); width: calc(100% / var(--plaetze, 1) - 4px); background: color-mix(in srgb, var(--c) 18%, var(--card)); border-left: 3px solid var(--c); border-radius: 6px; font-size: .72rem; line-height: 1.25; overflow: hidden; z-index: 1; }
 .ev[open] { overflow: visible; z-index: 5; }
 .ev summary { list-style: none; cursor: pointer; padding: 2px 4px; }
 .ev summary::-webkit-details-marker { display: none; }
+.ev:is(.kurz, .eng) summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ev.kurz br { display: none; }
 .ev.cancelled { opacity: .45; text-decoration: line-through; }
 .ev.att-erschienen { border-left-color: var(--good); }
 .ev.att-nicht_erschienen { border-left-color: var(--bad); background: var(--bad-soft); }
