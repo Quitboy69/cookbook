@@ -1,0 +1,23 @@
+name: Agentur-Cockpit Mac-Quellen
+
+# Prueft nur die Swift-Quellen. Laeuft auf einem Intel-Mac, weil die mit Apple-Chip oft belegt sind.
+on:
+  push:
+    paths:
+      - 'agentur-cockpit/mac/Sources/**'
+      - '.github/workflows/agentur-cockpit-mac-pruefen.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-pruefen-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruefen:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: node agentur-cockpit/mac/bauen.mjs --nur-pruefen
