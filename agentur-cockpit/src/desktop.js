@@ -1,21 +1,19 @@
-// Startpunkt der Desktop-Version (Agentur-Cockpit.exe):
-// startet das Cockpit auf diesem PC und oeffnet es im Browser. Kein Terminal, keine .env noetig.
+// Startpunkt auf dem eigenen Rechner: Das Mac- und das Windows-Programm starten diese Datei und zeigen das Cockpit in ihrem Fenster.
+// Ohne Programm (npm run desktop) oeffnet sich das Cockpit im Browser. Eine .env ist nicht noetig.
 import './desktop-env.js';
 import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { getAsset, isSea } from 'node:sea';
 import { config } from './config.js';
 import { passwordConfigured } from './lib/auth.js';
 import { lanAddresses } from './lib/lan.js';
-import { useEmbeddedAssets } from './lib/http.js';
 import { SHELL, listenToShell, tellShell } from './lib/shell.js';
 import { startServer } from './server.js';
 import { connectShell } from './services/shell.js';
 import { getSettings } from './settings.js';
 
-const VERSION = '0.8.2';
+const VERSION = '1.0.0';
 const HOST = '127.0.0.1';
 // Schalter in den Einstellungen: "Cockpit am Handy öffnen (selbes WLAN)"
 let listenHost = HOST;
@@ -96,20 +94,6 @@ async function choosePort() {
 }
 
 async function main() {
-  if (isSea()) {
-    const cache = new Map();
-    useEmbeddedAssets((name) => {
-      if (!cache.has(name)) {
-        try {
-          cache.set(name, Buffer.from(getAsset(name)));
-        } catch {
-          cache.set(name, null);
-        }
-      }
-      return cache.get(name);
-    });
-  }
-
   if (getSettings().phone_lan === '1') listenHost = '0.0.0.0';
 
   if (SHELL) listenToShell();

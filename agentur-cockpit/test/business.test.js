@@ -173,8 +173,8 @@ test('Automationen protokollieren Erfolg, Fehler und Dauer', async () => {
   assert.equal(stat.ok, 1);
   const failed = get("SELECT * FROM executions WHERE workflow = 'lead' AND status = 'fehler'");
   assert.equal(failed.detail, 'API down');
-  assert.equal(formatDuration(90 * 60_000), '1 Std 30 Min');
-  assert.equal(formatDuration(3 * 86_400_000 + 2 * 3_600_000), '3 T 2 Std');
+  assert.equal(formatDuration(90 * 60_000), '1 Std. 30 Min.');
+  assert.equal(formatDuration(3 * 86_400_000 + 2 * 3_600_000), '3 Tg. 2 Std.');
 });
 
 test('Social Media: Kennzahlen zusammenfuehren, Wachstum, Posting-Zeiten', () => {

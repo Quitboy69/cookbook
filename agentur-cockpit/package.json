@@ -1,6 +1,6 @@
 {
   "name": "agentur-cockpit",
-  "version": "0.8.2",
+  "version": "1.0.0",
   "private": true,
   "description": "Internes Cockpit fuer eine KI-Automatisierungs-Agentur: Leads finden, Websites analysieren, Buchungsbots fuer Kunden betreiben, Abos verwalten.",
   "type": "module",
@@ -15,16 +15,12 @@
     "test": "node --disable-warning=ExperimentalWarning --test",
     "i18n": "node --disable-warning=ExperimentalWarning scripts/i18n.mjs",
     "backup": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env scripts/backup.js",
-    "desktop": "node --disable-warning=ExperimentalWarning src/desktop.js",
-    "build:exe": "node scripts/build-exe.mjs"
+    "desktop": "node --disable-warning=ExperimentalWarning src/desktop.js"
   },
   "optionalDependencies": {
     "nodemailer": "^10.6.7"
   },
   "devDependencies": {
-    "acorn": "^8.19.2",
-    "esbuild": "^0.28.2",
-    "postject": "^1.0.0-alpha.6",
-    "resedit": "^3.1.1"
+    "acorn": "^8.19.2"
   }
 }

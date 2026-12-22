@@ -18,8 +18,8 @@ function manifest(ctx) {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#0d1020',
-    theme_color: '#0d1020',
+    background_color: '#0d0719',
+    theme_color: '#0d0719',
     icons: [192, 512].flatMap((size) => ['any', 'maskable'].map((purpose) => ({ src: `/icons/cockpit-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose }))),
   };
   send(ctx.res, 200, JSON.stringify(data), { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' });

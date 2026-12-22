@@ -18,6 +18,12 @@ Deine eigene Software für eine **KI- & Digitalagentur**: Du findest lokale Betr
 | **Vergleich & Verkauf** | Ist-Zustand und Verbesserung nebeneinander, ein **druckbarer Website-Check** zum Mitnehmen, Gesprächsleitfaden, Brief und Telefon-Leitfaden. Mit KI werden die Texte persönlicher. |
 | **Buchungs-Assistent** | Chat-Widget für die Kunden-Website (eine Zeile Code) plus fertige **Buchungsseite** für Firmen ohne Website. Es gibt keine Doppelbuchungen. Öffnungszeiten, Urlaub, Vorlaufzeit und parallele Termine (Stühle) werden berücksichtigt. |
 | **Für deine Kunden** | Alle Termine landen automatisch im Handy-Kalender des Betriebs (Kalender-Abo). Dazu kommen E-Mail-Benachrichtigungen, Bestätigungen und Erinnerungen an Endkunden sowie ein Storno-Link. |
+| **Lücken-Retter** | Sagt jemand ab, schreibt das System sofort die Warteliste an. Wer zuerst zusagt, bekommt den Platz. Findet sich niemand, geht der Termin auf Wunsch als Blitz-Termin mit Nachlass online. |
+| **Heute frei & Kombi-Termine** | Freie Termine der teilnehmenden Betriebe auf einer gemeinsamen Seite (`/heute`), ohne Provision. Passende Termine in Gehweite lassen sich mit einem Klick zusammen buchen. |
+| **Stadtpuls** | Eure Stadt bei Nacht in 3D: Jeder Betrieb ist ein beleuchtetes Haus, jede Buchung läuft live ein. |
+| **Vorführung** | Verkaufsgespräch in sieben Szenen, mit dem Namen und den Preisen des Betriebs: am eigenen Handy buchen, eine Absage live retten, Angebot am Bildschirm unterschreiben. Fernbedienung mit Stichworten am Handy. |
+| **Einlesen** | Preisliste, Öffnungszeiten oder Visitenkarte fotografieren, das Cockpit füllt die Felder aus. Notizen aus Gesprächen werden zu Wiedervorlagen. |
+| **Sprachen** | Cockpit und Kunden-App auf Deutsch, Englisch, Türkisch und Bosnisch/Kroatisch/Serbisch (Auswahl bei der Anmeldung). Buchungsseiten zusätzlich auf Rumänisch, Ungarisch, Ukrainisch und Arabisch. Rechtstexte, Angebote und Rechnungen bleiben deutsch. |
 | **Abos & Geld** | Probezeit, Monatspreis, „bezahlt bis“, Kulanzfrist und **automatische Pause bei Nichtzahlung**. Dazu Rechnungen als PDF (Kleinunternehmer DE/AT), Umsatz-Übersicht (MRR) und optional Stripe. |
 | **DSGVO** | Buchungs- und Anfragedaten werden nach X Tagen automatisch anonymisiert. Es gibt kein Tracking und eine Muster-Datenschutzseite je Kunde. Buchungsdaten gehen nie an die KI. |
 
@@ -40,19 +46,29 @@ Deine eigene Software für eine **KI- & Digitalagentur**: Du findest lokale Betr
 
 ---
 
-## Desktop-Version für Windows (ohne Terminal)
+## Die Programme für Mac und Windows
 
-1. `Agentur-Cockpit-Windows.zip` entpacken und **`Agentur-Cockpit.exe`** auf den Desktop ziehen.
-2. Doppelklick. Wenn Windows „Der Computer wurde durch Windows geschützt“ zeigt: **Weitere Informationen → Trotzdem ausführen** (die exe ist nicht kostenpflichtig signiert).
-3. Das Cockpit öffnet sich im Browser. Beim ersten Start legst du dein Passwort fest – fertig.
-4. Das schwarze Fenster offen lassen, solange du arbeitest (Fenster schließen = Cockpit beenden).
+Beide Programme enthalten alles, was sie brauchen. Es ist kein Terminal nötig, und die Daten bleiben auf deinem Rechner.
 
-- Deine Daten liegen in `C:\Users\<Name>\Agentur-Cockpit\daten`, mit täglicher automatischer Sicherung im Ordner `backups`.
-- Update: neue exe über die alte kopieren – die Daten bleiben.
-- KI-Schlüssel, E-Mail, Telegram und die Online-Adresse trägst du im Cockpit unter **Einstellungen → Verbindungen** ein. Eine `.env` brauchst du nicht.
-- Die exe selbst bauen (Entwickler): `npm install && npm run build:exe` → `dist/Agentur-Cockpit-Windows.zip`. Bei jedem Push baut und testet GitHub Actions die exe auf Windows und stellt sie als Download bereit („Agentur-Cockpit Windows-exe“).
+| | Mac | Windows |
+|---|---|---|
+| Datei | `Agentur-Cockpit-Mac.dmg` (Apple Chip) oder `Agentur-Cockpit-Mac-Intel.dmg` | `Agentur-Cockpit-Windows-Setup.exe` |
+| Ab | macOS 14 | Windows 10 (1809) |
+| Installieren | Öffnen, Symbol auf „Programme“ ziehen | Doppelklick, ohne Administratorrechte |
+| Beim ersten Start | Systemeinstellungen → Datenschutz & Sicherheit → **„Dennoch öffnen“** | **Weitere Informationen → Trotzdem ausführen** |
 
-> Auf dem PC laufen Lead-Suche, Website-Check, Angebote, Kunden, Abos, Rechnungen, Aufgaben und alle Auswertungen vollständig. Alles, was deine Kunden und deren Kundschaft aufrufen (Buchungsbots, Kunden-Websites, Kontaktformulare, Kunden-Portal, Webhooks, Agentur-Landingpage), ist aber nur erreichbar, solange das Cockpit online läuft – siehe „Kostenlos oder sehr günstig online bringen“. Das lohnt sich ab dem ersten zahlenden Kunden.
+Der Hinweis beim ersten Start erscheint, weil die Programme nicht kostenpflichtig signiert sind.
+
+* **Der Bon:** Jede neue Buchung wird als Papierbon gedruckt, am MacBook aus der Notch, unter Windows vom oberen Bildschirmrand.
+* **Skyline in der Menüleiste:** Je mehr heute gebucht ist, desto mehr Fenster leuchten. Ein Klick zeigt den nächsten Termin.
+* **Bühne:** Die Vorführung läuft auf dem zweiten Bildschirm, deine Stichworte bleiben bei dir.
+* **Nur am Mac:** Notizen diktieren, Dokumente mit dem iPhone aufnehmen, Touch ID, Texte mit Apple Intelligence auf dem Gerät (ab macOS 26, wenn eingeschaltet).
+
+Deine Daten liegen im Benutzerordner unter `Agentur-Cockpit/daten`, mit täglicher Sicherung im Ordner `backups`. Bei einem Update bleiben sie erhalten.
+
+Selbst bauen (Entwickler): `node mac/bauen.mjs` auf einem Mac, `node windows/bauen.mjs` auf einem Windows-PC. GitHub Actions baut und prüft beide bei jedem Push auf echten Rechnern.
+
+> Auf dem Rechner laufen Lead-Suche, Website-Check, Angebote, Kunden, Abos, Rechnungen, Aufgaben und alle Auswertungen vollständig. Alles, was deine Kunden und deren Kundschaft aufrufen (Buchungsbots, Kunden-Websites, Kontaktformulare, Kunden-Portal, Webhooks, Agentur-Landingpage), ist aber nur erreichbar, solange das Cockpit online läuft – siehe „Kostenlos oder sehr günstig online bringen“. Für zahlende Kunden brauchst du einen Rechner, der immer läuft.
 
 ---
 
@@ -119,8 +135,8 @@ Eingeschaltete Workflows laufen von selbst bei jedem passenden Ereignis. „Jetz
    * Wer schon ein Buchungssystem hat, wird als *ungeeignet* aussortiert.
    * Oben stehen die besten Chancen: keine Website, schlechte Website oder Buchung nur per Telefon/WhatsApp.
 3. Lead öffnen und **„Website-Check drucken“** klicken. Das ist deine Eintrittskarte für den Besuch.
-4. Auf **„Demo/Kunde anlegen“** klicken. Leistungen und Öffnungszeiten werden übernommen und Standard-Leistungen der Branche eingetragen. Jetzt kannst du die **Buchungsseite auf dem Handy zeigen**.
-5. Gefällt es dem Betrieb, laufen 14 Tage Probezeit. Danach **Zahlung erfassen**, dann läuft der Assistent weiter.
+4. Auf **„Vorführung“** klicken. Name, Leistungen und Öffnungszeiten werden übernommen. Vor Ort bucht der Betrieb am eigenen Handy, sieht den Lücken-Retter live und kann am Bildschirm unterschreiben.
+5. Unterschreibt der Betrieb, entsteht die Rechnung für den ersten Monat. **Zahlung erfassen**, und der Assistent läuft weiter.
 6. Zahlt jemand nicht, folgt nach der Kulanzfrist die automatische Pause. Bereits gebuchte Termine bleiben im Kalender des Betriebs sichtbar.
 
 **Mehr verkaufen als nur den Buchungsbot:**
@@ -151,14 +167,13 @@ Damit die Assistenten, Websites und Formulare deiner Kunden rund um die Uhr lauf
 | **Hetzner Cloud (Deutschland/Finnland)** | ca. 4–6 €/Monat | Sobald der erste Kunde zahlt – empfohlen (EU-Server, DSGVO) |
 | Eigene Domain (.at/.de) | ca. 5–15 €/Jahr | Wirkt professioneller, optional |
 
-**Gratis mit dem eigenen PC (Cloudflare Tunnel):** Das Windows-Programm läuft auf deinem PC, Cloudflare macht es kostenlos unter deiner Domain mit https erreichbar. Kein Router-Umbau nötig.
+**Gratis mit dem eigenen Rechner:** Unter **Online-Zugang** genügt ein Schalter. Zum Ausprobieren bekommst du sofort eine Probeadresse mit https, sie wechselt bei jedem Start. Für eure eigene Domain:
 
 1. Kostenloses Konto bei cloudflare.com → Domain hinzufügen → Free-Plan. Cloudflare zeigt zwei Nameserver.
 2. Beim Domain-Anbieter (z. B. Hostinger → Domains → Nameserver ändern) diese zwei eintragen. Die Domain bleibt dort registriert.
-3. Cloudflare → Zero Trust → Networks → Tunnels → Tunnel erstellen (Cloudflared) → Windows → Programm installieren und den angezeigten Befehl als Administrator ausführen.
-4. Im Tunnel unter „Public Hostname“: `app` + deine Domain → Typ HTTP → `localhost:3000` (und dasselbe ohne Subdomain für die Agentur-Seite).
-5. Im Cockpit: Einstellungen → Verbindungen → Öffentliche Adresse `https://app.deine-domain` → speichern.
-6. PC nicht in den Ruhezustand schicken (Energieoptionen) – sonst ist alles offline.
+3. Im Cockpit unter **Online-Zugang** auf **„Mit Cloudflare verbinden“** klicken und im Browser bestätigen. Den Rest erledigt das Cockpit.
+
+Der Rechner darf dabei nicht in den Ruhezustand gehen. Das Cockpit selbst bleibt aus dem Internet gesperrt, bis du es dort ausdrücklich freigibst.
 
 **Auf einem Server mit Docker (z. B. Hostinger VPS):** Schritt für Schritt in [HOSTINGER-KI-AUFTRAG.md](HOSTINGER-KI-AUFTRAG.md). Die Datei kannst du auch direkt dem Hostinger-KI-Assistenten geben.
 
@@ -210,7 +225,8 @@ Ohne KI-Schlüssel funktioniert alles mit Vorlagen und Stichwort-Antworten. **Di
 ## Technik
 
 * Node.js ≥ 22.13, eingebaute SQLite-Datenbank (`data/cockpit.db`), **keine Pflicht-Abhängigkeiten**
-* `npm test` startet 51 automatische Tests (Buchungslogik, Abo-Sperre, Website-Check, Angebote, Rechnungen, Anfragen, Webhooks, Portal, Websites, Ende-zu-Ende)
+* `npm test` startet rund 150 automatische Tests (Buchungslogik, Abo-Sperre, Lücken-Retter, Kombi-Termine, Vorführung, Online-Zugang, Rechnungen, Webhooks, alle Seiten in allen Sprachen)
+* Neue Texte übersetzen: `npm run i18n` zeigt, was in `src/i18n/` fehlt, und schreibt die Liste für die Browser-Skripte neu
 * Sicherheit: Login mit Rate-Limit, CSRF-Schutz, HttpOnly-Cookies, escaped HTML, Spam-Schutz (Honeypot + Rate-Limit) in Buchungs- und Kontaktformularen, Webhooks nur mit geheimem Token, Schutz vor Anfragen an interne Adressen, CSV-Export gegen Formel-Injection gesichert
 
 ```
@@ -232,5 +248,12 @@ src/
     tasks.js           Aufgaben, Tickets, Checklisten
     analytics.js       MRR/ARR/Churn, Budget, Planrechner
     sites.js           Daten für Kunden- und Demo-Websites
+    retter.js          Lücken-Retter: Warteliste, Blitz-Termine
+    network.js         Stadt-Netzwerk „Heute frei“ und Kombi-Termine
+    show.js            Vorführung für Verkaufsgespräche
+    tunnel.js          Online-Zugang über Cloudflare
+  i18n/                Übersetzungen (Deutsch ist der Quelltext)
 public/widget.js       Der einbettbare Buchungs-Assistent
+mac/                   Mac-Programm (Swift)
+windows/               Windows-Programm (C#)
 ```

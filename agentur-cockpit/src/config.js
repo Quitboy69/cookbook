@@ -6,22 +6,14 @@ import { fileURLToPath } from 'node:url';
 
 const env = process.env;
 
-/** Laeuft das Cockpit als Desktop-Programm (Agentur-Cockpit.exe)? */
+/** Laeuft das Cockpit als Programm auf Mac oder Windows? */
 export const DESKTOP = env.COCKPIT_DESKTOP === '1';
 
-function findRoot() {
-  try {
-    return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  } catch {
-    // Als Einzeldatei (exe) gebuendelt: es gibt keinen Quellordner.
-    return path.dirname(process.execPath);
-  }
-}
-export const ROOT = findRoot();
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function defaultDataDir() {
   if (env.DATA_DIR) return path.resolve(ROOT, env.DATA_DIR);
-  // Desktop: Daten im Benutzerordner, damit sie Updates der exe ueberleben.
+  // Desktop: Daten im Benutzerordner, damit sie Updates des Programms ueberleben.
   if (DESKTOP) return path.join(os.homedir(), 'Agentur-Cockpit', 'daten');
   return path.join(ROOT, 'data');
 }
