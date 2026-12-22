@@ -1,4 +1,5 @@
 // Kleine Helfer fuer die Kundenseiten: Element bauen, Preis, Konfetti, Angebot im Blick behalten.
+import { count, t } from '/assets/worte.js';
 
 export function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
@@ -12,19 +13,21 @@ export function el(tag, attrs = {}, ...kids) {
   return node;
 }
 
-export const price = (cents) => (cents === null || cents === undefined ? 'Preis auf Anfrage' : cents === 0 ? 'kostenlos' : `${(cents / 100).toFixed(2).replace('.', ',')} €`);
+export const price = (cents) => (cents === null || cents === undefined ? t('Preis auf Anfrage') : cents === 0 ? t('kostenlos') : `${(cents / 100).toFixed(2).replace('.', ',')} €`);
+
+/** "45 Min." / "2 Std. 10 Min." */
+export const dauer = (min) => (min < 60 ? t`${min} Min.` : min % 60 ? t`${Math.floor(min / 60)} Std. ${min % 60} Min.` : t`${min / 60} Std.`);
 
 /** "noch 45 Minuten" / "noch 2 Std. 10 Min." */
 export function restZeit(min) {
-  if (min < 1) return 'gleich';
-  if (min < 60) return `noch ${min} ${min === 1 ? 'Minute' : 'Minuten'}`;
-  if (min >= 1440) return `noch ${Math.floor(min / 1440)} ${min < 2880 ? 'Tag' : 'Tage'}`;
-  const rest = min % 60;
-  return `noch ${Math.floor(min / 60)} Std.${rest ? ` ${rest} Min.` : ''}`;
+  if (min < 1) return t('gleich');
+  if (min < 60) return t`noch ${count(min, 'Minute', 'Minuten')}`;
+  if (min >= 1440) return t`noch ${count(Math.floor(min / 1440), 'Tag', 'Tage')}`;
+  return t`noch ${dauer(min)}`;
 }
 
 /** Konfetti ueber der ganzen Seite, raeumt sich selbst weg. */
-export function konfetti({ x = 0.5, y = 0.42, count = 130 } = {}) {
+export function konfetti({ x = 0.5, y = 0.42, menge = 130 } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas');
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -36,7 +39,7 @@ export function konfetti({ x = 0.5, y = 0.42, count = 130 } = {}) {
   const g = c.getContext('2d');
   g.scale(dpr, dpr);
   const colors = ['#ff4fa3', '#a78bfa', '#ffd28a', '#2ee6a0', '#fff6ea'];
-  const bits = Array.from({ length: count }, (_, i) => {
+  const bits = Array.from({ length: menge }, (_, i) => {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
     const v = 420 + Math.random() * 620;
     return { x: innerWidth * x, y: innerHeight * y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, s: 5 + Math.random() * 7, c: colors[i % colors.length], w: 4 + Math.random() * 8 };
@@ -99,7 +102,7 @@ export function wacheAngebot(token) {
     clearInterval(timer);
     document.removeEventListener('visibilitychange', check);
     const b = e.target.querySelector('button');
-    b.textContent = 'Einen Moment …';
+    b.textContent = t('Einen Moment …');
     setTimeout(() => (b.disabled = true), 0);
   });
 }

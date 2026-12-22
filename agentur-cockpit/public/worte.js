@@ -15,5 +15,7 @@ export function t(text, ...values) {
   }
   return out.replace(/\{(\d+)\}/g, (_, i) => values[i] ?? '');
 }
+/** Tabelle mit Beschriftungen, uebersetzt wird beim Anzeigen (siehe src/lib/i18n.js) */
+export const labels = (table) => table;
 /** Ein- und Mehrzahl: count(3, 'Termin', 'Termine') */
 export const count = (n, one, many) => (n === 1 ? t(`1 ${one}`) : t(['', ` ${many}`], n));

@@ -2,6 +2,7 @@ import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, isDemoClient, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
+import { inGerman, lang, t, withLang } from '../lib/i18n.js';
 import { publish } from '../lib/live.js';
 import { forwardEvent, logExecution } from './automations.js';
 import { serviceState } from './billing.js';
@@ -11,7 +12,16 @@ import { availableSlots } from './slots.js';
 
 const ruleData = (b) => ({ name: b.customer_name, email: b.customer_email, phone: b.customer_phone, message: b.note || '', service: b.service_name, date: b.date, start: b.start });
 
-export class BookingError extends Error {}
+/** Verstaendliche Absage an die Kundschaft. `taken`: die Zeit ist inzwischen vergeben – gleich andere Zeiten zeigen. */
+export class BookingError extends Error {
+  constructor(message, { taken = false } = {}) {
+    super(message);
+    this.taken = taken;
+  }
+}
+
+/** Hier tippt die Kundschaft selbst: dann gilt ihre Sprache auch fuer Bestaetigung und Erinnerung. */
+const OWN_LANGUAGE = new Set(['widget', 'seite', 'website', 'heute', 'kombi', 'blitz', 'retter', 'show']);
 
 export function bookingsOnDate(clientId, date) {
   return all("SELECT start, end FROM bookings WHERE client_id = ? AND date = ? AND status = 'bestaetigt'", clientId, date);
@@ -77,7 +87,7 @@ export function insertBooking(client, input, { source = 'widget', force = false,
       const now = nowInTz(client.timezone);
       const rules = noticeMin === null ? client : { ...client, min_notice_hours: noticeMin / 60 };
       const free = availableSlots(rules, service, date, bookingsOnDate(client.id, date), now);
-      if (!free.includes(start)) throw new BookingError('Dieser Termin ist leider nicht mehr frei. Bitte eine andere Zeit wählen.');
+      if (!free.includes(start)) throw new BookingError('Dieser Termin ist leider nicht mehr frei. Bitte eine andere Zeit wählen.', { taken: true });
     }
     const id = insertRow('bookings', {
       client_id: client.id,
@@ -95,13 +105,16 @@ export function insertBooking(client, input, { source = 'widget', force = false,
       price_cents: priceCents === undefined ? service.price_cents : priceCents,
       gap_id: gapId,
       combo,
+      lang: OWN_LANGUAGE.has(source) && lang() !== 'de' ? lang() : null,
     });
     return get('SELECT * FROM bookings WHERE id = ?', id);
   });
 }
 
-/** Alles, was nach dem Speichern passiert: Protokoll, Live-Ereignis, Workflows, E-Mails, Weiterleitung. */
-export function afterBooking(client, booking, { ms = 0 } = {}) {
+/** Alles, was nach dem Speichern passiert: Protokoll, Live-Ereignis, Workflows, E-Mails, Weiterleitung. Fuer den Betrieb immer deutsch. */
+export const afterBooking = (client, booking, options) => inGerman(() => announce(client, booking, options));
+
+function announce(client, booking, { ms = 0 } = {}) {
   const { date, start, end, source } = booking;
   logEvent('buchung', `${client.name}: ${booking.service_name} am ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
   logExecution('buchung', source, 'ok', ms, null, client.id);
@@ -144,6 +157,50 @@ export function cancelUrl(booking, base = config.baseUrl) {
   return `${base}/storno/${booking.cancel_token}`;
 }
 
+/** Absender unter jeder Nachricht an die Kundschaft */
+export const signature = (client) => [client.name, client.phone ? t`Tel. ${client.phone}` : null];
+/** Zeilen zu einem Brief verbinden; null faellt weg, '' ist eine Leerzeile */
+export const letter = (...lines) => lines.flat().filter((line) => line !== null).join('\n');
+const termin = (b) => t`${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr`;
+
+/** Bestaetigung an die Kundschaft, in ihrer Sprache */
+const confirmation = (client, b) => withLang(b.lang, () => ({
+  subject: t`Terminbestätigung: ${client.name} – ${termin(b)}`,
+  text: letter(
+    t`Hallo ${b.customer_name},`,
+    '',
+    t`vielen Dank für Ihre Buchung bei ${client.name}.`,
+    '',
+    t`Leistung: ${b.service_name}`,
+    t`Termin: ${termin(b)}`,
+    t`Adresse: ${[client.street, [client.postcode, client.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}`,
+    '',
+    t`Falls Sie nicht kommen können, stornieren Sie bitte hier:`,
+    cancelUrl(b),
+    '',
+    t`Bis bald!`,
+    signature(client),
+  ),
+}));
+
+/** Erinnerung am Tag davor, in der Sprache der Kundschaft */
+const reminder = (client, b) => withLang(b.lang, () => ({
+  subject: t`Erinnerung: Ihr Termin bei ${client.name} – ${termin(b)}`,
+  text: letter(
+    t`Hallo ${b.customer_name},`,
+    '',
+    t`wir freuen uns auf Sie!`,
+    '',
+    t(b.service_name),
+    termin(b),
+    '',
+    t`Falls Sie nicht kommen können, sagen Sie bitte hier ab, damit jemand anderes den Termin bekommt:`,
+    cancelUrl(b),
+    '',
+    signature(client),
+  ),
+}));
+
 async function notifyBooking(client, b) {
   const when = `${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr`;
   const rescued = b.source === 'retter' || b.source === 'blitz';
@@ -155,14 +212,7 @@ async function notifyBooking(client, b) {
       replyTo: b.customer_email || undefined,
     });
   }
-  if (b.customer_email) {
-    await sendMail({
-      to: b.customer_email,
-      subject: `Terminbestätigung: ${client.name} – ${when}`,
-      text: `Hallo ${b.customer_name},\n\nvielen Dank für Ihre Buchung bei ${client.name}.\n\nLeistung: ${b.service_name}\nTermin: ${when}\nAdresse: ${[client.street, [client.postcode, client.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}\n\nFalls Sie nicht kommen können, stornieren Sie bitte hier:\n${cancelUrl(b)}\n\nBis bald!\n${client.name}${client.phone ? `\nTel. ${client.phone}` : ''}`,
-      replyTo: client.email || undefined,
-    });
-  }
+  if (b.customer_email) await sendMail({ to: b.customer_email, ...confirmation(client, b), replyTo: client.email || undefined });
   if (isDemoClient(client.id)) return; // Vorfuehrung
   await notifyAdmin(`${rescued ? '💚 Lücke gerettet' : '📅 Neue Buchung'} bei ${client.name}: ${b.service_name}, ${when}`);
 }
@@ -171,7 +221,9 @@ async function notifyBooking(client, b) {
  * Termin absagen. `refill`: soll der Luecken-Retter Ersatz suchen? Sagt die Kundschaft selbst ab, immer –
  * sagt der Betrieb ab (z. B. weil jemand krank ist), nur auf ausdruecklichen Wunsch.
  */
-export function cancelBooking(bookingId, { by = 'admin', refill = by === 'kunde', reason = '' } = {}) {
+export const cancelBooking = (bookingId, options) => inGerman(() => cancel(bookingId, options));
+
+function cancel(bookingId, { by = 'admin', refill = by === 'kunde', reason = '' } = {}) {
   const b = get('SELECT * FROM bookings WHERE id = ?', bookingId);
   if (!b || b.status === 'storniert') return false;
   run("UPDATE bookings SET status = 'storniert' WHERE id = ?", bookingId);
@@ -209,11 +261,7 @@ export async function sendReminders() {
       const minutesUntil = (b.date === now.date ? 0 : 1440) + toMinutes(b.start) - now.minutes;
       if (minutesUntil > 26 * 60 || minutesUntil < 2 * 60) continue;
       run('UPDATE bookings SET reminder_sent = 1 WHERE id = ?', b.id);
-      await sendMail({
-        to: b.customer_email,
-        subject: `Erinnerung: Ihr Termin bei ${client.name} – ${formatDateDE(b.date, { weekday: true })} ${b.start} Uhr`,
-        text: `Hallo ${b.customer_name},\n\nwir freuen uns auf Sie!\n\n${b.service_name}\n${formatDateDE(b.date, { weekday: true })} um ${b.start} Uhr\n\nFalls Sie nicht kommen können, sagen Sie bitte hier ab, damit jemand anderes den Termin bekommt:\n${cancelUrl(b)}\n\n${client.name}${client.phone ? `\nTel. ${client.phone}` : ''}`,
-      });
+      await sendMail({ to: b.customer_email, ...reminder(client, b) });
       sent++;
     }
   }

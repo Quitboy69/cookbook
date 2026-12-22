@@ -3,10 +3,10 @@
  * ("2026-12-17" + "14:30") – so gibt es keine Zeitzonen-Verwirrung.
  */
 
-import { lang, locale } from './i18n.js';
+import { labels, lang, locale } from './i18n.js';
 
 export const WEEKDAY_KEYS = ['so', 'mo', 'di', 'mi', 'do', 'fr', 'sa'];
-export const WEEKDAY_LABELS = { mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' };
+export const WEEKDAY_LABELS = labels({ mo: 'Montag', di: 'Dienstag', mi: 'Mittwoch', do: 'Donnerstag', fr: 'Freitag', sa: 'Samstag', so: 'Sonntag' });
 export const WEEKDAY_ORDER = ['mo', 'di', 'mi', 'do', 'fr', 'sa', 'so'];
 const SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 

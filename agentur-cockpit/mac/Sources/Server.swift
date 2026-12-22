@@ -25,6 +25,7 @@ final class Server {
     private var waiting: [Int: (Result<Message, Error>) -> Void] = [:]
     private var nextId = 1
     private var stopping = false
+    private var gone = DispatchSemaphore(value: 0)
 
     var isRunning: Bool { process?.isRunning ?? false }
 
@@ -41,29 +42,30 @@ final class Server {
         Lines.read(fromChild.fileHandleForReading) { [weak self] line in self?.receive(line) }
         Lines.read(errors.fileHandleForReading) { [weak self] line in self?.onLog(line) }
         let ended: (Process, Int32) -> Void = { [weak self] done, status in self?.finished(child: done, status: status) }
+        let over = DispatchSemaphore(value: 0)
         child.terminationHandler = { done in
+            over.signal()
             let status = done.terminationReason == .uncaughtSignal ? -done.terminationStatus : done.terminationStatus
             DispatchQueue.main.async { ended(done, status) }
         }
         stopping = false
         try child.run()
         process = child
+        gone = over
         input = toChild.fileHandleForWriting
     }
 
-    /// Leitung schliessen: Der Server raeumt auf und endet von selbst. Haengt er, wird er nach kurzer Zeit beendet.
-    func stop(then done: @escaping () -> Void = {}) {
-        guard let child = process, child.isRunning else { return done() }
+    /// Leitung schliessen und warten: Der Server raeumt auf und endet von selbst. Haengt er, wird er nach kurzer Zeit beendet.
+    /// Wartet ohne die Haupt-Warteschlange, denn die kann beim Beenden des Programms schon stehen.
+    func stop() {
+        guard let child = process, child.isRunning else { return }
         stopping = true
         try? input?.close()
         input = nil
-        let deadline = Date().addingTimeInterval(3)
-        func wait() {
-            if !child.isRunning { return done() }
-            if Date() > deadline { child.terminate() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: wait)
+        if gone.wait(timeout: .now() + 3) == .timedOut {
+            child.terminate()
+            _ = gone.wait(timeout: .now() + 1)
         }
-        wait()
     }
 
     func send(_ kind: String, _ data: Message = [:]) {

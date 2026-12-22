@@ -1,4 +1,5 @@
 // Online-Zugang: haelt Schild, Adresse und Einrichtung aktuell und kopiert Adressen.
+import { zeigen } from '/assets/geraet.js';
 import { t } from '/assets/worte.js';
 
 const parts = [...document.querySelectorAll('[data-online]')];
@@ -13,7 +14,10 @@ function show(data) {
     const first = part.dataset.stand === undefined;
     part.dataset.stand = next;
     // Der erste Stand steht schon auf der Seite
-    if (!first || last?.phase !== data.phase) part.innerHTML = next;
+    if (!first || last?.phase !== data.phase) {
+      part.innerHTML = next;
+      zeigen(part);
+    }
   }
 }
 

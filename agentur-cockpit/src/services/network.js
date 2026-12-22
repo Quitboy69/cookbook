@@ -5,6 +5,7 @@ import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { diffDays, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes, weekdayKey } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 import { onLive } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { serviceState } from './billing.js';
@@ -173,7 +174,7 @@ export function comboSuggestions(client, booking, { limit = 3 } = {}) {
     let best = null;
     for (const s of clientServices(partner.id, { onlyActive: true })) {
       const latest = during ? end - walk - s.duration_min : end + AFTER_WINDOW_MIN;
-      const slot = availableSlots(partner, s, booking.date, taken, now).find((t) => toMinutes(t) >= from && toMinutes(t) <= latest);
+      const slot = availableSlots(partner, s, booking.date, taken, now).find((x) => toMinutes(x) >= from && toMinutes(x) <= latest);
       if (slot && (!best || slot < best.slot || (slot === best.slot && (s.price_cents ?? 0) > (best.service.price_cents ?? 0)))) best = { service: s, slot };
     }
     if (!best) continue;
@@ -290,7 +291,7 @@ export function bookCombo({ date, items, ...customer }, { demo = false } = {}) {
       try {
         return { client, booking: insertBooking(client, { ...customer, service_id: i.service_id, date, start: i.start }, { source: 'kombi', combo }) };
       } catch (err) {
-        if (err instanceof BookingError && /nicht mehr frei/.test(err.message)) throw new BookingError(`Bei ${client.name} ist ${i.start} Uhr gerade vergeben worden. Es wurde nichts gebucht – bitte neu planen.`);
+        if (err instanceof BookingError && err.taken) throw new BookingError(t`Bei ${client.name} ist ${i.start} Uhr gerade vergeben worden. Es wurde nichts gebucht – bitte neu planen.`);
         throw err;
       }
     }),

@@ -35,6 +35,7 @@ import { registerPublic } from './routes/public.js';
 import { registerPublicNet } from './routes/public-net.js';
 import { registerRetter } from './routes/admin-retter.js';
 import { registerScan } from './routes/admin-scan.js';
+import { registerWords } from './routes/words.js';
 import { registerShow } from './routes/admin-show.js';
 import { registerSocial } from './routes/admin-social.js';
 import { landingEnabled, registerPublicSite } from './routes/public-site.js';
@@ -67,6 +68,7 @@ export function buildRouter() {
   registerOnline(r);
   registerPwa(r);
   registerClientApp(r);
+  registerWords(r);
 
   // Sprache waehlen (Anmeldung, Einstellungen, Buchungsseiten): merkt sich nur dieses Geraet
   r.get('/sprache/:code', (ctx) => {
@@ -194,6 +196,7 @@ export function createApp() {
 
   return function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
+    if (!UI_PATHS.test(url.pathname)) res.setHeader('Vary', 'Accept-Language, Cookie');
     return withLang(requestLang(req, url), () => respond(req, res, url));
   };
 

@@ -23,8 +23,9 @@ enum SelfTest {
             try? JSONSerialization.data(withJSONObject: ["fehler": bad, "pruefungen": results], options: [.prettyPrinted, .sortedKeys]).write(to: folder.appendingPathComponent("ergebnis.json"))
             NSApp.terminate(nil)
         }
-        // Haengt etwas, endet der Test trotzdem
-        after(170) {
+        // Haengt etwas, endet der Test trotzdem. Eigener Thread, falls der Haupt-Thread steht
+        Thread.detachNewThread {
+            sleep(170)
             print("ABGEBROCHEN nach 170 Sekunden")
             exit(3)
         }

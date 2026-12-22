@@ -9,6 +9,7 @@ import { getSessionId } from '../lib/auth.js';
 import { addDays, diffDays, formatDateDE, isDateString, nowInTz, toMinutes } from '../lib/dates.js';
 import { html, money, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { inGerman, lang, t, tr } from '../lib/i18n.js';
 import { linkBase } from '../lib/lan.js';
 import { BookingError, cancelUrl, createBooking } from '../services/bookings.js';
 import { cityFile } from '../services/city.js';
@@ -17,7 +18,8 @@ import { CATEGORIES } from '../services/leadfinder.js';
 import { CATEGORY_ICONS, bookCombo, comboLinks, dayFeed, dayFull, heuteEnabled, netClients, netName, netShop, planCombo } from '../services/network.js';
 import { bookBlitz, claimOffer, joinWaitlist, leaveWaitlist, offerByToken, offerDeadline, rangeLabel, waitlistEntry } from '../services/retter.js';
 import { getSettings } from '../settings.js';
-import { bookingAnswer, dayWord } from './public.js';
+import { langMenu } from '../views/langmenu.js';
+import { bookingAnswer, dayWord, languageLinks } from './public.js';
 
 export function registerPublicNet(r) {
   r.get('/retten/:token', offerPage);
@@ -27,7 +29,7 @@ export function registerPublicNet(r) {
   r.post('/warteliste/:token', waitlistLeave);
   r.get('/termin/:token.ics', bookingCalendar);
   r.get('/heute', heutePage);
-  r.get('/heute/datenschutz', heutePrivacy);
+  r.get('/heute/datenschutz', (ctx) => inGerman(() => heutePrivacy(ctx)));
   r.get('/heute.webmanifest', heuteManifest);
   r.get('/api/heute', heuteData);
   r.get('/api/heute/stadt', heuteCity);
@@ -39,7 +41,7 @@ export function registerPublicNet(r) {
 
 const jsonScript = (id, data) => raw(`<script type="application/json" id="${id}">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`);
 
-export function netShell({ title, body, description = '', robots = 'noindex', head = '', cls = '', accent = '' }) {
+export function netShell({ title, body, description = '', robots = 'noindex', head = '', cls = '', accent = '', menu = '' }) {
   const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '';
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -47,7 +49,7 @@ export function netShell({ title, body, description = '', robots = 'noindex', he
 <meta name="robots" content="${robots}"><meta name="theme-color" content="#120a26"><meta name="color-scheme" content="dark">
 <link rel="stylesheet" href="/assets/netz.css">${head}
 </head><body class="nz ${cls}" ${color ? raw(`style="--farbe:${color}"`) : ''}>
-${body}
+${menu}${body}
 </body></html>`;
 }
 
@@ -61,7 +63,7 @@ const routeUrl = (c) => `https://www.openstreetmap.org/search?query=${encodeURIC
 function ticket({ shop, date, start, end, service, price, oldPrice = null, extra = '', stamp = '' }) {
   const day = formatDateDE(date, { weekday: true });
   return html`<article class="tk gross">
-    <div class="tk-zeit"><small>${day.slice(0, 2)}</small><strong>${start}</strong><small>${day.slice(4, 10)}</small></div>
+    <div class="tk-zeit"><small>${day.split(',')[0]}</small><strong>${start}</strong><small>${day.slice(-10, -4)}</small></div>
     <div class="tk-was"><h2>${service}</h2><p>${shop}</p><p class="tk-info">${end ? html`bis ${end} Uhr` : ''}${price !== null && price !== undefined ? html` · ${oldPrice && oldPrice > price ? html`<s>${money(oldPrice)}</s> ` : ''}<b>${price === 0 ? 'kostenlos' : money(price)}</b>` : ''}${extra ? html`<br>${extra}` : ''}</p></div>
     ${stamp ? html`<span class="tk-stempel">${stamp}</span>` : ''}</article>`;
 }
@@ -79,7 +81,7 @@ function offerPage(ctx) {
   if (state === 'gebucht') {
     const b = o.booking || {};
     body = html`<p class="nz-marke ok">Geschafft</p><h1>Der Termin gehört Ihnen!</h1>${card('Gebucht')}
-      <p class="nz-text">${entry.email ? 'Die Bestätigung ist per E-Mail unterwegs. ' : ''}${client.name} freut sich auf Sie.</p>
+      <p class="nz-text">${entry.email ? html`Die Bestätigung ist per E-Mail unterwegs.` : ''} ${t`${client.name} freut sich auf Sie.`}</p>
       <div class="nz-knoepfe"><a class="kn" href="/termin/${b.cancel_token}.ics">In den Kalender</a><a class="kn leise" href="${routeUrl(client)}" target="_blank" rel="noopener">Route</a></div>
       <p class="nz-klein"><a href="/storno/${b.cancel_token}">Doch keine Zeit? Hier absagen</a></p>
       ${ctx.query.get('neu') === '1' ? raw('<script type="module">import { konfetti } from "/assets/netz.js"; konfetti();</script>') : ''}`;
@@ -99,7 +101,7 @@ function offerPage(ctx) {
       <p class="nz-text">${entry.status === 'wartet' ? 'Sie bleiben auf der Warteliste. Beim nächsten freien Termin melden wir uns sofort.' : 'Schauen Sie gerne nach einer anderen Zeit.'}</p>
       <div class="nz-knoepfe"><a class="kn" href="/b/${client.slug}#buchen">Andere Zeiten ansehen</a></div>`;
   }
-  sendHtml(ctx.res, netShell({ title: `${client.name} – Termin frei`, cls: 'mitte', accent: client.brand_color, body: html`<main class="nz-karte">${body}</main>` }));
+  sendHtml(ctx.res, netShell({ title: t`${client.name} – Termin frei`, cls: 'mitte', accent: client.brand_color, menu: langMenu(`/retten/${offer.token}`), body: html`<main class="nz-karte">${body}</main>` }));
 }
 
 function offerState(ctx) {
@@ -125,10 +127,11 @@ function waitlistPage(ctx) {
   if (!w) return sendNotFound(ctx.res, 'Dieser Eintrag ist nicht (mehr) vorhanden.');
   const client = get('SELECT * FROM clients WHERE id = ?', w.client_id);
   const waiting = w.status === 'wartet';
-  const text = { wartet: 'Sie stehen auf der Warteliste', gebucht: 'Sie haben einen Termin bekommen', ausgetragen: 'Sie sind ausgetragen', abgelaufen: 'Ihr Zeitraum ist abgelaufen' }[w.status];
+  const text = { wartet: t`Sie stehen auf der Warteliste`, gebucht: t`Sie haben einen Termin bekommen`, ausgetragen: t`Sie sind ausgetragen`, abgelaufen: t`Ihr Zeitraum ist abgelaufen` }[w.status];
   sendHtml(ctx.res, netShell({
-    title: `Warteliste – ${client.name}`,
+    title: t`Warteliste – ${client.name}`,
     cls: 'mitte',
+    menu: langMenu(`/warteliste/${w.token}`),
     accent: client.brand_color,
     body: html`<main class="nz-karte"><p class="nz-marke ${waiting ? '' : 'grau'}">${waiting ? html`<i></i>` : ''}Warteliste</p><h1>${text}</h1>
       <p class="nz-text"><b>${w.service_name}</b><br>${client.name}<br>${rangeLabel(w)}</p>
@@ -175,16 +178,19 @@ function town(shops) {
   if (s.heute_ort) return s.heute_ort;
   const count = {};
   for (const c of shops) if (c.city) count[c.city] = (count[c.city] || 0) + 1;
-  return Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || s.agency_city || 'Ihrer Stadt';
+  return Object.entries(count).sort((a, b) => b[1] - a[1])[0]?.[0] || s.agency_city || t`Ihrer Stadt`;
 }
+
+/** Leistungen und Branche in der Sprache der Seite; Namen von Betrieben bleiben, wie sie sind */
+const inWords = (shop) => (lang() === 'de' ? shop : { ...shop, label: tr(shop.label), services: shop.services.map((s) => ({ ...s, name: tr(s.name) })) });
 
 function feed(ctx, date, demo) {
   const today = nowInTz(getSettings().default_timezone);
   const shops = dayFeed(date, { demo }).map((s) => ({
-    ...s,
-    blitz: s.blitz.map((b) => ({ ...b, left: diffDays(b.date, today.date) * 1440 + toMinutes(b.services[0].best) - today.minutes })),
+    ...inWords(s),
+    blitz: s.blitz.map((b) => ({ ...inWords({ ...b, label: '' }), left: diffDays(b.date, today.date) * 1440 + toMinutes(b.services[0].best) - today.minutes })),
   }));
-  return { date, day: dayWord(date, today.date), now: today.time, shops, full: dayFull(date, { demo }) };
+  return { date, day: dayWord(date, today.date), now: today.time, shops, full: dayFull(date, { demo }).map(inWords) };
 }
 
 function heutePage(ctx) {
@@ -207,20 +213,21 @@ function heutePage(ctx) {
     ort,
     demo: a.demo,
     days: Array.from({ length: 7 }, (_, i) => ({ date: addDays(today, i), label: dayWord(addDays(today, i), today).replace(/,.*$/, '') })),
-    categories: [...new Set(all.map((c) => c.category))].filter((c) => CATEGORIES[c]).map((c) => ({ key: c, icon: CATEGORY_ICONS[c], label: CATEGORIES[c].label.split(/ [/(]/)[0] })),
+    categories: [...new Set(all.map((c) => c.category))].filter((c) => CATEGORIES[c]).map((c) => ({ key: c, icon: CATEGORY_ICONS[c], label: tr(CATEGORIES[c].label).split(/ [/(]/)[0] })),
     open: ctx.query.get('shop') ? { slug: str(ctx.query.get('shop'), 60), service: int(ctx.query.get('service'), 0), start: str(ctx.query.get('start'), 5) } : null,
   };
   const name = netName(s);
   sendHtml(ctx.res, netShell({
-    title: `Heute noch frei in ${ort} – ${name}`,
-    description: `Freie Termine heute in ${ort}: Friseur, Kosmetik, Werkstatt und mehr. Direkt online buchen, ohne Anmeldung.`,
+    title: `${t`Heute noch frei in ${ort}`} – ${name}`,
+    description: t`Freie Termine heute in ${ort}: Friseur, Kosmetik, Werkstatt und mehr. Direkt online buchen, ohne Anmeldung.`,
+    menu: langMenu('/heute'),
     robots: a.preview ? 'noindex' : 'index, follow',
     cls: 'stadt',
-    head: html`<link rel="manifest" href="/heute.webmanifest"><link rel="apple-touch-icon" href="/icons/cockpit-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Heute frei"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta property="og:title" content="Heute noch frei in ${ort}">`,
+    head: html`<link rel="manifest" href="/heute.webmanifest"><link rel="apple-touch-icon" href="/icons/cockpit-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Heute frei"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta property="og:title" content="${t`Heute noch frei in ${ort}`}">${a.preview ? '' : languageLinks(`${config.baseUrl}/heute`)}`,
     body: html`${a.preview ? html`<p class="nz-vorschau">Vorschau – nur du siehst diese Seite. <a href="/admin/einstellungen#heute">Freischalten</a></p>` : ''}
 <header class="st-kopf"><canvas id="stadt" aria-hidden="true"></canvas><div class="st-schleier"></div>
   <div class="st-oben"><strong>${name}</strong><span class="st-live"><i></i><time id="uhr">${data.now}</time></span></div>
-  <div class="st-titel"><h1><span id="tagwort">${data.day}</span> noch frei<br>in ${ort}</h1><p id="zahl"></p></div>
+  <div class="st-titel"><h1><span id="tagwort">${data.day}</span> <span>noch frei<br>in ${ort}</span></h1><p id="zahl"></p></div>
   <small class="st-quelle"><a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small></header>
 <main class="st-main">
   <nav class="st-tage" id="tage" aria-label="Tag"></nav>
@@ -237,7 +244,9 @@ ${jsonScript('daten', data)}<script type="module" src="/assets/heute.js"></scrip
   }));
 }
 
-const json = (ctx, data, status = 200) => sendJson(ctx.res, data, status);
+const json = (ctx, data, status = 200) => sendJson(ctx.res, data.error ? { ...data, error: tr(data.error) } : data, status);
+/** Vorschlaege und Plaene: Leistung in der Sprache der Seite */
+const named = (list) => list.map((x) => ({ ...x, service: tr(x.service) }));
 
 function heuteData(ctx) {
   if (!rateLimit(`heute-daten:${clientIp(ctx.req)}`, 120, 60_000)) return json(ctx, { error: 'Zu viele Anfragen – bitte kurz warten.' }, 429);
@@ -266,7 +275,7 @@ function netForm(ctx, action) {
   try {
     json(ctx, action(b, a));
   } catch (err) {
-    if (err instanceof BookingError) return json(ctx, { error: err.message }, 409);
+    if (err instanceof BookingError) return json(ctx, { error: err.message, taken: err.taken }, 409);
     throw err;
   }
 }
@@ -276,7 +285,7 @@ function heuteBook(ctx) {
     const client = netShop(b.slug, { demo: a.demo });
     if (!client) throw new BookingError('Dieser Betrieb ist gerade nicht online buchbar.');
     const booking = b.gap_id ? bookBlitz(client, b) : createBooking(client, b, { source: 'heute' });
-    return { ...bookingAnswer(booking, linkBase(ctx.req)), shop: client.name, calendar: `/termin/${booking.cancel_token}.ics`, route: routeUrl(client), combo: comboLinks(client, booking) };
+    return { ...bookingAnswer(booking, linkBase(ctx.req)), shop: client.name, calendar: `/termin/${booking.cancel_token}.ics`, route: routeUrl(client), combo: named(comboLinks(client, booking)) };
   });
 }
 
@@ -285,7 +294,7 @@ function heutePlan(ctx) {
   if (!a.ok) return json(ctx, { error: 'Nicht verfügbar' }, 404);
   if (!rateLimit(`plan:${clientIp(ctx.req)}`, 60, 60_000)) return json(ctx, { error: 'Zu viele Anfragen – bitte kurz warten.' }, 429);
   try {
-    json(ctx, { plans: planCombo(str(ctx.body.date, 10), ctx.body.picks, { demo: a.demo }) });
+    json(ctx, { plans: planCombo(str(ctx.body.date, 10), ctx.body.picks, { demo: a.demo }).map((p) => ({ ...p, steps: named(p.steps) })) });
   } catch (err) {
     if (err instanceof BookingError) return json(ctx, { error: err.message }, 409);
     throw err;
@@ -306,7 +315,7 @@ function heuteWait(ctx) {
     const today = nowInTz(client.timezone).date;
     const from = isDateString(b.date) && b.date > today ? b.date : today;
     const entry = joinWaitlist(client, { ...b, date_from: from, date_to: addDays(from, int(b.days, 0, { min: 0, max: 60 })) });
-    return { ok: true, service: entry.service_name, range: rangeLabel(entry), mail: Boolean(entry.email) };
+    return { ok: true, service: tr(entry.service_name), range: rangeLabel(entry), mail: Boolean(entry.email) };
   });
 }
 

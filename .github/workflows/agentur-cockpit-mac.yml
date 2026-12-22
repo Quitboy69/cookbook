@@ -2,8 +2,8 @@ name: Agentur-Cockpit Mac-Programm
 
 # Baut das Mac-Programm auf einem echten Mac, startet es und prueft es mit Testdaten.
 # Die Installationsdatei (.dmg) liegt danach als Download beim Lauf.
-# Ausgeliefert wird die Fassung fuer Apple-Chips. Der Lauf auf dem Intel-Mac prueft dieselben Quellen,
-# weil die Rechner mit Apple-Chip oft lange belegt sind.
+# Ausgeliefert wird die Fassung fuer Apple-Chips. Die Rechner mit Apple-Chip sind oft lange belegt: Deshalb prueft
+# auch ein Intel-Mac dieselben Quellen und baut die Fassung fuer Apple-Chips gleich mit.
 on:
   push:
     paths:
@@ -31,7 +31,7 @@ jobs:
           - { rechner: macos-26-intel, name: Intel }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.rechner }}
-    timeout-minutes: 30
+    timeout-minutes: 25
     defaults:
       run:
         working-directory: agentur-cockpit
@@ -57,10 +57,15 @@ jobs:
           path: agentur-cockpit/dist/pruefung
           if-no-files-found: ignore
           retention-days: 7
+      - name: Fuer Apple-Chips bauen
+        if: matrix.name == 'Intel'
+        run: |
+          node mac/bauen.mjs --chip arm64
+          for teil in MacOS/Agentur-Cockpit Helpers/node Helpers/cloudflared; do lipo "dist/mac-arm64/Agentur-Cockpit.app/Contents/$teil" -verify_arch arm64; done
       - uses: actions/upload-artifact@v4
         with:
           name: Agentur-Cockpit-Mac-${{ matrix.name }}
-          path: agentur-cockpit/dist/Agentur-Cockpit-Mac.dmg
+          path: agentur-cockpit/dist/*.dmg
           retention-days: 30
       - name: Tests
         run: npm test

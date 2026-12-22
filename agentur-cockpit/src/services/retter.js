@@ -8,21 +8,22 @@ import { REAL_CLIENTS, all, get, insertRow, logEvent, run } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { addDays, diffDays, formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes, weekdayKey } from '../lib/dates.js';
 import { money } from '../lib/html.js';
+import { inGerman, labels, lang, t, withLang } from '../lib/i18n.js';
 import { publish } from '../lib/live.js';
 import { logExecution } from './automations.js';
 import { serviceState } from './billing.js';
-import { BookingError, bookingHooks, bookingsOnDate, cancelBooking, createBooking, liveClient } from './bookings.js';
+import { BookingError, bookingHooks, bookingsOnDate, cancelBooking, createBooking, letter, liveClient, signature } from './bookings.js';
 import { clientMeta, setClientMeta } from './catalog.js';
 import { clientServices } from './clients.js';
 import { mailConfigured, sendMail } from './notify.js';
 import { availableSlots, closedDateSet, parseHoursJson, parseIntervals } from './slots.js';
 
-export const DAYTIMES = {
+export const DAYTIMES = labels({
   egal: 'egal, wann',
   vormittag: 'vormittags (bis 12 Uhr)',
   nachmittag: 'nachmittags (12 bis 17 Uhr)',
   abend: 'abends (ab 17 Uhr)',
-};
+});
 const DAYTIME_RANGE = { vormittag: [0, 720], nachmittag: [720, 1020], abend: [1020, 1440] };
 
 const WAVE_SIZE = 3;
@@ -197,7 +198,7 @@ export function joinWaitlist(client, input) {
   let id = same?.id;
   if (same) {
     // Schon eingetragen: Zeitraum aktualisieren, Reihenfolge behalten
-    run('UPDATE waitlist SET date_from = ?, date_to = ?, daytime = ?, name = ?, phone = ?, email = COALESCE(?, email) WHERE id = ?', from, to, daytime, name, phone, email || null, id);
+    run('UPDATE waitlist SET date_from = ?, date_to = ?, daytime = ?, name = ?, phone = ?, email = COALESCE(?, email), lang = ? WHERE id = ?', from, to, daytime, name, phone, email || null, lang(), id);
   } else {
     id = insertRow('waitlist', {
       client_id: client.id,
@@ -210,26 +211,38 @@ export function joinWaitlist(client, input) {
       date_to: to,
       daytime,
       token: randomToken(18),
+      lang: lang(),
     });
     logEvent('retter', `${client.name}: neuer Eintrag auf der Warteliste (${service.name})`, { clientId: client.id });
     publish('warteliste', { ...liveClient(client), service: service.name });
   }
   const entry = get('SELECT * FROM waitlist WHERE id = ?', id);
   if (entry.email && !same) {
-    sendMail({
-      to: entry.email,
-      subject: `Sie stehen auf der Warteliste: ${client.name}`,
-      text: `Guten Tag ${entry.name},\n\nSie stehen jetzt auf der Warteliste von ${client.name}:\n\n${service.name}\n${rangeLabel(entry)}\n\nWird ein passender Termin frei, bekommen Sie sofort eine Nachricht mit einem Link. Ein Klick genügt, dann gehört der Termin Ihnen.\n\nWieder austragen: ${waitlistUrl(entry)}\n\n${client.name}${client.phone ? `\nTel. ${client.phone}` : ''}`,
-      replyTo: client.email || undefined,
-    }).catch(() => {});
+    const text = letter(
+      t`Guten Tag ${entry.name},`,
+      '',
+      t`Sie stehen jetzt auf der Warteliste von ${client.name}:`,
+      '',
+      t(service.name),
+      rangeLabel(entry),
+      '',
+      t`Wird ein passender Termin frei, bekommen Sie sofort eine Nachricht mit einem Link. Ein Klick genügt, dann gehört der Termin Ihnen.`,
+      '',
+      t`Wieder austragen: ${waitlistUrl(entry)}`,
+      '',
+      signature(client),
+    );
+    sendMail({ to: entry.email, subject: t`Sie stehen auf der Warteliste: ${client.name}`, text, replyTo: client.email || undefined }).catch(() => {});
   }
   // Ist gerade schon etwas Passendes frei? Dann gleich anbieten.
   for (const gap of openGaps(client.id)) offerTo(client, gap, [entry], cfg, now).catch(() => {});
   return entry;
 }
 
-export const rangeLabel = (w) =>
-  `${w.date_from === w.date_to ? `am ${formatDateDE(w.date_from, { weekday: true })}` : `${formatDateDE(w.date_from, { weekday: true })} bis ${formatDateDE(w.date_to, { weekday: true })}`}, ${DAYTIMES[w.daytime] || DAYTIMES.egal}`;
+export function rangeLabel(w) {
+  const [from, to] = [w.date_from, w.date_to].map((d) => formatDateDE(d, { weekday: true }));
+  return `${from === to ? t`am ${from}` : t`${from} bis ${to}`}, ${t(DAYTIMES[w.daytime] || DAYTIMES.egal)}`;
+}
 
 export const waitlistUrl = (w) => `${config.baseUrl}/warteliste/${w.token}`;
 export const offerUrl = (o) => `${config.baseUrl}/retten/${o.token}`;
@@ -270,12 +283,7 @@ async function offerTo(client, gap, entries, cfg, now) {
   });
   for (const { entry, service, offer } of batch) {
     if (!entry.email) continue;
-    const ok = await sendMail({
-      to: entry.email,
-      subject: `Termin frei geworden: ${client.name} – ${formatDateDE(gap.date, { weekday: true })}, ${offer.start} Uhr`,
-      text: offerText(client, gap, entry, service, offer, cfg),
-      replyTo: client.email || undefined,
-    });
+    const ok = await sendMail({ to: entry.email, ...offerMail(client, gap, entry, service, offer, cfg), replyTo: client.email || undefined });
     if (ok) run('UPDATE offers SET mailed = 1 WHERE id = ?', offer.id);
   }
   return batch.length;
@@ -287,25 +295,32 @@ export function offerDeadline(gap, start, cfg) {
   return m >= 0 ? { date: gap.date, time: fromMinutes(m) } : { date: addDays(gap.date, Math.floor(m / 1440)), time: fromMinutes(((m % 1440) + 1440) % 1440) };
 }
 
-function offerText(client, gap, entry, service, offer, cfg) {
+/** Nachricht an jemanden von der Warteliste, in dessen Sprache */
+const offerMail = (client, gap, entry, service, offer, cfg) => withLang(entry.lang, () => {
   const until = offerDeadline(gap, offer.start, cfg);
-  return `Guten Tag ${entry.name},
-
-bei ${client.name} ist gerade ein Termin frei geworden – und Sie stehen auf der Warteliste:
-
-${service.name}
-${formatDateDE(gap.date, { weekday: true })}, ${offer.start} Uhr
-
-Ein Klick genügt, dann gehört der Termin Ihnen:
-${offerUrl(offer)}
-
-Wer zuerst zusagt, bekommt ihn. Möglich bis ${formatDateDE(until.date, { weekday: true })}, ${until.time} Uhr.
-
-Passt nicht? Dann können Sie diese Nachricht einfach löschen – Sie bleiben auf der Warteliste.
-Von der Warteliste austragen: ${waitlistUrl(entry)}
-
-${client.name}${client.phone ? `\nTel. ${client.phone}` : ''}`;
-}
+  const day = (d) => formatDateDE(d, { weekday: true });
+  return {
+    subject: t`Termin frei geworden: ${client.name} – ${day(gap.date)}, ${offer.start} Uhr`,
+    text: letter(
+      t`Guten Tag ${entry.name},`,
+      '',
+      t`bei ${client.name} ist gerade ein Termin frei geworden – und Sie stehen auf der Warteliste:`,
+      '',
+      t(service.name),
+      t`${day(gap.date)}, ${offer.start} Uhr`,
+      '',
+      t`Ein Klick genügt, dann gehört der Termin Ihnen:`,
+      offerUrl(offer),
+      '',
+      t`Wer zuerst zusagt, bekommt ihn. Möglich bis ${day(until.date)}, ${until.time} Uhr.`,
+      '',
+      t`Passt nicht? Dann können Sie diese Nachricht einfach löschen – Sie bleiben auf der Warteliste.`,
+      t`Von der Warteliste austragen: ${waitlistUrl(entry)}`,
+      '',
+      signature(client),
+    ),
+  };
+});
 
 /** Naechste Welle: erst die ersten drei, dann alle, zuletzt oeffentlich. */
 export async function runWave(gapId, nowMs = Date.now()) {
@@ -383,7 +398,7 @@ export function claimOffer(token, { releaseLater = false } = {}) {
   run("UPDATE waitlist SET status = 'gebucht', booking_id = ? WHERE id = ?", booking.id, o.entry.id);
   rescued(o.client, booking);
   if (releaseLater && o.later) {
-    cancelBooking(o.later.id, { by: 'kunde', reason: `Der Termin wurde auf ${formatDateDE(booking.date, { weekday: true })}, ${booking.start} Uhr vorverlegt.` });
+    cancelBooking(o.later.id, { by: 'kunde', reason: inGerman(() => `Der Termin wurde auf ${formatDateDE(booking.date, { weekday: true })}, ${booking.start} Uhr vorverlegt.`) });
   }
   return booking;
 }
@@ -444,7 +459,7 @@ export function bookBlitz(client, input) {
   const service = get('SELECT * FROM services WHERE id = ? AND client_id = ? AND active = 1', Number(input.service_id), client.id);
   const now = nowInTz(client.timezone);
   if (!gap || !service || !cfg.on || !startsIn(client, service, gap, cfg, now).includes(String(input.start))) {
-    throw new BookingError('Dieser Blitz-Termin ist leider schon vergeben. Bitte eine andere Zeit wählen.');
+    throw new BookingError('Dieser Blitz-Termin ist leider schon vergeben. Bitte eine andere Zeit wählen.', { taken: true });
   }
   const price = blitzPrice(service.price_cents, cfg.percent);
   const booking = createBooking(
@@ -616,6 +631,6 @@ export function waNumber(phone, tz) {
 function whatsappLink(client, gap, offer) {
   const number = waNumber(offer.phone, client.timezone);
   if (!number || offer.status !== 'offen') return null;
-  const text = `Guten Tag ${offer.name}, bei ${client.name} ist ein Termin frei geworden: ${offer.service_label}, ${formatDateDE(gap.date, { weekday: true })} um ${offer.start} Uhr. Mit einem Klick gehört er Ihnen: ${offerUrl(offer)}`;
+  const text = withLang(offer.lang, () => t`Guten Tag ${offer.name}, bei ${client.name} ist ein Termin frei geworden: ${offer.service_label}, ${formatDateDE(gap.date, { weekday: true })} um ${offer.start} Uhr. Mit einem Klick gehört er Ihnen: ${offerUrl(offer)}`);
   return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

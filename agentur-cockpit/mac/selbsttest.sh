@@ -21,4 +21,6 @@ done
 wait $pid; ende=$?
 echo "--- Protokoll"; tail -60 "$aus/protokoll.txt"
 echo "--- Ende mit $ende"
+# Mit dem Programm muss auch sein Server zu Ende sein
+if curl -s -m 2 -o /dev/null http://127.0.0.1:34400/health; then echo "FEHLER Der Server laeuft noch"; ende=4; fi
 [ $ende -eq 0 ] && [ -f "$aus/ergebnis.json" ] && grep -q '"fehler" : 0' "$aus/ergebnis.json"

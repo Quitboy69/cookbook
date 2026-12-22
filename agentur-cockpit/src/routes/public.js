@@ -1,8 +1,9 @@
 import { config } from '../config.js';
 import { all, get, isDemoClient, logEvent } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, diffDays, formatDateDE, formatDayShort, isDateString, nowInTz } from '../lib/dates.js';
-import { html, money, textToHtml } from '../lib/html.js';
+import { html, money, raw, textToHtml } from '../lib/html.js';
 import { clientIp, CORS_HEADERS, int, rateLimit, readBody, send, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
+import { LANGS, inGerman, lang, t, tr } from '../lib/i18n.js';
 import { linkBase } from '../lib/lan.js';
 import { aiEnabled, aiKind, answerQuestion } from '../services/ai.js';
 import { serviceState } from '../services/billing.js';
@@ -17,6 +18,8 @@ import { handleStripeEvent, verifyStripeSignature } from '../services/stripe.js'
 import { comboLinks } from '../services/network.js';
 import { availableSlots, parseHoursJson, upcomingDays } from '../services/slots.js';
 import { getSettings } from '../settings.js';
+import { langMenu } from '../views/langmenu.js';
+import { browserTexts } from './words.js';
 
 export function registerPublic(r) {
   r.options('/api/w/*', (ctx) => send(ctx.res, 204, '', CORS_HEADERS));
@@ -28,8 +31,9 @@ export function registerPublic(r) {
   r.post('/api/w/:key/warteliste', widgetWaitlist);
   r.post('/api/w/:key/frage', widgetQuestion);
   r.get('/b/:slug', bookingPage);
-  r.get('/b/:slug/impressum', imprintPage);
-  r.get('/b/:slug/datenschutz', privacyPage);
+  // Rechtstexte gelten in der deutschen Fassung
+  r.get('/b/:slug/impressum', (ctx) => inGerman(() => imprintPage(ctx)));
+  r.get('/b/:slug/datenschutz', (ctx) => inGerman(() => privacyPage(ctx)));
   r.get('/storno/:token', cancelPage);
   r.post('/storno/:token', cancelConfirm);
   r.get('/kalender/:token.ics', calendarFeed);
@@ -37,7 +41,7 @@ export function registerPublic(r) {
   r.get('/health', (ctx) => sendJson(ctx.res, { ok: true, app: 'agentur-cockpit' }));
 }
 
-const json = (ctx, data, status = 200) => sendJson(ctx.res, data, status, CORS_HEADERS);
+const json = (ctx, data, status = 200) => sendJson(ctx.res, data.error ? { ...data, error: tr(data.error) } : data, status, CORS_HEADERS);
 
 function clientByKey(key) {
   return get('SELECT * FROM clients WHERE bot_key = ?', String(key));
@@ -72,20 +76,23 @@ function widgetConfig(ctx) {
   const client = clientByKey(ctx.params.key);
   if (!client) return json(ctx, { active: false }, 404);
   const st = serviceState(client);
-  if (!st.running) return json(ctx, { active: false, name: client.name, phone: client.phone || null });
+  // Sprache des Assistenten: seine Texte kommen gleich mit
+  const words = { lang: lang(), rtl: Boolean(LANGS[lang()].rtl), langs: Object.entries(LANGS).map(([code, l]) => [code, l.name]), texts: browserTexts('widget') };
+  if (!st.running) return json(ctx, { active: false, name: client.name, phone: client.phone || null, ...words });
   const s = getSettings();
   const services = clientServices(client.id, { onlyActive: true });
   const base = linkBase(ctx.req);
   json(ctx, {
     active: true,
+    ...words,
     demo: st.status === 'test',
     name: client.name,
     phone: client.phone || null,
     address: address(client),
     color: client.brand_color,
-    greeting: client.greeting || `Hallo! Willkommen bei ${client.name}.`,
+    greeting: client.greeting ? tr(client.greeting) : t`Hallo! Willkommen bei ${client.name}.`,
     hours: hoursSummary(client),
-    services: services.map((sv) => ({ id: sv.id, name: sv.name, duration: sv.duration_min, price: sv.price_cents, description: sv.description || '' })),
+    services: services.map((sv) => ({ id: sv.id, name: tr(sv.name), duration: sv.duration_min, price: sv.price_cents, description: sv.description || '' })),
     privacyUrl: client.privacy_url || `${base}/b/${client.slug}/datenschutz`,
     pageUrl: `${base}/b/${client.slug}`,
     branding: s.widget_branding === '1' ? { name: s.agency_name, url: s.agency_website || null } : null,
@@ -98,7 +105,7 @@ function widgetConfig(ctx) {
 /** "Heute", "Morgen" oder "Do, 17.12." */
 export function dayWord(date, today) {
   const d = diffDays(date, today);
-  return d === 0 ? 'Heute' : d === 1 ? 'Morgen' : formatDateDE(date, { weekday: true }).slice(0, -4);
+  return d === 0 ? t`Heute` : d === 1 ? t`Morgen` : formatDateDE(date, { weekday: true }).slice(0, -4);
 }
 
 /** Kurzfristig frei gewordene Termine – je Luecke die passendste Leistung. */
@@ -106,7 +113,7 @@ function blitzForWidget(client) {
   const today = nowInTz(client.timezone).date;
   return blitzOffers(client, { limit: 3 }).map((b) => {
     const s = b.services[0];
-    return { gap: b.gapId, date: b.date, label: formatDateDE(b.date, { weekday: true }), day: dayWord(b.date, today), start: s.best, service: s.id, name: s.name, duration: s.duration, price: s.price, blitzPrice: s.blitzPrice, extra: b.extra };
+    return { gap: b.gapId, date: b.date, label: formatDateDE(b.date, { weekday: true }), day: dayWord(b.date, today), start: s.best, service: s.id, name: tr(s.name), duration: s.duration, price: s.price, blitzPrice: s.blitzPrice, extra: b.extra };
   });
 }
 
@@ -140,7 +147,7 @@ function widgetSlots(ctx) {
 export const bookingAnswer = (booking, base) => ({
   ok: true,
   booking: {
-    service: booking.service_name,
+    service: tr(booking.service_name),
     date: booking.date,
     label: formatDateDE(booking.date, { weekday: true }),
     start: booking.start,
@@ -159,13 +166,13 @@ function widgetForm(ctx, action) {
   try {
     json(ctx, action(client, b));
   } catch (err) {
-    if (err instanceof BookingError) return json(ctx, { error: err.message }, 409);
+    if (err instanceof BookingError) return json(ctx, { error: err.message, taken: err.taken }, 409);
     throw err;
   }
 }
 
 /** Antwort samt passender freier Termine in der Naehe (nur wenn der Betrieb im Stadt-Netzwerk mitmacht). */
-const withCombo = (ctx, client, booking) => ({ ...bookingAnswer(booking, linkBase(ctx.req)), combo: comboLinks(client, booking) });
+const withCombo = (ctx, client, booking) => ({ ...bookingAnswer(booking, linkBase(ctx.req)), combo: comboLinks(client, booking).map((c) => ({ ...c, service: tr(c.service) })) });
 
 function widgetBook(ctx) {
   widgetForm(ctx, (client, b) => withCombo(ctx, client, createBooking(client, b, { source: b.source === 'seite' ? 'seite' : 'widget' })));
@@ -179,7 +186,7 @@ function widgetWaitlist(ctx) {
   widgetForm(ctx, (client, b) => {
     const today = nowInTz(client.timezone).date;
     const entry = joinWaitlist(client, { ...b, date_from: today, date_to: addDays(today, int(b.days, 14, { min: 1, max: 90 })) });
-    return { ok: true, service: entry.service_name, range: rangeLabel(entry), mail: Boolean(entry.email) };
+    return { ok: true, service: tr(entry.service_name), range: rangeLabel(entry), mail: Boolean(entry.email) };
   });
 }
 
@@ -196,22 +203,25 @@ async function widgetQuestion(ctx) {
 // ---------------------------------------------------------------------------
 // Buchungsseite (Mini-Website fuer den Kunden)
 // ---------------------------------------------------------------------------
-function publicShell(client, { title, body, robots = 'index', cls = '' }) {
+function publicShell(client, { title, body, robots = 'index', cls = '', menu = '', head = '' }) {
   const color = /^#[0-9a-f]{6}$/i.test(client.brand_color || '') ? client.brand_color : '#4f46e5';
   return html`<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<meta name="description" content="${`${client.name}${client.city ? ` in ${client.city}` : ''} – Termin online buchen.`}">
+<meta name="description" content="${`${client.name}${client.city ? `, ${client.city}` : ''} – ${t`Termin online buchen`}`}">
 <meta name="robots" content="${robots}">
-<meta property="og:title" content="${client.name} – Termin online buchen">
-<link rel="stylesheet" href="/assets/public.css">
+<meta property="og:title" content="${title}">
+<link rel="stylesheet" href="/assets/public.css">${head}
 </head><body class="${cls}" style="--brand:${color}">
-${body}
+${menu}${body}
 <footer class="pfoot">
   <a href="/b/${client.slug}">Start</a> · <a href="/b/${client.slug}/impressum">Impressum</a> · <a href="${client.privacy_url || `/b/${client.slug}/datenschutz`}">Datenschutz</a>
 </footer>
 </body></html>`;
 }
+
+/** Suchmaschinen zeigen jeder Person die Seite in ihrer Sprache */
+export const languageLinks = (url) => raw(Object.keys(LANGS).map((code) => `<link rel="alternate" hreflang="${code}" href="${url}?lang=${code}">`).join(''));
 
 function bookingPage(ctx) {
   const client = get('SELECT * FROM clients WHERE slug = ?', ctx.params.slug);
@@ -232,9 +242,10 @@ function bookingPage(ctx) {
   }
 
   const demo = isDemoClient(client.id);
+  const kind = CATEGORIES[client.category]?.label || '';
   const body = html`${demo ? html`<p class="demo-hinweis">Vorführung: Alle Buchungen hier sind Beispiele.</p>` : ''}
   <header class="hero">
-    <p class="cat">${CATEGORIES[client.category]?.label || ''}${client.city ? ` in ${client.city}` : ''}</p>
+    <p class="cat">${kind && client.city ? t`${kind} in ${client.city}` : kind || client.city}</p>
     <h1>${client.name}</h1>
     ${client.about ? html`<p class="about">${client.about}</p>` : ''}
     <div class="hero-actions">
@@ -260,8 +271,8 @@ function bookingPage(ctx) {
       </section>
     </div>
   </main>
-  <script src="/widget.js" data-key="${client.bot_key}" data-inline="#widget-inline" data-source="seite" async></script>`;
-  sendHtml(ctx.res, publicShell(client, { title: `${client.name} – Termin online buchen`, body, robots: demo ? 'noindex, nofollow' : 'index', cls: demo && ctx.query.get('buehne') ? 'kompakt' : '' }));
+  <script src="/widget.js" data-key="${client.bot_key}" data-inline="#widget-inline" data-source="seite" data-lang="${lang()}" async></script>`;
+  sendHtml(ctx.res, publicShell(client, { title: t`${client.name} – Termin online buchen`, body, menu: langMenu(`/b/${client.slug}`), head: demo ? '' : languageLinks(`${config.baseUrl}/b/${client.slug}`), robots: demo ? 'noindex, nofollow' : 'index', cls: demo && ctx.query.get('buehne') ? 'kompakt' : '' }));
 }
 
 function imprintPage(ctx) {
@@ -315,10 +326,10 @@ function privacyPage(ctx) {
 // ---------------------------------------------------------------------------
 // Storno-Link fuer Endkund:innen
 // ---------------------------------------------------------------------------
-function cancelShell(title, inner) {
+function cancelShell(title, inner, menu = '') {
   return html`<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex"><title>${title}</title><link rel="stylesheet" href="/assets/public.css"></head>
-<body><main class="pmain narrow"><section class="pcard">${inner}</section></main></body></html>`;
+<body>${menu}<main class="pmain narrow"><section class="pcard">${inner}</section></main></body></html>`;
 }
 
 function cancelPage(ctx) {
@@ -335,7 +346,7 @@ function cancelPage(ctx) {
     inner = html`<h1>Termin stornieren?</h1>${info}
       <form method="post"><button class="pbtn danger">Ja, Termin stornieren</button></form>
       ${client.phone ? html`<p class="small">Oder rufen Sie an: <a href="tel:${client.phone}">${client.phone}</a></p>` : ''}`;
-  sendHtml(ctx.res, cancelShell('Termin stornieren', inner));
+  sendHtml(ctx.res, cancelShell('Termin stornieren', inner, langMenu(`/storno/${b.cancel_token}`)));
 }
 
 function cancelConfirm(ctx) {
@@ -357,12 +368,12 @@ function cancelConfirm(ctx) {
 function calendarFeed(ctx) {
   const client = get('SELECT * FROM clients WHERE calendar_token = ?', ctx.params.token);
   if (!client) return send(ctx.res, 404, 'Nicht gefunden', { 'Content-Type': 'text/plain; charset=utf-8' });
-  const t = nowInTz(client.timezone).date;
+  const now = nowInTz(client.timezone).date;
   const bookings = all(
     'SELECT * FROM bookings WHERE client_id = ? AND anonymized = 0 AND date BETWEEN ? AND ? ORDER BY date, start',
     client.id,
-    addDays(t, -60),
-    addDays(t, 400),
+    addDays(now, -60),
+    addDays(now, 400),
   );
   let host = 'agentur-cockpit';
   try {

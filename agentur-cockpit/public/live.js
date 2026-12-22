@@ -2,6 +2,7 @@
 import { klang } from '/assets/klang.js';
 import '/assets/geraet.js';
 import { el, price } from '/assets/netz.js';
+import { t } from '/assets/worte.js';
 
 const cfg = JSON.parse(document.getElementById('cockpit')?.textContent || '{"pages":[]}');
 const root = document.documentElement;
@@ -103,23 +104,24 @@ onEvent((e) => { if (soundOn()) klang(e.type); });
 
 // ---------------------------------------------------------------- Schnellsuche
 let box = null;
-const plain = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const plain = (text) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 function build() {
-  const field = el('input', { type: 'search', placeholder: 'Kunde, Lead, Bereich oder Aktion …', 'aria-label': 'Suchen', autocomplete: 'off', spellcheck: 'false' });
+  const field = el('input', { type: 'search', placeholder: t('Kunde, Lead, Bereich oder Aktion …'), 'aria-label': t('Suchen'), autocomplete: 'off', spellcheck: 'false' });
   const list = el('div', { class: 'treffer', role: 'listbox' });
-  box = el('dialog', { class: 'palette', 'aria-label': 'Schnellsuche' }, field, list);
+  box = el('dialog', { class: 'palette', 'aria-label': t('Schnellsuche') }, field, list);
   document.body.append(box);
   let items = [];
   let active = 0;
   let ticket = 0;
 
+  const actions = t('Aktionen');
   const local = [
-    { group: 'Aktionen', title: 'Vorführung starten', sub: 'Live-Show beim Kunden', url: '/admin/show' },
+    { group: actions, title: t('Vorführung starten'), sub: t('Live-Show beim Kunden'), url: '/admin/show' },
     ...cfg.pages,
-    { group: 'Aktionen', title: 'Hell oder dunkel', sub: 'Design wechseln', run: () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; store.set('theme', root.dataset.theme); } },
-    { group: 'Aktionen', title: 'Diskret-Modus', sub: 'Namen und Beträge verstecken oder zeigen', run: () => setDiscreet(!discreet()) },
-    { group: 'Aktionen', title: 'Ton', sub: 'Klang bei neuen Buchungen ein oder aus', run: () => { setSound(!soundOn()); toast({ title: soundOn() ? 'Ton ist an' : 'Ton ist aus' }); } },
+    { group: actions, title: t('Hell oder dunkel'), sub: t('Design wechseln'), run: () => { root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'; store.set('theme', root.dataset.theme); } },
+    { group: actions, title: t('Diskret-Modus'), sub: t('Namen und Beträge verstecken oder zeigen'), run: () => setDiscreet(!discreet()) },
+    { group: actions, title: t('Ton'), sub: t('Klang bei neuen Buchungen ein oder aus'), run: () => { setSound(!soundOn()); toast({ title: soundOn() ? t('Ton ist an') : t('Ton ist aus') }); } },
   ];
   const go = (item) => {
     if (!item) return;
@@ -136,7 +138,7 @@ function build() {
       if (item.group === group) return [row];
       group = item.group;
       return [el('p', {}, group), row];
-    }), hits.length ? '' : el('p', { class: 'nix' }, 'Nichts gefunden.'));
+    }), hits.length ? '' : el('p', { class: 'nix' }, t('Nichts gefunden.')));
   }
   function mark(i) {
     active = i;
@@ -145,7 +147,7 @@ function build() {
   function find() {
     const words = plain(field.value).split(/\s+/).filter(Boolean);
     const hits = local.filter((x) => words.every((w) => plain(`${x.title} ${x.sub || ''}`).includes(w)));
-    const near = words.length ? hits.slice(0, 7) : [...hits.filter((x) => x.group === 'Aktionen'), ...hits.filter((x) => x.group !== 'Aktionen')];
+    const near = words.length ? hits.slice(0, 7) : [...hits.filter((x) => x.group === actions), ...hits.filter((x) => x.group !== actions)];
     active = 0;
     show(near);
     const mine = ++ticket;
@@ -185,7 +187,7 @@ addEventListener('keydown', (e) => {
     palette();
   }
 });
-document.querySelectorAll('[data-taste]').forEach((k) => { k.textContent = mac ? '⌘K' : 'Strg K'; });
+document.querySelectorAll('[data-taste]').forEach((k) => { k.textContent = mac ? '⌘K' : t('Strg K'); });
 document.querySelectorAll('[data-suche]').forEach((b) => b.addEventListener('click', palette));
 
 // Fuer das Mac- und Windows-Programm (Tastenkuerzel aus dem Menue)

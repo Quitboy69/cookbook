@@ -2,6 +2,7 @@
 import { mountCity } from '/assets/city.js';
 import { el, price } from '/assets/netz.js';
 import { amount, discreet, onEvent, setDiscreet, setSound, soundOn } from '/assets/live.js';
+import { count, t } from '/assets/worte.js';
 
 const state = JSON.parse(document.getElementById('puls-daten').textContent);
 const desk = document.body.dataset.modus === 'tisch'; // Schreibtischhintergrund: nur Stadt und Karte
@@ -16,7 +17,7 @@ let showLeads = desk ? false : full ? saved('puls-leads', '0') === '1' : true;
 let guided = desk || saved('puls-regie', '1') === '1';
 
 // ---------------------------------------------------------------- Stadt
-const label = (s) => (discreet() ? s.category || 'Betrieb' : s.name);
+const label = (s) => (discreet() ? s.category || t('Betrieb') : s.name);
 const markers = () => shops.filter((s) => s.lat !== null).map((s) => ({ id: s.id, lat: s.lat, lon: s.lon, color: s.color, icon: s.icon, label: label(s), dim: !s.running, big: s.gaps > 0 }));
 const lights = () => (showLeads ? state.leads.map((l) => ({ ...l, id: `l${l.id}`, lead: l, color: l.checked || !l.site ? COLORS.hot : l.score >= 60 ? COLORS.warm : COLORS.cold, power: 0.28 + Math.min(1, l.score / 100) * 0.5, height: 22 + l.score * 0.35 })) : []);
 
@@ -84,7 +85,7 @@ setInterval(() => { if (!document.hidden) refresh(); }, 60_000);
 const feed = $('feed');
 const ago = (at) => {
   const min = Math.round((Date.now() - at) / 60_000);
-  return min < 1 ? 'gerade eben' : min < 60 ? `vor ${min} Min.` : min < 1440 ? `vor ${Math.round(min / 60)} Std.` : min < 2880 ? 'gestern' : `vor ${Math.round(min / 1440)} Tagen`;
+  return min < 1 ? t('gerade eben') : min < 60 ? t`vor ${min} Min.` : min < 1440 ? t`vor ${Math.round(min / 60)} Std.` : min < 2880 ? t('gestern') : t`vor ${Math.round(min / 1440)} Tagen`;
 };
 let events = state.feed;
 function entry(e) {
@@ -95,10 +96,10 @@ function entry(e) {
 function list() {
   if (!feed) return;
   feed.replaceChildren(...events.slice(0, full ? 7 : 5).map(entry));
-  if (!events.length) feed.append(el('p', { class: 'leer' }, 'Sobald jemand bucht, leuchtet es hier auf.'));
+  if (!events.length) feed.append(el('p', { class: 'leer' }, t('Sobald jemand bucht, leuchtet es hier auf.')));
 }
 list();
-setInterval(() => document.querySelectorAll('[data-at]').forEach((t) => { t.textContent = ago(Number(t.dataset.at)); }), 30_000);
+setInterval(() => document.querySelectorAll('[data-at]').forEach((node) => { node.textContent = ago(Number(node.dataset.at)); }), 30_000);
 addEventListener('diskret', () => { list(); redraw(); buttons(); hideCard(); });
 
 onEvent((e) => {
@@ -111,7 +112,7 @@ onEvent((e) => {
     while (feed.children.length > (full ? 7 : 5)) feed.lastElementChild.remove();
   }
   const shop = shops.find((s) => s.id === e.clientId);
-  const text = discreet() ? '' : amount(e) || (e.type === 'luecke' ? 'Ersatz gesucht' : '');
+  const text = discreet() ? '' : amount(e) || (e.type === 'luecke' ? t('Ersatz gesucht') : '');
   const light = () => city?.pulse({ id: e.clientId, kind: e.type, color: e.type === 'interessent' ? '#73b2ff' : undefined, text, power: e.type === 'gerettet' || e.type === 'zahlung' ? 1.35 : 1 });
   // Im Vollbild fliegt die Kamera zum Betrieb, bevor es dort aufleuchtet
   if (full && guided && city && shop?.lat && !touched()) {
@@ -134,16 +135,16 @@ function card(s, event = null) {
   const n = s.today.length;
   box.style.setProperty('--m', s.color);
   box.replaceChildren(el('span', { class: 'zeichen', 'aria-hidden': 'true' }, s.icon), el('div', {}, el('h2', {}, event ? [event.title, discreet() ? '' : amount(event)].filter(Boolean).join(' ') : label(s)), event ? el('p', {}, [label(s), event.text].filter(Boolean).join(' · ')) : null,
-    el('p', {}, [n ? `${n} ${n === 1 ? 'Termin' : 'Termine'} heute` : 'Heute noch keine Termine', s.next ? `nächster um ${s.next}` : '', s.waiting ? `${s.waiting} auf der Warteliste` : '', s.running ? '' : 'pausiert'].filter(Boolean).join(' · ')),
-    discreet() || desk ? null : el('a', { href: `/admin/kunden/${s.id}` }, 'Öffnen')));
+    el('p', {}, [n ? count(n, 'Termin heute', 'Termine heute') : t('Heute noch keine Termine'), s.next ? t`nächster um ${s.next}` : '', s.waiting ? t`${s.waiting} auf der Warteliste` : '', s.running ? '' : t('pausiert')].filter(Boolean).join(' · ')),
+    discreet() || desk ? null : el('a', { href: `/admin/kunden/${s.id}` }, t('Öffnen'))));
   box.hidden = false;
 }
 function leadCard(l) {
   if (!box) return void (location.href = `/admin/leads/${l.id}`);
   box.style.setProperty('--m', COLORS.hot);
   box.replaceChildren(el('span', { class: 'zeichen', 'aria-hidden': 'true' }, l.icon), el('div', {}, el('h2', {}, l.name),
-    el('p', {}, [l.street, l.site ? '' : 'keine Website', l.checked ? 'keine Online-Buchung' : '', l.score ? `Chance ${l.score}` : ''].filter(Boolean).join(' · ')),
-    el('a', { href: `/admin/leads/${l.id}` }, 'Lead öffnen'), el('a', { href: `/admin/show/neu?lead=${l.id}` }, 'Vorführen')));
+    el('p', {}, [l.street, l.site ? '' : t('keine Website'), l.checked ? t('keine Online-Buchung') : '', l.score ? t`Chance ${l.score}` : ''].filter(Boolean).join(' · ')),
+    el('a', { href: `/admin/leads/${l.id}` }, t('Lead öffnen')), el('a', { href: `/admin/show/neu?lead=${l.id}` }, t('Vorführen'))));
   box.hidden = false;
 }
 function pick(s) {
@@ -185,7 +186,7 @@ if (full) {
 
 // ---------------------------------------------------------------- Tagesband
 const holder = $('band');
-const minutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 function band(time) {
   if (!holder) return;
   const rows = shops.filter((s) => s.today.length).slice(0, 12);

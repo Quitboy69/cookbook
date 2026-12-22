@@ -399,6 +399,8 @@ function migrate(db) {
   addColumn('bookings', 'gap_id', 'INTEGER'); // gerettete Luecke
   addColumn('bookings', 'combo', 'TEXT'); // gemeinsame Kennung von Kombi-Terminen (ohne Bezug zum anderen Betrieb)
   addColumn('products', 'hint', 'TEXT'); // Notiz nur fuer die Agentur
+  addColumn('bookings', 'lang', 'TEXT'); // Sprache der Kundschaft fuer Bestaetigung und Erinnerung
+  addColumn('waitlist', 'lang', 'TEXT');
   addColumn('quotes', 'signed_name', 'TEXT');
   addColumn('quotes', 'signature', 'TEXT'); // Unterschrift als SVG-Pfad
   addColumn('quotes', 'signed_at', 'TEXT');

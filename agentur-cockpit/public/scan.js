@@ -1,8 +1,9 @@
 // Einlesen: Foto der Preisliste (ueber das Mac- oder Windows-Programm) oder kopierter Text -> Leistungen, Oeffnungszeiten, Kontakt.
 // Links liegt die Vorlage, rechts druckt sich das Ergebnis als Bon aus und laesst sich vor dem Uebernehmen aendern.
 import { klang } from '/assets/klang.js';
+import { ruf, zeigen } from '/assets/geraet.js';
 import { el } from '/assets/netz.js';
-import { t } from '/assets/worte.js';
+import { labels, t } from '/assets/worte.js';
 
 const cfg = JSON.parse(document.getElementById('cockpit').textContent);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -10,8 +11,8 @@ const pause = (ms) => new Promise((r) => { setTimeout(r, still ? 0 : ms); });
 const euro = (cents) => (cents === null ? '' : (cents / 100).toFixed(2).replace('.', ','));
 const cents = (text) => { const n = Number(String(text).replace(/[^\d.,]/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.')); return String(text).trim() && Number.isFinite(n) ? Math.round(n * 100) : null; };
 const touch = matchMedia('(pointer: coarse)').matches;
-const DAYS = { mo: 'Mo', di: 'Di', mi: 'Mi', do: 'Do', fr: 'Fr', sa: 'Sa', so: 'So' };
-const CONTACT = { name: 'Name', phone: 'Telefon', email: 'E-Mail', website: 'Website', street: 'Straße & Nr.', postcode: 'PLZ', city: 'Ort' };
+const DAYS = labels({ mo: 'Mo', di: 'Di', mi: 'Mi', do: 'Do', fr: 'Fr', sa: 'Sa', so: 'So' });
+const CONTACT = labels({ name: 'Name', phone: 'Telefon', email: 'E-Mail', website: 'Website', street: 'Straße & Nr.', postcode: 'PLZ', city: 'Ort' });
 
 let box = null;
 let job = null; // { button, wants, run }
@@ -38,7 +39,7 @@ function build() {
         cfg.lesen ? el('label', { class: 'sc-ablage' }, file, el('b', {}, touch ? t('Foto aufnehmen oder auswählen') : t('Foto hierher ziehen oder auswählen')), el('span', {}, touch ? t('Preisliste, Schild an der Tür oder Visitenkarte') : t('Preisliste, Schild an der Tür oder Visitenkarte. Einfügen aus der Zwischenablage geht auch.'))) : null,
         el('figure', { hidden: true }, el('div', { class: 'sc-foto' }, el('img', { alt: '' }), el('i', { class: 'sc-licht' }))),
         el('label', { class: 'sc-text' }, el('span', {}, cfg.lesen ? t('Oder Text einfügen, zum Beispiel von der Website') : t('Text einfügen, zum Beispiel von der Website')), el('textarea', { rows: cfg.lesen ? 4 : 10, spellcheck: 'false' })),
-        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn', 'data-text': true, on: { click: readText } }, t('Text einlesen')), el('button', { type: 'button', class: 'btn', hidden: true, 'data-neu': true, on: { click: reset } }, t('Anderes Foto'))),
+        el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn', 'data-text': true, on: { click: readText } }, t('Text einlesen')), el('button', { type: 'button', class: 'btn', hidden: true, 'data-braucht': 'iphone', on: { click: fromPhone } }, t('Mit dem iPhone aufnehmen')), el('button', { type: 'button', class: 'btn', hidden: true, 'data-neu': true, on: { click: reset } }, t('Anderes Foto'))),
         cfg.lesen ? null : el('p', { class: 'sc-tipp' }, t('Fotos liest das Mac- oder Windows-Programm. Am iPhone kannst du den Text im Foto gedrückt halten, kopieren und hier einfügen.'))),
       el('div', { class: 'sc-ergebnis' }, el('div', { class: 'sc-bon', 'aria-live': 'polite' }), el('div', { class: 'sc-optionen' }), el('p', { class: 'sc-fehler', role: 'alert' }), el('button', { type: 'button', class: 'btn primary wide', disabled: true, 'data-nehmen': true, on: { click: take } }, t('Übernehmen')))));
   file.addEventListener('change', async () => {
@@ -64,6 +65,13 @@ function build() {
   });
   box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
   document.body.append(box);
+  zeigen(box);
+}
+
+/** Mac: Kamera des iPhones oeffnen – das Foto kommt ueber bild() zurueck */
+function fromPhone(e) {
+  const { x, y, width, height } = e.currentTarget.getBoundingClientRect();
+  ruf('iphone', { x, y, width, height }).catch(() => {});
 }
 
 function reset() {

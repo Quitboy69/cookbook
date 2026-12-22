@@ -251,7 +251,7 @@ const views = {
       play('buchung');
       const hit = added.find(([b]) => b.id === fresh.at(-1).id);
       flyFrom(hit ? hit[1] : own.lastElementChild, from).then(() => { play('gerettet'); hit?.[1].classList.add('strahlt'); });
-      setTimeout(() => konfetti({ x: 0.3, y: 0.5, count: 110 }), still ? 0 : 950);
+      setTimeout(() => konfetti({ x: 0.3, y: 0.5, menge: 110 }), still ? 0 : 950);
       city?.pulse({ id: 'ich', kind: 'buchung', power: 1.6 });
     };
     return { update };
@@ -299,7 +299,7 @@ const views = {
         const hit = added.find(([b]) => b.kind === 'gerettet');
         play('gerettet');
         if (hit) flyFrom(hit[1], side.getBoundingClientRect()).then(() => hit[1].classList.add('strahlt'));
-        setTimeout(() => konfetti({ x: 0.28, y: 0.55, count: 150 }), still ? 0 : 900);
+        setTimeout(() => konfetti({ x: 0.28, y: 0.55, menge: 150 }), still ? 0 : 900);
         city?.pulse({ id: 'ich', kind: 'gerettet', power: 1.8 });
       }
     };
@@ -401,7 +401,7 @@ const views = {
     root.replaceChildren(el('section', { class: 'sz willkommen' }, title, el('p', { class: 'gross' }, t('Ab jetzt kann Ihre Kundschaft rund um die Uhr buchen.')), el('div', { class: 'karten' }, cards), el('div', { class: 'knoepfe' }, el('a', { class: 'kn stark', href: `/admin/kunden/${id}/aufsteller`, target: '_blank' }, t('Aufsteller für die Theke drucken')), s.invoiceId ? el('a', { class: 'kn', href: `/admin/rechnung/${s.invoiceId}`, target: '_blank' }, t('Rechnung')) : null, el('a', { class: 'kn', href: `/admin/kunden/${id}` }, t('Fertig')))));
     letters(title, t`Willkommen, ${state.shop.name}!`);
     play('neukunde');
-    for (const [x, ms] of [[0.5, 300], [0.25, 1100], [0.75, 1900]]) setTimeout(() => konfetti({ x, y: 0.5, count: 160 }), ms);
+    for (const [x, ms] of [[0.5, 300], [0.25, 1100], [0.75, 1900]]) setTimeout(() => konfetti({ x, y: 0.5, menge: 160 }), ms);
     return { update() {} };
   },
 };

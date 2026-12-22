@@ -113,6 +113,9 @@ export function t(strings, ...values) {
   return hit === null ? plain : fill(hit, values.map((v) => (typeof v === 'string' ? (WORDS[code]?.[v] ?? v) : v)), code);
 }
 
+/** Tabelle mit Beschriftungen: unveraendert, aber scripts/i18n.mjs nimmt alle Texte darin auf. Uebersetzt wird beim Anzeigen. */
+export const labels = (table) => table;
+
 /** Ein- und Mehrzahl: n(3, 'Termin', 'Termine') -> "3 Termine". */
 export const count = (n, one, many) => (n === 1 ? t([`${'1'} ${one}`]) : t(['', ` ${many}`], n));
 

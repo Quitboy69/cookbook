@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { LANGS, lang, t } from '../lib/i18n.js';
 import { CATEGORIES } from './leadfinder.js';
 
 /**
@@ -229,11 +230,20 @@ ${client.faq || '-'}`;
 
 const STOPWORDS = new Set(['kann', 'könnt', 'koennt', 'euch', 'ihnen', 'habt', 'haben', 'ihre', 'eure', 'eine', 'einen', 'einem', 'auch', 'bitte', 'gibt', 'wird', 'werden', 'sind', 'seid', 'man', 'mich', 'wann', 'welche', 'wie', 'viel', 'noch', 'schon', 'dass', 'oder', 'aber', 'denn', 'dort', 'hier', 'mein', 'meine', 'darf']);
 
+// Stichwoerter in allen Sprachen der Buchungsseiten (de, en, tr, bs/hr/sr, ro, hu, uk, ar)
+const TOPICS = {
+  hours: /öffnungszeit|offen|geöffnet|wann.*(auf|zu|da)|uhrzeit|heute|samstag|sonntag|montag|\bopen|\bhours|today|saturday|sunday|açık|kaçta|bugün|cumartesi|pazar|otvoren|radno vrijeme|radno vreme|danas|subot|nedjelj|nedelj|deschis|orar|astăzi|\bazi\b|sâmbăt|duminic|nyitva|nyitás|szombat|vasárnap|відкрит|працює|годин|сьогодні|субот|неділ|مفتوح|ساعات|اليوم|السبت|الأحد/,
+  price: /preis|kosten|kostet|was zahlt|euro|€|teuer|günstig|price|\bcost|how much|expensive|fiyat|ücret|kaç para|ne kadar|cijen|\bcen[aeu]\b|košta|kosta|koliko|preț|pret|cât cost|tarif|mennyibe|\sára|árak|kerül|цін|кошту|скільки|سعر|أسعار|اسعار|بكم|تكلف/,
+  place: /adresse|wo (seid|sind|finde)|anfahrt|parken|parkplatz|weg|address|where|parking|directions|\badres|nerede|nasıl gel|otopark|gdje|gde\b|\bunde\b|parcare|\bcím|hol\b|parkol|де ви|де зна|паркув|паркінг|عنوان|أين|اين|موقف/,
+  phone: /telefon|anrufen|nummer|erreich|phone|\bcall|number|\bara|numara|zvati|nazvati|\bbroj|\bsun\b|număr|hívn|szám|телефон|зателефон|номер|هاتف|اتصال|رقم/,
+  booking: /termin|buchen|reserv|frei|appointment|\bbook|available|randevu|rezerv|müsait|\bboş|zakaz|slobod|programar|liber|időpont|foglal|szabad|запис|заброн|вільн|موعد|حجز|متاح/,
+};
+
 /** Ohne KI: einfache Stichwort-Antworten. Gibt null zurueck, wenn nichts passt. */
 export function keywordAnswer(question, client, services, hoursText) {
   const q = question.toLowerCase();
   // 1) Eigene FAQ des Kunden zuerst: Absatz mit den meisten gemeinsamen Woertern
-  const words = q.split(/[^a-zäöüß0-9]+/).filter((w) => w.length > 3 && !STOPWORDS.has(w));
+  const words = q.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 && !STOPWORDS.has(w));
   let best = null;
   let bestHits = 0;
   for (const para of String(client.faq || '').split(/\n\s*\n|\n(?=[-•*]|F:|Frage)/)) {
@@ -246,22 +256,20 @@ export function keywordAnswer(question, client, services, hoursText) {
   }
   if (best && bestHits >= 1) return best;
   // 2) Standardthemen
-  if (/(öffnungszeit|offen|geöffnet|wann.*(auf|zu|da)|uhrzeit|heute|samstag|sonntag|montag)/.test(q)) {
-    return `Unsere Öffnungszeiten:\n${hoursText}`;
-  }
-  if (/(preis|kosten|kostet|was zahlt|euro|€|teuer|günstig)/.test(q)) {
-    const fmt = (s) => `${s.name}${s.price_cents != null ? ` – ${(s.price_cents / 100).toFixed(2).replace('.', ',')} €` : ' – Preis auf Anfrage'}`;
-    const matching = services.filter((s) => words.some((w) => s.name.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))));
+  if (TOPICS.hours.test(q)) return `${t`Unsere Öffnungszeiten:`}\n${hoursText}`;
+  if (TOPICS.price.test(q)) {
+    const fmt = (s) => `${t(s.name)}${s.price_cents != null ? ` – ${(s.price_cents / 100).toFixed(2).replace('.', ',')} €` : ` – ${t`Preis auf Anfrage`}`}`;
+    const matching = services.filter((s) => words.some((w) => `${s.name} ${t(s.name)}`.toLowerCase().includes(w.slice(0, Math.max(4, w.length - 2)))));
     if (matching.length && matching.length < services.length) return matching.map(fmt).join('\n');
-    const list = services.map((s) => `• ${s.name}${s.price_cents != null ? ` – ${(s.price_cents / 100).toFixed(2).replace('.', ',')} €` : ''}`).join('\n');
-    return list ? `Unsere Leistungen und Preise:\n${list}` : null;
+    const list = services.map((s) => `• ${fmt(s)}`).join('\n');
+    return list ? `${t`Unsere Leistungen und Preise:`}\n${list}` : null;
   }
-  if (/(adresse|wo (seid|sind|finde)|anfahrt|parken|parkplatz|weg)/.test(q)) {
+  if (TOPICS.place.test(q)) {
     const addr = [client.street, [client.postcode, client.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    return addr ? `Sie finden uns hier: ${addr}` : null;
+    return addr ? t`Sie finden uns hier: ${addr}` : null;
   }
-  if (/(telefon|anrufen|nummer|erreich)/.test(q) && client.phone) return `Sie erreichen uns telefonisch unter ${client.phone}.`;
-  if (/(termin|buchen|reserv|frei)/.test(q)) return 'Gerne! Tippen Sie auf „Termin buchen“ – dort sehen Sie alle freien Zeiten.';
+  if (TOPICS.phone.test(q) && client.phone) return t`Sie erreichen uns telefonisch unter ${client.phone}.`;
+  if (TOPICS.booking.test(q)) return t`Gerne! Tippen Sie auf „Termin buchen“ – dort sehen Sie alle freien Zeiten.`;
   return null;
 }
 
@@ -269,10 +277,10 @@ export async function answerQuestion(question, client, services, hoursText) {
   const fallback = () =>
     keywordAnswer(question, client, services, hoursText) ||
     (client.phone
-      ? `Das kann ich leider nicht sicher beantworten. Rufen Sie uns gerne an: ${client.phone}`
-      : 'Das kann ich leider nicht sicher beantworten. Gerne können Sie direkt einen Termin buchen.');
+      ? t`Das kann ich leider nicht sicher beantworten. Rufen Sie uns gerne an: ${client.phone}`
+      : t`Das kann ich leider nicht sicher beantworten. Gerne können Sie direkt einen Termin buchen.`);
   if (!aiEnabled()) return fallback();
-  const system = `Du bist der freundliche Online-Assistent von "${client.name}". Antworte kurz (max. 3 Sätze), auf Deutsch, per Sie.
+  const system = `Du bist der freundliche Online-Assistent von "${client.name}". Antworte kurz (max. 3 Sätze) und höflich ${lang() === 'de' ? 'auf Deutsch, per Sie' : `in dieser Sprache: ${LANGS[lang()].name}`}.
 Antworte NUR auf Basis der folgenden Infos. Erfinde nichts (keine Preise, Zeiten oder Leistungen, die nicht genannt sind).
 Wenn du etwas nicht weißt, sag das ehrlich und verweise auf die Telefonnummer.
 Für Terminwünsche verweise auf den Knopf „Termin buchen“. Frage niemals nach persönlichen Daten.

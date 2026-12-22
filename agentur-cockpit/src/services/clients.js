@@ -1,11 +1,12 @@
 import { all, get, insertRow, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, today } from '../lib/dates.js';
+import { labels, t } from '../lib/i18n.js';
 import { getSettings } from '../settings.js';
 import { osmOpeningHoursToJson, parseHoursJson } from './slots.js';
 
 /** Startvorlagen je Branche – Preise sind Platzhalter und werden mit dem Kunden angepasst. */
-export const SERVICE_TEMPLATES = {
+export const SERVICE_TEMPLATES = labels({
   friseur: [
     ['Damenhaarschnitt (Waschen, Schneiden, Föhnen)', 60, 4500],
     ['Herrenhaarschnitt', 30, 2500],
@@ -62,7 +63,7 @@ export const SERVICE_TEMPLATES = {
   reinigung: [['Besichtigung & Angebot', 30, 0], ['Unterhaltsreinigung', 120, null], ['Fensterreinigung', 120, null]],
   handwerk: [['Besichtigung & Angebot', 45, 0], ['Beratungstermin in der Werkstatt', 30, 0]],
   autohaus: [['Probefahrt', 45, 0], ['Beratungsgespräch', 30, 0], ['Werkstatttermin', 60, null]],
-};
+});
 
 export const DEFAULT_HOURS = { mo: '', di: '09:00-18:00', mi: '09:00-18:00', do: '09:00-18:00', fr: '09:00-18:00', sa: '09:00-13:00', so: '' };
 
@@ -88,7 +89,7 @@ function uniqueSlug(base) {
 
 export function hoursSummary(client) {
   const hours = parseHoursJson(client.opening_hours_json);
-  return WEEKDAY_ORDER.map((k) => `${WEEKDAY_LABELS[k]}: ${hours[k] || 'geschlossen'}`).join('\n');
+  return WEEKDAY_ORDER.map((k) => `${t(WEEKDAY_LABELS[k])}: ${hours[k] || t('geschlossen')}`).join('\n');
 }
 
 /** Neuen Kunden anlegen (startet in der Probezeit). */

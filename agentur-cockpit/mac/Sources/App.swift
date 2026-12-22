@@ -96,8 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         }
         quitting = true
         stage.close()
-        server.stop { NSApp.reply(toApplicationShouldTerminate: true) }
-        return .terminateLater
+        server.stop()
+        return .terminateNow
     }
 
     // ---------------------------------------------------------------- Server

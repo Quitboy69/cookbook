@@ -1,5 +1,6 @@
 // Besuchstour auf der Karte: Halte mit Nummern, der Weg als Lichtbogen, Start am eigenen Standort.
 import { mountCity } from '/assets/city.js';
+import { t } from '/assets/worte.js';
 
 const data = JSON.parse(document.getElementById('tour-daten')?.textContent || 'null');
 const canvas = document.getElementById('stadt');
@@ -8,7 +9,7 @@ if (data && canvas) {
   const narrow = innerWidth < 900;
   mountCity(canvas, {
     url: '/api/heute/stadt',
-    shops: data.from ? [{ id: 'start', ...data.from, color: '#3fe0a5', icon: '⌂', label: 'Start', height: 60 }, ...stops] : stops,
+    shops: data.from ? [{ id: 'start', ...data.from, color: '#3fe0a5', icon: '⌂', label: t('Start'), height: 60 }, ...stops] : stops,
     start: { dist: 900, pitch: 0.75 },
     fit: { left: 0.1, right: 0.9, top: 0.14, bottom: 0.9 },
     wheel: !narrow,
@@ -34,11 +35,11 @@ here?.addEventListener('click', () => {
     form.lat.value = form.lon.value = '';
     return form.submit();
   }
-  if (!navigator.geolocation) return void (here.textContent = 'Kein Standort verfügbar');
-  here.textContent = 'Standort wird gesucht …';
+  if (!navigator.geolocation) return void (here.textContent = t('Kein Standort verfügbar'));
+  here.textContent = t('Standort wird gesucht …');
   navigator.geolocation.getCurrentPosition((p) => {
     form.lat.value = p.coords.latitude.toFixed(5);
     form.lon.value = p.coords.longitude.toFixed(5);
     form.submit();
-  }, () => { here.textContent = 'Standort nicht freigegeben'; }, { enableHighAccuracy: true, timeout: 12_000 });
+  }, () => { here.textContent = t('Standort nicht freigegeben'); }, { enableHighAccuracy: true, timeout: 12_000 });
 });

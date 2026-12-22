@@ -1,4 +1,5 @@
 import { zonedToUtc } from '../lib/dates.js';
+import { t } from '../lib/i18n.js';
 
 const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
@@ -82,9 +83,9 @@ export function customerEvent(client, booking, { cancelUrl, host = 'agentur-cock
     `DTSTAMP:${fmt(new Date())}`,
     `DTSTART:${fmt(zonedToUtc(booking.date, booking.start, client.timezone))}`,
     `DTEND:${fmt(zonedToUtc(booking.date, booking.end, client.timezone))}`,
-    `SUMMARY:${esc(`${booking.service_name} – ${client.name}`)}`,
+    `SUMMARY:${esc(`${t(booking.service_name)} – ${client.name}`)}`,
     address ? `LOCATION:${esc(`${client.name}, ${address}`)}` : '',
-    `DESCRIPTION:${esc([client.phone ? `Telefon: ${client.phone}` : '', `Absagen: ${cancelUrl}`].filter(Boolean).join('\n'))}`,
+    `DESCRIPTION:${esc([client.phone ? t`Telefon: ${client.phone}` : '', t`Absagen: ${cancelUrl}`].filter(Boolean).join('\n'))}`,
     `STATUS:${booking.status === 'storniert' ? 'CANCELLED' : 'CONFIRMED'}`,
     'BEGIN:VALARM',
     'ACTION:DISPLAY',

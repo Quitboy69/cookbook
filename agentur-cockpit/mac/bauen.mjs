@@ -3,6 +3,7 @@
 //   node mac/bauen.mjs                -> dist/Agentur-Cockpit.app und dist/Agentur-Cockpit-Mac.dmg
 //   node mac/bauen.mjs --nur-pruefen  -> nur die Swift-Quellen pruefen
 //   node mac/bauen.mjs --ohne-dmg     -> ohne Installationsdatei
+//   node mac/bauen.mjs --chip arm64   -> fuer Apple-Chips, auch wenn dieser Mac einen Intel-Prozessor hat
 //
 // Im Paket liegen das Programm (Swift), der Server aus src/ und public/, das offizielle Node.js und cloudflared.
 // Beides wird geladen und gegen die veroeffentlichten Pruefsummen geprueft.
@@ -14,12 +15,14 @@ import { DIST, NODE, ROOT, copyServer, load, nodeFile, pkg, programTexts, sha, s
 import { RELEASE, TOOL_FILES, TOOL_VERSION } from '../src/lib/cloudflared.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WORK = path.join(DIST, 'mac');
-const APP = path.join(DIST, 'Agentur-Cockpit.app');
-const NAME = 'Agentur-Cockpit';
-/** Gebaut wird fuer den Prozessor dieses Macs: arm64 (Apple Silicon) oder x64 (Intel) */
-const CHIP = `darwin-${process.arch}`;
 const has = (arg) => process.argv.includes(arg);
+/** arm64 = Apple-Chip, x64 = Intel. Ohne Angabe der Prozessor dieses Macs */
+const CPU = has('--chip') ? process.argv[process.argv.indexOf('--chip') + 1] : process.arch;
+const FOREIGN = CPU !== process.arch;
+const CHIP = `darwin-${CPU}`;
+const WORK = path.join(DIST, `mac-${CPU}`);
+const APP = path.join(FOREIGN ? WORK : DIST, 'Agentur-Cockpit.app');
+const NAME = 'Agentur-Cockpit';
 
 /** Texte, mit denen macOS um Erlaubnis fragt, und der Eintrag im Dienste-Menue */
 const ASK = {
@@ -34,19 +37,20 @@ const run = (cmd, args, options = {}) => execFileSync(cmd, args, { stdio: ['igno
 
 // ---------------------------------------------------------------- Swift
 const SOURCES = fs.readdirSync(path.join(HERE, 'Sources')).filter((f) => f.endsWith('.swift')).sort().map((f) => path.join(HERE, 'Sources', f));
-const FLAGS = ['-swift-version', '5', '-default-isolation', 'MainActor', '-module-name', 'AgenturCockpit', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`];
+const flags = (cpu) => ['-swift-version', '5', '-default-isolation', 'MainActor', '-module-name', 'AgenturCockpit', '-target', `${cpu === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`];
 
 function check() {
   step(`Swift pruefen (${SOURCES.length} Dateien)`);
-  execFileSync('swiftc', ['-typecheck', ...FLAGS, ...SOURCES], { stdio: 'inherit' });
+  execFileSync('swiftc', ['-typecheck', ...flags(CPU), ...SOURCES], { stdio: 'inherit' });
   console.log('  ✔ keine Fehler');
 }
 
-function compile() {
-  step('Programm uebersetzen');
-  const out = path.join(WORK, NAME);
+function compile(cpu) {
+  step(`Programm uebersetzen (${cpu})`);
+  const out = path.join(WORK, cpu, NAME);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
   // FoundationModels gibt es erst ab macOS 26: schwach binden, damit das Programm auch ab macOS 14 startet
-  execFileSync('swiftc', ['-O', '-whole-module-optimization', ...FLAGS, '-Xlinker', '-weak_framework', '-Xlinker', 'FoundationModels', '-o', out, ...SOURCES], { stdio: 'inherit' });
+  execFileSync('swiftc', ['-O', '-whole-module-optimization', ...flags(cpu), '-Xlinker', '-weak_framework', '-Xlinker', 'FoundationModels', '-o', out, ...SOURCES], { stdio: 'inherit' });
   run('strip', ['-x', out]);
   console.log(`  ✔ ${NAME} (${size(out)})`);
   return out;
@@ -123,7 +127,7 @@ function languages(resources) {
 async function bundle() {
   step('Beigaben laden');
   const parts = { node: await node(), cloudflared: await cloudflared() };
-  const program = compile();
+  const program = compile(CPU);
 
   step('Paket zusammenstellen');
   fs.rmSync(APP, { recursive: true, force: true });
@@ -138,7 +142,9 @@ async function bundle() {
   copyServer(inside('Resources/server'));
   languages(inside('Resources'));
 
-  run(program, ['--zeichnen', WORK]);
+  // Symbol und Fensterbild zeichnet das Programm selbst, dafuer muss es auf diesem Mac laufen
+  const ready = path.join(DIST, `mac-${process.arch}`, process.arch, NAME);
+  run(FOREIGN ? (fs.existsSync(ready) ? ready : compile(process.arch)) : program, ['--zeichnen', WORK]);
   run('iconutil', ['-c', 'icns', path.join(WORK, 'Symbol.iconset'), '-o', inside('Resources/AppIcon.icns')]);
   fs.writeFileSync(inside('Info.plist'), info({}));
   fs.writeFileSync(inside('PkgInfo'), 'APPL????');
@@ -152,7 +158,7 @@ async function bundle() {
 
 function dmg() {
   step('Installationsdatei bauen');
-  const file = path.join(DIST, `${NAME}-Mac.dmg`);
+  const file = path.join(DIST, `${NAME}-Mac${CPU === 'arm64' ? '' : '-Intel'}.dmg`);
   fs.rmSync(file, { force: true });
   const settings = path.join(WORK, 'dmg.py');
   fs.writeFileSync(settings, `
