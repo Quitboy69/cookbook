@@ -1,8 +1,7 @@
 // Workflows je Firma: Ausloeser -> Bedingung -> Schritte (wie ein kleines n8n, aber eingebaut).
 import { all, get, insertRow, run } from '../db.js';
 import { formatDateDE } from '../lib/dates.js';
-import { german, labels } from '../lib/i18n.js';
-import { assertPublicUrl } from '../lib/safe-fetch.js';
+import { german, labels, t } from '../lib/i18n.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
 import { forwardEvent, logExecution } from './automations.js';
@@ -86,8 +85,8 @@ export function saveRule(clientId, input, { id = null, active = 1 } = {}) {
 
 export function conditionLabel(r) {
   const parts = [];
-  if (r.cond_urgent) parts.push('dringend');
-  if (r.cond_category) parts.push(INQUIRY_CATEGORIES[r.cond_category].label);
+  if (r.cond_urgent) parts.push(t('dringend'));
+  if (r.cond_category) parts.push(t(INQUIRY_CATEGORIES[r.cond_category].label));
   if (r.cond_keyword) parts.push(`„${r.cond_keyword}“`);
   return parts.join(' + ');
 }

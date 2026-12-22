@@ -109,7 +109,7 @@ export function applyTemplate(templateKey, clientId, dueDate = null, { assignee 
     createTask({ clientId, area: t.area, title, details, dueDate: due, assignee });
   });
   const c = clientId ? get('SELECT name FROM clients WHERE id = ?', clientId) : null;
-  logEvent('aufgabe', `Checkliste "${t.label}" angelegt${c ? ` für ${c.name}` : ''}`, { clientId });
+  logEvent('aufgabe', c ? `Checkliste „${t.label}“ für ${c.name} angelegt` : `Checkliste „${t.label}“ angelegt`, { clientId });
   return t.items.length;
 }
 

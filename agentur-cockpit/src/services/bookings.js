@@ -2,7 +2,8 @@ import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, isDemoClient, logEvent, run, tx } from '../db.js';
 import { randomToken } from '../lib/auth.js';
 import { formatDateDE, fromMinutes, isDateString, isTimeString, nowInTz, toMinutes } from '../lib/dates.js';
-import { inGerman, labels, lang, t, withLang } from '../lib/i18n.js';
+import { inGerman, lang, t, withLang } from '../lib/i18n.js';
+import { CANCELLED_BY, sourceLabel } from '../lib/sources.js';
 import { publish } from '../lib/live.js';
 import { forwardEvent, logExecution } from './automations.js';
 import { serviceState } from './billing.js';
@@ -116,7 +117,7 @@ export const afterBooking = (client, booking, options) => inGerman(() => announc
 
 function announce(client, booking, { ms = 0 } = {}) {
   const { date, start, end, source } = booking;
-  logEvent('buchung', `${client.name}: ${booking.service_name}, ${formatDateDE(date)} ${start} (${source})`, { clientId: client.id });
+  logEvent('buchung', `${client.name}: Termin gebucht · ${booking.service_name} · ${formatDateDE(date)}, ${start} · ${sourceLabel(source)}`, { clientId: client.id });
   logExecution('buchung', source, 'ok', ms, null, client.id);
   publish('buchung', { ...liveClient(client), service: booking.service_name, date, start, end, cents: booking.price_cents, source });
   callHooks(bookingHooks.created, client, booking);
@@ -228,7 +229,7 @@ function cancel(bookingId, { by = 'admin', refill = by === 'kunde', reason = '' 
   if (!b || b.status === 'storniert') return false;
   run("UPDATE bookings SET status = 'storniert' WHERE id = ?", bookingId);
   const client = get('SELECT * FROM clients WHERE id = ?', b.client_id);
-  logEvent('buchung', `${client?.name}: Termin ${formatDateDE(b.date)} ${b.start} storniert (${by})`, { clientId: b.client_id });
+  logEvent('buchung', `${client?.name}: Termin am ${formatDateDE(b.date)}, ${b.start} storniert (${CANCELLED_BY[by] || by})`, { clientId: b.client_id });
   if (client) {
     publish('storno', { ...liveClient(client), service: b.service_name, date: b.date, start: b.start, end: b.end, cents: b.price_cents });
     callHooks(bookingHooks.cancelled, client, b, { by, refill });
@@ -279,14 +280,8 @@ export function anonymizeOldBookings(retentionDays) {
   return Number(res.changes);
 }
 
-// Woher kam der Termin? (fuer Anzeigen im Cockpit)
-const SOURCE_LABELS = labels({ admin: 'im Cockpit eingetragen', betrieb: 'vom Betrieb (Kunden-App)', widget: 'Online (Chat-Assistent)', seite: 'Online (Buchungsseite)', website: 'Online (Website)', api: 'Online (Schnittstelle)', webhook: 'Webhook', retter: 'Lücken-Retter (Warteliste)', blitz: 'Lücken-Retter (Blitz-Termin)', heute: 'Online (Heute frei)', kombi: 'Online (Kombi-Termin)', show: 'Live-Vorführung' });
 
 /** Quellen, die als Online-Buchung zaehlen (fuer SQL: source IN ...). */
 const ONLINE = ['widget', 'seite', 'website', 'retter', 'blitz', 'heute', 'kombi'];
 export const ONLINE_SOURCES = `('${ONLINE.join("','")}')`;
 export const isOnlineSource = (source) => ONLINE.includes(source);
-export function sourceLabel(source) {
-  return SOURCE_LABELS[source] || source || '–';
-}
-

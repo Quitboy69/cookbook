@@ -7,7 +7,7 @@ import { escapeHtml, html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { t } from '../lib/i18n.js';
 import { aiEnabled, aiName } from '../services/ai.js';
-import { WORKFLOWS, webhookToken } from '../services/automations.js';
+import { WORKFLOWS, modeLabel, webhookToken } from '../services/automations.js';
 import { serviceState } from '../services/billing.js';
 import { clientMeta } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES } from '../services/inquiries.js';
@@ -30,7 +30,6 @@ const cut = (s, n) => (String(s).length > n ? `${String(s).slice(0, n - 1)}…` 
 
 // Arbeitsflaeche: Ausloeser -> Filter -> Schritte (ab 3 Schritten in zwei Zweigen wie im n8n-Bild).
 const SPLIT = / [\u26A0\u2716] /; // trennt im Verlauf den Namen von Hinweis bzw. Fehler
-const MODES = { manuell: 'manuell', test: 'manuell', anfrage: 'Anfrage', buchung: 'Buchung', storno: 'Storno', weiterleitung: 'Weiterleitung' };
 const conn = (label, on) => html`<div class="stat-row"><span>${label}</span>${on ? html`<strong class="pos">✔ verbunden</strong>` : html`<a class="warn" href="/admin/einstellungen#verbindungen">verbinden →</a>`}</div>`;
 
 function execRow(e) {
@@ -40,7 +39,7 @@ function execRow(e) {
   const state = e.status !== 'ok' ? html`<span class="neg">✖ Fehler</span>` : note ? html`<span class="warn">⚠ Hinweis</span>` : html`<span class="pos">✔ Erfolg</span>`;
   return html`<tr><td>#${e.id}</td><td class="nw">${state}</td><td class="nw">${formatTimestampDE(e.created_at)}</td>
     <td>${name}${note ? html`<br><small class="${e.status === 'ok' ? 'warn' : 'neg'}">${note}</small>` : ''}</td>
-    <td>${e.duration_ms < 1000 ? `${e.duration_ms} ms` : `${(e.duration_ms / 1000).toFixed(2)} s`}</td><td><small>${MODES[e.mode] || e.mode}</small></td></tr>`;
+    <td>${e.duration_ms < 1000 ? `${e.duration_ms} ms` : `${(e.duration_ms / 1000).toFixed(2)} s`}</td><td><small>${modeLabel(e.mode)}</small></td></tr>`;
 }
 
 /** Arbeitsflaeche. lastRun = letzter Lauf: gruene Haken nach Erfolg, rotes Kreuz am Schritt mit Fehler. */
@@ -82,7 +81,7 @@ function canvas(r, lastRun) {
   };
   const n = (p) => `<g><rect class="nb ${p.cls || ''}" x="${p.x}" y="${p.y}" width="${S}" height="${S}" rx="14"/><text class="ni" x="${p.x + S / 2}" y="${p.y + 42}">${p.icon}</text>
 ${badge(p)}
-<text class="nt" x="${p.x + S / 2}" y="${p.y + S + 16}">${escapeHtml(cut(p.title, 22))}</text><text class="ns" x="${p.x + S / 2}" y="${p.y + S + 29}">${escapeHtml(cut(p.sub, 26))}</text></g>`;
+<text class="nt" x="${p.x + S / 2}" y="${p.y + S + 16}">${escapeHtml(cut(t(p.title), 22))}</text><text class="ns" x="${p.x + S / 2}" y="${p.y + S + 29}">${escapeHtml(cut(t(p.sub), 26))}</text></g>`;
   return raw(`<div class="wf-canvas"><svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Workflow">${edges.map(([a, b]) => e(a, b)).join('')}${placed.map(n).join('')}</svg></div>`);
 }
 
@@ -92,10 +91,10 @@ function editor(ctx, c, r) {
     <input type="hidden" name="kunde" value="${c.id}">${r ? html`<input type="hidden" name="id" value="${r.id}">` : ''}
     <div class="row">${input('Name des Workflows', 'name', r?.name || '', { required: true, placeholder: 'z. B. Notfall sofort melden' })}
       ${select('1 · Auslöser', 'event', Object.entries(EVENTS).map(([k, v]) => [k, `${v.icon} ${v.label}`]), r?.event || 'anfrage')}</div>
-    <div class="row">${select('2 · Nur wenn Kategorie (bei Anfragen)', 'cond_category', [['', 'egal'], ...Object.entries(INQUIRY_CATEGORIES).map(([k, v]) => [k, v.label])], r?.cond_category || '')}
-      ${select('… dringend?', 'cond_urgent', [['', 'egal'], ['1', 'nur dringende']], r?.cond_urgent ? '1' : '')}
+    <div class="row">${select('2 · Nur wenn Kategorie (bei Anfragen)', 'cond_category', [['', 'Egal'], ...Object.entries(INQUIRY_CATEGORIES).map(([k, v]) => [k, v.label])], r?.cond_category || '')}
+      ${select('… dringend?', 'cond_urgent', [['', 'Egal'], ['1', 'Nur dringende']], r?.cond_urgent ? '1' : '')}
       ${input('… Text enthält', 'cond_keyword', r?.cond_keyword || '', { placeholder: 'z. B. heizung' })}</div>
-    ${[0, 1, 2, 3, 4].map((i) => html`<div class="wf-step">${select(`${i === 0 ? '3 · Dann: ' : ''}Schritt ${i + 1}`, `type_${i}`, [['', '– kein Schritt –'], ...Object.entries(ACTIONS).map(([k, v]) => [k, `${v.icon} ${v.label}`])], steps[i]?.type || '')}
+    ${[0, 1, 2, 3, 4].map((i) => html`<div class="wf-step">${select(i ? t`Schritt ${i + 1}` : t`3 · Dann: Schritt ${1}`, `type_${i}`, [['', '– kein Schritt –'], ...Object.entries(ACTIONS).map(([k, v]) => [k, `${v.icon} ${v.label}`])], steps[i]?.type || '')}
       <label class="field"><span>Text / Adresse</span><textarea name="text_${i}" rows="2" placeholder="leer = Standardtext">${steps[i]?.text || ''}</textarea></label></div>`)}
     <small class="muted">Platzhalter: ${PLACEHOLDERS}. „An anderes System“ braucht eine https-Adresse (z. B. n8n, Make, Zapier, Google Sheets).</small>
     <button class="btn primary">${r ? 'Workflow speichern' : 'Workflow anlegen'}</button></form>`;

@@ -7,7 +7,7 @@ import { addDays, formatDateDE, formatTimestampDE, nowInTz } from '../lib/dates.
 import { html, money, raw, textToHtml } from '../lib/html.js';
 import { publish } from '../lib/live.js';
 import { clientIp, CORS_HEADERS, rateLimit, redirect, sendErrorPage, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
-import { inGerman } from '../lib/i18n.js';
+import { inGerman, labels } from '../lib/i18n.js';
 import { ONLINE_SOURCES } from '../services/bookings.js';
 import { aiKind, answerQuestion } from '../services/ai.js';
 import { buildFindings } from '../services/analyzer.js';
@@ -194,7 +194,7 @@ async function hookLead(ctx) {
     }),
   );
   logEvent('lead', `Lead über Webhook: ${name}`, { leadId: id });
-  publish('interessent', { leadId: id, name, category: category || '', topic: 'über Webhook' });
+  publish('interessent', { leadId: id, name, category: category || '', topic: labels('über Webhook') });
   notifyAdmin(`🎯 Neuer Lead über Webhook: ${name}`).catch(() => {});
   sendJson(ctx.res, { ok: true, id });
 }
@@ -260,7 +260,7 @@ function hookClientUpdate(ctx) {
   if (!Object.keys(data).length) return sendJson(ctx.res, { error: `Keine Felder – erlaubt: ${Object.keys(fields).join(', ')}` }, 400);
   const t0 = performance.now();
   updateRow('clients', client.id, data, Object.keys(fields));
-  logExecution('kunde', 'webhook', 'ok', performance.now() - t0, `Felder: ${Object.keys(data).join(', ')}`, client.id);
+  logExecution('kunde', 'webhook', 'ok', performance.now() - t0, `Geänderte Felder: ${Object.keys(data).join(', ')}`, client.id);
   logEvent('kunde', `${client.name}: Kontaktdaten per Webhook aktualisiert (${Object.keys(data).join(', ')})`, { clientId: client.id });
   sendJson(ctx.res, { ok: true, updated: Object.keys(data) });
 }
@@ -565,7 +565,7 @@ async function checkRun(ctx) {
   }
   run("UPDATE leads SET status = 'interessiert', updated_at = datetime('now') WHERE id = ?", leadId);
   logEvent('lead', `Website-Check angefragt: ${values.name}`, { leadId });
-  publish('interessent', { leadId, name: values.name, category: values.category || '', city: values.city, topic: 'Gratis-Website-Check' });
+  publish('interessent', { leadId, name: values.name, category: values.category || '', city: values.city, topic: labels('Gratis-Website-Check') });
   notifyAdmin(`🔎 Gratis-Website-Check: ${values.name} (${url})${values.phone ? ` · ${values.phone}` : ''}`).catch(() => {});
   const findings = analysis ? buildFindings(analysis) : [];
   sendHtml(

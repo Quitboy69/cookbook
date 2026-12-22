@@ -3,7 +3,7 @@ import { all, get } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, formatDateDE, longDay, nowInTz } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, redirectMsg, send, sendHtml, sendJson, sendNotFound, str } from '../lib/http.js';
-import { inGerman, t } from '../lib/i18n.js';
+import { inGerman, LANGS, t } from '../lib/i18n.js';
 import { linkBase, reachable } from '../lib/lan.js';
 import { serveLive } from '../lib/live.js';
 import { qrSvg } from '../lib/qr.js';
@@ -232,7 +232,7 @@ function stage(ctx) {
 <nav class="bu-leiste" aria-label="Vorführung"><button type="button" data-tu="zurueck" aria-label="Zurück">‹</button><ol id="punkte"></ol><button type="button" data-tu="weiter" aria-label="Weiter">›</button></nav>
 <div class="bu-knoepfe"><button type="button" data-tu="stichworte" title="Stichworte in eigenem Fenster (N)">Stichworte</button><button type="button" data-tu="ton" aria-pressed="true" title="Ton (T)">Ton</button><button type="button" data-tu="vollbild" title="Vollbild (F)">Vollbild</button><a href="/admin/show/${c.id}/bereit" title="Beenden (Esc)" aria-label="Beenden">×</a></div>
 <div class="bu-quelle">${MAP_SOURCE}</div>
-${jsonScript('show-daten', { state, csrf: ctx.csrf, remote: `/fern/${remoteToken(c.id)}`, agency: s.agency_name, time: now.time, today: longDay(now.date) })}<script type="module" src="/assets/show.js"></script>
+${jsonScript('show-daten', { state, csrf: ctx.csrf, remote: `/fern/${remoteToken(c.id)}`, agency: s.agency_name, time: now.time, today: longDay(now.date), sprachen: Object.entries(LANGS).map(([code, l]) => [code, l.name]) })}<script type="module" src="/assets/show.js"></script>
 </body></html>`);
 }
 

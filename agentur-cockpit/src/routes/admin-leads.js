@@ -2,6 +2,7 @@ import { all, get, insertRow, logEvent, run, updateRow } from '../db.js';
 import { formatDateDE, formatTimestampDE, isDateString } from '../lib/dates.js';
 import { html, raw, textToHtml } from '../lib/html.js';
 import { redirect, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { labels } from '../lib/i18n.js';
 import { aiEnabled, aiName, generateOutreach, OUTREACH_KINDS, summarizeAnalysis } from '../services/ai.js';
 import { convertLead } from '../services/clients.js';
 import { CATEGORIES, findAndImportLeads, initialLeadScore } from '../services/leadfinder.js';
@@ -14,6 +15,7 @@ import { renderSite } from '../views/site.js';
 import { csrfField, empty, input, leadBadge, micButton, page, postButton, scanButton, scorePill, select, textarea } from '../views/layout.js';
 
 const CAT_OPTIONS = Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.label]));
+const LEAD_SOURCES = labels({ osm: 'OpenStreetMap', manuell: 'von Hand eingetragen', webhook: 'Webhook', 'website-check': 'Website-Check' });
 const LEVEL_LABEL = { kritisch: 'Kritisch', wichtig: 'Wichtig', tipp: 'Tipp', chance: 'Chance' };
 
 export function registerLeads(r) {
@@ -324,7 +326,7 @@ function detail(ctx) {
       </section>
       <section class="card">
         ${postButton(ctx, `/admin/leads/${lead.id}/loeschen`, 'Lead löschen', { cls: 'btn danger small', confirm: 'Lead endgültig löschen?' })}
-        <p class="muted small">Quelle: ${lead.source === 'osm' ? 'OpenStreetMap' : 'manuell'} · angelegt ${formatTimestampDE(lead.created_at, s.default_timezone)}</p>
+        <p class="muted small">Quelle: ${LEAD_SOURCES[lead.source] || lead.source} · angelegt ${formatTimestampDE(lead.created_at, s.default_timezone)}</p>
       </section>
     </div>
   </div>`;

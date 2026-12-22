@@ -11,7 +11,7 @@ process.env.ADMIN_PASSWORD = 'test-passwort-123';
 const http = await import('node:http');
 const { createApp } = await import('../src/server.js');
 const { all, get } = await import('../src/db.js');
-const { sourceLabel } = await import('../src/services/bookings.js');
+const { sourceLabel } = await import('../src/lib/sources.js');
 
 let server;
 let base;

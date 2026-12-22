@@ -1,8 +1,10 @@
-import { REAL_CLIENTS, all, get } from '../db.js';
+import { REAL_CLIENTS, all } from '../db.js';
 import { formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
-import { html } from '../lib/html.js';
+import { escapeHtml, html, raw } from '../lib/html.js';
 import { sendHtml, redirectMsg } from '../lib/http.js';
-import { cancelBooking, sourceLabel } from '../services/bookings.js';
+import { labels } from '../lib/i18n.js';
+import { sourceLabel } from '../lib/sources.js';
+import { cancelBooking } from '../services/bookings.js';
 import { getSettings } from '../settings.js';
 import { empty, morePage, page } from '../views/layout.js';
 import { cancelButtons } from './admin-retter.js';
@@ -45,9 +47,9 @@ function bookingsPage(ctx) {
   const back = `/admin/buchungen?zeit=${range}${clientId ? `&kunde=${clientId}` : ''}`;
   const body = html`
   <form class="filters card" method="get">
-    <select name="kunde"><option value="">Alle Kunden</option>${clients.map((c) => html`<option value="${c.id}" ${c.id === clientId ? html`selected` : ''}>${c.name}</option>`)}</select>
+    <select name="kunde"><option value="">Alle Kunden</option>${clients.map((c) => html`<option value="${c.id}" ${c.id === clientId ? raw('selected') : ''}>${c.name}</option>`)}</select>
     <select name="zeit">
-      ${[['kommend', 'Kommende'], ['vergangen', 'Vergangene'], ['alle', 'Alle']].map(([v, l]) => html`<option value="${v}" ${v === range ? html`selected` : ''}>${l}</option>`)}
+      ${[['kommend', 'Kommende'], ['vergangen', 'Vergangene'], ['alle', 'Alle']].map(([v, l]) => html`<option value="${v}" ${v === range ? raw('selected') : ''}>${l}</option>`)}
     </select>
     <button class="btn">Filtern</button>
   </form>
@@ -68,6 +70,14 @@ function bookingsPage(ctx) {
   sendHtml(ctx.res, page(ctx, { title: 'Buchungen', active: 'buchungen', body, actions: html`<a class="btn" href="/admin/kalender">Kalender</a> <a class="btn" href="/admin/export/buchungen.csv" title="Für Excel / Google Sheets">CSV</a>` }));
 }
 
+const EVENT_TYPES = labels({
+  abo: 'Abo', analyse: 'Analyse', anfrage: 'Anfrage', angebot: 'Angebot', aufgabe: 'Aufgabe', buchung: 'Buchung', export: 'Export', info: 'Hinweis', kunde: 'Kunde', kunden: 'Kunde', lead: 'Lead', leads: 'Lead',
+  online: 'Online-Zugang', rechnung: 'Rechnung', retter: 'Lücken-Retter', vorfuehrung: 'Vorführung', zahlung: 'Zahlung',
+});
+const MAIL_STATUS = labels({ gesendet: 'Gesendet', fehler: 'Fehler', 'nur protokolliert': 'Nur gespeichert' });
+/** Verschickte Nachrichten stehen genau so da, wie sie hinausgingen */
+const asSent = (text) => raw(escapeHtml(text));
+
 function logPage(ctx) {
   const s = getSettings();
   const events = all(`SELECT * FROM events WHERE client_id IS NULL OR client_id IN ${REAL_CLIENTS} ORDER BY id DESC LIMIT 200`);
@@ -76,12 +86,12 @@ function logPage(ctx) {
   <div class="grid2">
   <section class="card">
     <h2>Ereignisse</h2>
-    ${events.length ? html`<ul class="list small">${events.map((e) => html`<li><span class="muted">${formatTimestampDE(e.created_at, s.default_timezone)}</span> <span class="badge">${e.type}</span> ${e.message}</li>`)}</ul>` : empty('Noch keine Ereignisse.')}
+    ${events.length ? html`<ul class="list small">${events.map((e) => html`<li><span class="muted">${formatTimestampDE(e.created_at, s.default_timezone)}</span> <span class="badge">${EVENT_TYPES[e.type] || e.type}</span> ${e.message}</li>`)}</ul>` : empty('Noch keine Ereignisse.')}
   </section>
   <section class="card">
     <h2>Postausgang (E-Mails)</h2>
     ${mails.length
-      ? html`${mails.map((m) => html`<details class="mail"><summary><span class="muted">${formatTimestampDE(m.created_at, s.default_timezone)}</span> → ${m.recipient}: ${m.subject} <span class="badge ${m.status === 'gesendet' ? 's-aktiv' : m.status === 'fehler' ? 's-pausiert' : ''}">${m.status}</span></summary><pre>${m.body}</pre>${m.error ? html`<p class="flash err">${m.error}</p>` : ''}</details>`)}`
+      ? html`${mails.map((m) => html`<details class="mail"><summary><span class="muted">${formatTimestampDE(m.created_at, s.default_timezone)}</span> → ${m.recipient}: ${asSent(m.subject)} <span class="badge ${m.status === 'gesendet' ? 's-aktiv' : m.status === 'fehler' ? 's-pausiert' : ''}">${MAIL_STATUS[m.status] || m.status}</span></summary><pre>${asSent(m.body)}</pre>${m.error ? html`<p class="flash err">${m.error}</p>` : ''}</details>`)}`
       : empty('Noch keine E-Mails.')}
   </section>
   </div>`;

@@ -78,7 +78,7 @@ export function products({ onlyActive = false } = {}) {
 }
 
 export function priceLabel(p) {
-  return `${money(p.price_cents)} ${BILLING[p.billing] || ''}`.trim();
+  return `${money(p.price_cents)} ${t(BILLING[p.billing] || '')}`.trim();
 }
 
 // ---------- Kunden-Zusatzwerte (Website-Einstellungen, Social-Plan, ...) ----------
@@ -130,6 +130,7 @@ export function socialQuota(clientId) {
 
 // ---------- Einmal-Rechnungen ----------
 
+const INVOICE_NOTES = labels({ first: 'erster Monat', once: 'einmalig', open: 'offen', paid: 'bezahlt' });
 /** Rechnung fuer einmalige Leistungen (veraendert das Abo nicht). */
 export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung', date = today(), note = '', open = true, periodTo = null } = {}) {
   const amount = items.reduce((sum, i) => sum + i.price_cents * (i.qty || 1), 0);
@@ -150,7 +151,7 @@ export function createOneTimeInvoice(clientId, items, { method = 'ueberweisung',
       settled_on: open ? null : date,
     });
     const client = get('SELECT name FROM clients WHERE id = ?', clientId);
-    logEvent('rechnung', `${client?.name}: Rechnung ${invoiceNo} über ${money(amount)} (${periodTo ? 'erster Monat' : 'einmalig'}${open ? ', offen' : ', bezahlt'})`, { clientId });
+    logEvent('rechnung', `${client?.name}: Rechnung ${invoiceNo} über ${money(amount)} · ${periodTo ? INVOICE_NOTES.first : INVOICE_NOTES.once} · ${open ? INVOICE_NOTES.open : INVOICE_NOTES.paid}`, { clientId });
     return id;
   });
 }

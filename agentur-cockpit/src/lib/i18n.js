@@ -70,19 +70,18 @@ function patternsFor(code) {
     if (!key.includes('{0}') || key.includes('<')) continue;
     const fixed = key.replace(/\{\d+\}/g, ' ');
     const words = fixed.match(/[\p{L}]{3,}/gu) || [];
-    if (words.join('').length < 7) continue;
+    if (words.length < 2 || words.join('').length < 7) continue;
     const order = [];
     const source = key.split(/\{(\d+)\}/).map((part, i) => (i % 2 ? (order.push(Number(part)), '(.+?)') : part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
     const word = words.reduce((a, b) => (b.length > a.length ? b : a));
     if (!byWord.has(word)) byWord.set(word, []);
     byWord.get(word).push({ re: new RegExp(`^${source}$`, 's'), order, text, size: fixed.length });
   }
-  for (const list of byWord.values()) list.sort((a, b) => b.size - a.size);
   patterns.set(code, byWord);
   return byWord;
 }
 
-/** Einzelnen Text uebersetzen: exakt, sonst ueber Muster, sonst bleibt er deutsch. */
+/** Einzelnen Text uebersetzen: exakt (auch hinter einem Symbol, "📅 Neue Buchung"), sonst ueber Muster, sonst bleibt er deutsch. */
 export function tr(text, code = lang()) {
   if (code === 'de' || typeof text !== 'string' || !LETTERS.test(text)) return text;
   const key = clean(text);
@@ -90,15 +89,18 @@ export function tr(text, code = lang()) {
   if (!words) return text;
   const hit = words[key];
   if (hit !== undefined) return around(text, hit);
+  const [, symbol, rest] = /^([^\p{L}\p{N}]+)(.+)$/su.exec(key) || [];
+  if (words[rest] !== undefined) return around(text, symbol + words[rest]);
+  // Passen mehrere Muster, gilt das mit dem meisten festen Text
   const byWord = patternsFor(code);
+  let best = null;
   for (const word of new Set(key.match(/[\p{L}]{3,}/gu) || [])) {
-    for (const p of byWord.get(word) || []) {
-      const m = p.re.exec(key);
-      if (!m) continue;
-      const values = [];
-      p.order.forEach((n, i) => (values[n] = words[m[i + 1]] ?? m[i + 1]));
-      return around(text, fill(p.text, values, code));
-    }
+    for (const p of byWord.get(word) || []) if ((!best || p.size > best.p.size) && p.re.test(key)) best = { p, m: p.re.exec(key) };
+  }
+  if (best) {
+    const values = [];
+    best.p.order.forEach((n, i) => (values[n] = words[best.m[i + 1]] ?? best.m[i + 1]));
+    return around(text, fill(best.p.text, values, code));
   }
   miss(key, 'wert');
   return text;

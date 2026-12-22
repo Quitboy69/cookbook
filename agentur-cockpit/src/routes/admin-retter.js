@@ -3,6 +3,7 @@ import { get } from '../db.js';
 import { formatDateDE, nowInTz } from '../lib/dates.js';
 import { html, money } from '../lib/html.js';
 import { redirectMsg } from '../lib/http.js';
+import { count } from '../lib/i18n.js';
 import { setClientMeta } from '../services/catalog.js';
 import { heuteEnabled, networkStats } from '../services/network.js';
 import { retterOverview, retterStats, saveRetterConfig, stopGap } from '../services/retter.js';
@@ -15,7 +16,7 @@ export function registerRetter(r) {
 }
 
 const load = (ctx) => get('SELECT * FROM clients WHERE id = ?', Number(ctx.params.id));
-const termine = (n) => `${n} ${n === 1 ? 'Termin' : 'Termine'}`;
+const termine = (n) => count(n, 'Termin', 'Termine');
 
 /** Zwei Knoepfe: absagen und Ersatz suchen – oder nur absagen (z. B. weil der Betrieb zu hat). */
 export function cancelButtons(ctx, b, back) {

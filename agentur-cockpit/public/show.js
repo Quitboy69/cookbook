@@ -235,12 +235,40 @@ const views = {
     const own = el('div', { class: 'eigene' });
     root.replaceChildren(el('section', { class: `sz drei buchen${code ? '' : ' ohne-code'}` }, el('div', { class: 'kopf' }, headline), sheet.node, el('div', { class: 'mitte' }, code || el('div', { class: 'wink' }, el('p', {}, t('Hier auf „Termin buchen“ tippen')), svg('<svg viewBox="0 0 150 60"><path d="M6 14C44 54 92 56 138 34M116 24l24 9-14 21"/></svg>')), own), phone));
     // Pfeiltasten und Presenter sollen auch nach einem Klick ins Handy funktionieren
-    frame.addEventListener('load', () => { try { frame.contentWindow.addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'Escape'].includes(e.key)) keys(e); }); } catch { /* fremde Seite */ } });
+    const pass = (f) => f.addEventListener('load', () => { try { f.contentWindow.addEventListener('keydown', (e) => { if (['PageDown', 'PageUp', 'Escape'].includes(e.key)) keys(e); }); } catch { /* fremde Seite */ } });
+    pass(frame);
     const known = new Set(state.bookings.filter((b) => b.kind === 'eigen').map((b) => b.id));
+    // Schritt 3: dieselbe echte Seite in jeder Sprache. Die naechste laedt unsichtbar und blendet dann ueber.
+    let front = frame, turn = 0, spoken = '';
+    const speak = (lang) => {
+      clearTimeout(turn);
+      spoken = lang;
+      list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.lang === lang)));
+      const next = el('iframe', { class: 'wartet', src: `/b/${state.shop.slug}?buehne=1&lang=${lang}#buchen`, title: t('Buchungsseite') });
+      pass(next);
+      next.addEventListener('load', () => setTimeout(() => {
+        if (spoken !== lang) return void next.remove();
+        next.classList.remove('wartet');
+        const old = front;
+        front = next;
+        setTimeout(() => old.remove(), 500);
+      }, 500));
+      phone.append(next);
+    };
+    const names = boot.sprachen.map(([code]) => code);
+    const tour = (i) => { speak(names[i % names.length]); turn = setTimeout(() => tour(i + 1), 3600); };
+    const list = el('div', { class: 'sprachliste' }, ...boot.sprachen.map(([code, name]) => el('button', { type: 'button', lang: code, on: { click: () => speak(code) } }, name)));
+    root.querySelector('.mitte').append(list);
     const card = (b) => el('article', { class: 'schein' }, el('small', {}, new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${b.date}T12:00:00Z`))), el('strong', {}, t`${b.start} Uhr`), el('span', {}, b.service), el('em', {}, b.name));
     const update = (st) => {
       const mine = st.bookings.filter((b) => b.kind === 'eigen');
-      headline.textContent = mine.length ? t('Gebucht. Ganz ohne Anruf.') : t('Buchen Sie bei sich selbst.');
+      const all = st.step === 2;
+      headline.textContent = all ? t('In der Sprache Ihrer Kundschaft.') : mine.length ? t('Gebucht. Ganz ohne Anruf.') : t('Buchen Sie bei sich selbst.');
+      if (all !== root.firstChild.classList.contains('sprachig')) {
+        root.firstChild.classList.toggle('sprachig', all);
+        if (all) tour(2);
+        else speak('de');
+      }
       const added = sheet.draw(st);
       own.replaceChildren(...mine.slice(-2).map(card));
       root.firstChild.classList.toggle('gebucht', mine.length > 0);
@@ -254,7 +282,7 @@ const views = {
       setTimeout(() => konfetti({ x: 0.3, y: 0.5, menge: 110 }), still ? 0 : 950);
       city?.pulse({ id: 'ich', kind: 'buchung', power: 1.6 });
     };
-    return { update };
+    return { update, leave: () => clearTimeout(turn) };
   },
 
   // 4 · Absage, Warteliste, Zusage

@@ -6,6 +6,7 @@ import { all, get, insertRow, run, updateRow } from '../db.js';
 import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, formatTimestampDE, fromMinutes, isDateString, nowInTz } from '../lib/dates.js';
 import { html, money, parseMoney, raw } from '../lib/html.js';
 import { clientIp, int, rateLimit, redirect, sendErrorPage, sendHtml, str } from '../lib/http.js';
+import { t } from '../lib/i18n.js';
 import { linkBase } from '../lib/lan.js';
 import { serviceState } from '../services/billing.js';
 import { BookingError, ONLINE_SOURCES, cancelBooking, createBooking } from '../services/bookings.js';
@@ -289,7 +290,7 @@ function hoursPage(ctx, client) {
   const hours = parseHoursJson(client.opening_hours_json);
   const today = nowInTz(client.timezone).date;
   const closed = [...closedDateSet(client)].filter((d) => d >= today).sort();
-  const opt = (name, values, current, suffix) => html`<select name="${name}">${values.map((v) => html`<option value="${v}" ${Number(current) === v ? raw('selected') : ''}>${v} ${suffix}</option>`)}</select>`;
+  const opt = (name, values, current, label = String) => html`<select name="${name}">${values.map((v) => html`<option value="${v}" ${Number(current) === v ? raw('selected') : ''}>${label(v)}</option>`)}</select>`;
   shell(
     ctx,
     'Freie Zeiten',
@@ -299,10 +300,10 @@ function hoursPage(ctx, client) {
       <form method="post" action="/app/zeiten">${csrf(ctx)}
         ${WEEKDAY_ORDER.map((k) => dayRow(k, hours[k]))}
         <div class="sform ap-grid ap-top">
-          <label>Buchbar frühestens in${opt('min_notice_hours', [0, 1, 2, 3, 6, 12, 24, 48], client.min_notice_hours, 'Std.')}</label>
-          <label>Buchbar höchstens im Voraus${opt('max_days_ahead', [7, 14, 30, 60, 90, 180], client.max_days_ahead, 'Tage')}</label>
-          <label>Termine starten alle${opt('slot_interval', [10, 15, 20, 30, 60], client.slot_interval, 'Min.')}</label>
-          <label>Gleichzeitige Termine (Plätze / Mitarbeitende)${opt('capacity', [1, 2, 3, 4, 5, 6, 8, 10], client.capacity, '')}</label>
+          <label>Buchbar frühestens in${opt('min_notice_hours', [0, 1, 2, 3, 6, 12, 24, 48], client.min_notice_hours, (n) => t`${n} Std.`)}</label>
+          <label>Buchbar höchstens im Voraus${opt('max_days_ahead', [7, 14, 30, 60, 90, 180], client.max_days_ahead, (n) => t`${n} Tage`)}</label>
+          <label>Termine starten alle${opt('slot_interval', [10, 15, 20, 30, 60], client.slot_interval, (n) => t`${n} Min.`)}</label>
+          <label>Gleichzeitige Termine (Plätze / Mitarbeitende)${opt('capacity', [1, 2, 3, 4, 5, 6, 8, 10], client.capacity)}</label>
         </div>
         <button class="sbtn">Zeiten speichern</button></form></section>
     <section class="ap-card"><h2>Urlaub und geschlossene Tage</h2>
@@ -333,7 +334,7 @@ function hoursSave(ctx, client) {
     if (v === null) bad.push(WEEKDAY_LABELS[k]);
     hours[k] = v || '';
   }
-  if (bad.length) return back(ctx, '/app/zeiten', `Bitte die Zeiten prüfen bei: ${[...new Set(bad)].join(', ')} (Ende muss nach dem Anfang liegen).`, 'err');
+  if (bad.length) return back(ctx, '/app/zeiten', `Bitte die Zeiten prüfen bei: ${[...new Set(bad)].map((x) => t(x)).join(', ')} (Ende muss nach dem Anfang liegen).`, 'err');
   updateRow('clients', client.id, {
     opening_hours_json: JSON.stringify(hours),
     min_notice_hours: int(b.min_notice_hours, client.min_notice_hours, { min: 0, max: 168 }),
@@ -470,7 +471,7 @@ function accountPage(ctx, client) {
     <section class="ap-card"><h2>${client.name}</h2>
       <p>Benutzername: <strong>${info?.username || ''}</strong><br>
       Status: <strong>${st.status === 'ueberfaellig' ? 'Zahlung offen' : st.status === 'test' ? 'Probezeit' : 'Aktiv'}</strong>${client.paid_until ? html` · läuft bis ${formatDateDE(client.paid_until)}` : ''}</p>
-      <p class="small">Buchungsseite: <a href="/b/${client.slug}" target="_blank" rel="noopener">${linkBase(ctx.req)}/b/${client.slug}</a>${meta.site_enabled === '1' ? html`<br>Website: <a href="/w/${client.slug}" target="_blank" rel="noopener">${config.baseUrl}/w/${client.slug}</a>` : ''}</p>
+      <p class="small">Buchungsseite: <a href="/b/${client.slug}" target="_blank" rel="noopener">${linkBase(ctx.req)}/b/${client.slug}</a>${meta.site_enabled === '1' ? html`<br>Website: <a href="/w/${client.slug}" target="_blank" rel="noopener">${linkBase(ctx.req)}/w/${client.slug}</a>` : ''}</p>
       <p class="muted small">Fragen zu Vertrag, Rechnung oder Technik: ${agencyContact()}</p></section>
     <section class="ap-card" id="sprache"><h2>Sprache</h2>${langPicker('/app/konto')}</section>
     <section class="ap-card"><h2>Passwort ändern</h2>

@@ -343,7 +343,7 @@ export async function runWave(gapId, nowMs = Date.now()) {
     publish('blitz', { ...liveClient(client), service: gap.service_name, date: gap.date, start: gap.start, end: gap.end, cents: gap.value_cents, percent: cfg.percent });
   }
   const asked = await offerTo(client, { ...gap, wave }, batch.map((x) => x.entry), cfg, now);
-  logExecution('retter', gap.kind, 'ok', performance.now() - t0, wave === PUBLIC_WAVE ? `Blitz-Termin online${asked ? `, ${asked} angeschrieben` : ''}` : `Welle ${wave}: ${asked} angeschrieben`, client.id);
+  logExecution('retter', gap.kind, 'ok', performance.now() - t0, wave === PUBLIC_WAVE ? asked ? `Blitz-Termin online, ${asked} angeschrieben` : 'Blitz-Termin online' : `Welle ${wave}: ${asked} angeschrieben`, client.id);
   return { wave, asked };
 }
 

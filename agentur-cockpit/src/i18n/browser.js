@@ -266,6 +266,7 @@ export const BROWSER = {
   "Mit dem Handy scannen und einen Termin buchen",
   "Hier auf „Termin buchen“ tippen",
   "{0} Uhr",
+  "In der Sprache Ihrer Kundschaft.",
   "Gebucht. Ganz ohne Anruf.",
   "Buchen Sie bei sich selbst.",
   "{0} Sekunden",

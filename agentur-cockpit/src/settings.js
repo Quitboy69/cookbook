@@ -1,5 +1,6 @@
 import { SETTING_ENV, setSettingsLookup } from './config.js';
 import { all, run } from './db.js';
+import { german } from './lib/i18n.js';
 
 /** Einstellungen, die du im Cockpit unter "Einstellungen" pflegst. */
 export const SETTING_DEFAULTS = {
@@ -47,11 +48,11 @@ export const SETTING_DEFAULTS = {
   heute_ort: '',
 };
 
-export const SMALL_BUSINESS_NOTES = {
+export const SMALL_BUSINESS_NOTES = german({
   DE: 'Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.',
   AT: 'Umsatzsteuerbefreit – Kleinunternehmer gemäß § 6 Abs. 1 Z 27 UStG.',
   CH: 'Nicht MWST-pflichtig.',
-};
+});
 
 let cache = null;
 

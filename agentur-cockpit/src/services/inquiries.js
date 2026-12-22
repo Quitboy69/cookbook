@@ -1,6 +1,7 @@
 // Anfragen-Automation: Kontaktformular -> Kategorie -> Eingangsbestaetigung -> Uebersicht -> Antwortentwurf.
 import { REAL_CLIENTS, all, get, insertRow, logEvent, run } from '../db.js';
 import { labels } from '../lib/i18n.js';
+import { sourceLabel } from '../lib/sources.js';
 import { publish } from '../lib/live.js';
 import { getSettings } from '../settings.js';
 import { aiEnabled, generate } from './ai.js';
@@ -101,7 +102,7 @@ export async function receiveInquiry(client, input, { source = 'formular', autoA
     reply_draft: draft,
   });
   const label = INQUIRY_CATEGORIES[category].label;
-  logEvent('anfrage', `${client.name}: neue Anfrage (${label}) über ${source}`, { clientId: client.id });
+  logEvent('anfrage', `${client.name}: neue Anfrage (${label}) · ${sourceLabel(source)}`, { clientId: client.id });
   publish('anfrage', { clientId: client.id, name: client.name, category: client.category || '', city: client.city || '', color: client.brand_color, topic: label, urgent });
 
   // 1) Eingangsbestaetigung an den Absender
@@ -119,7 +120,7 @@ export async function receiveInquiry(client, input, { source = 'formular', autoA
     await sendMail({
       to,
       subject: `${urgent ? '‼ DRINGEND: ' : ''}Neue Anfrage (${label}) von ${name}`,
-      text: `Neue Anfrage über ${source}:\n\nName: ${name}\nE-Mail: ${email || '–'}\nTelefon: ${phone || '–'}\nKategorie: ${label}\n\nNachricht:\n${message}\n\n--- Antwortvorschlag (zum Kopieren) ---\n${draft}\n`,
+      text: `Neue Anfrage (${sourceLabel(source)}):\n\nName: ${name}\nE-Mail: ${email || '–'}\nTelefon: ${phone || '–'}\nKategorie: ${label}\n\nNachricht:\n${message}\n\n--- Antwortvorschlag (zum Kopieren) ---\n${draft}\n`,
       replyTo: email || undefined,
     });
   }

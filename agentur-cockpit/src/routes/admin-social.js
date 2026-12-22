@@ -3,6 +3,7 @@ import { REAL_CLIENTS, all, get, insertRow, run, updateRow } from '../db.js';
 import { addMonths, formatDateDE, isDateString, isTimeString, today } from '../lib/dates.js';
 import { html, raw } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { t as say } from '../lib/i18n.js';
 import { aiEnabled } from '../services/ai.js';
 import { clientMeta, setClientMeta, socialQuota } from '../services/catalog.js';
 import {
@@ -144,7 +145,7 @@ function clientDashboard(ctx, { client, month, nav, t }) {
             { label: 'Neutral', value: sumFor(lastM, 'sentiment_neu'), color: '#94a3b8' },
             { label: 'Negativ', value: sumFor(lastM, 'sentiment_neg'), color: '#ef4444' },
           ],
-          { title: `Stimmung der Kommentare (${monthLabel(lastM)})` },
+          { title: say`Stimmung der Kommentare (${monthLabel(lastM)})` },
         )
       : empty('Stimmung: Anzahl positiver/neutraler/negativer Kommentare im Formular unten eintragen.')}</section>
     <section class="card">${heatmap(

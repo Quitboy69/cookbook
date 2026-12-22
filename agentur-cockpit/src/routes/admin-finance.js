@@ -4,7 +4,7 @@ import { MIN_PASSWORD_LENGTH, endOtherSessions, passwordFromEnv, passwordMatches
 import { addDays, formatDateDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { redirectMsg, sendHtml, str } from '../lib/http.js';
-import { german, inGerman } from '../lib/i18n.js';
+import { german, inGerman, t as say } from '../lib/i18n.js';
 import { BUDGET_CATEGORIES, areaDistribution, budgetOverview, geoDistribution, newClientsPerMonth, planCalc, planDistribution, revenueSeries, saasKpis } from '../services/analytics.js';
 import { PAYMENT_METHODS, STATUS_LABELS, serviceState } from '../services/billing.js';
 import { AREAS, clientItems, quoteItems, settleInvoice } from '../services/catalog.js';
@@ -146,7 +146,7 @@ function finance(ctx) {
           <td>${p.invoice_no ? html`<a href="/admin/rechnung/${p.id}" target="_blank">${p.invoice_no}</a>` : '–'}</td></tr>`)}
       </tbody></table></div>`
       : empty('Noch keine Zahlungen erfasst.')}
-    <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).join(' · ')}. Der Bot läuft nur bei Probezeit, Aktiv oder Überfällig (Kulanzfrist).</p>
+    <p class="muted small">Status-Legende: ${Object.values(STATUS_LABELS).map((x) => say(x)).join(' · ')}. Der Bot läuft nur bei Probezeit, Aktiv oder Überfällig (Kulanzfrist).</p>
   </section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Finanzen', active: 'finanzen', body }));
 }

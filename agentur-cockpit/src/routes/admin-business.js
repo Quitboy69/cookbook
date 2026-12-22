@@ -3,13 +3,14 @@ import { REAL_CLIENTS, all, get, insertRow, logEvent, run, updateRow } from '../
 import { addDays, diffDays, formatDateDE, formatTimestampDE, isDateString, today } from '../lib/dates.js';
 import { html, money, parseMoney, raw, textToHtml } from '../lib/html.js';
 import { int, redirectMsg, send, sendHtml, str } from '../lib/http.js';
-import { WORKFLOWS, formatDuration, recentExecutions, systemOverview, webhookUrls, workflowStats } from '../services/automations.js';
+import { WORKFLOWS, formatDuration, modeLabel, recentExecutions, systemOverview, webhookUrls, workflowStats } from '../services/automations.js';
 import { AREAS, BILLING, QUOTE_STATUS, acceptQuote, createQuote, ensureDefaultProducts, formatValidUntil, products, quoteItems, quoteRecipient, quoteToken, quoteTotals } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS, listInquiries } from '../services/inquiries.js';
 import { mailConfigured, sendMail } from '../services/notify.js';
 import { TASK_AREAS, TASK_PRIORITY, TASK_STATUS, TASK_TEMPLATES, applyTemplate, createTask, listTasks } from '../services/tasks.js';
 import { config } from '../config.js';
 import { german, inGerman, t as say } from '../lib/i18n.js';
+import { sourceLabel } from '../lib/sources.js';
 import { getSettings, smallBusinessNote, teamMembers } from '../settings.js';
 import { letterHead, recipientBlock, signature } from '../views/letter.js';
 import { csrfField, empty, input, page, postButton, select, textarea } from '../views/layout.js';
@@ -299,20 +300,20 @@ function inquiriesPage(ctx) {
     <div class="kpi"><span>Neu</span><strong>${counts.neu || 0}</strong></div>
     <div class="kpi ${counts.dringend ? 'warn' : ''}"><span>Dringend offen</span><strong>${counts.dringend || 0}</strong></div>
     <div class="kpi"><span>Diesen Monat</span><strong>${counts.monat || 0}</strong></div>
-    <div class="kpi"><span>Kategorien (30 Tage)</span><small>${byCat.length ? byCat.map((c) => `${INQUIRY_CATEGORIES[c.category]?.label || c.category}: ${c.n}`).join(' · ') : '–'}</small></div></section>
+    <div class="kpi"><span>Kategorien (30 Tage)</span><small>${byCat.length ? byCat.map((c) => `${say(INQUIRY_CATEGORIES[c.category]?.label || c.category)}: ${c.n}`).join(' · ') : '–'}</small></div></section>
   <form class="filters" method="get">${select('Status', 'status', { '': 'Alle', ...INQUIRY_STATUS }, status)}${select('Kunde', 'kunde', clientOptions('Alle Kunden'), clientId || '')}<button class="btn">Filtern</button>
     <a class="btn" href="/admin/export/anfragen.csv">CSV-Export</a></form>
   <section class="card">${list.length
     ? list.map(
         (i) => html`<article class="inq ${i.status} ${i.urgent ? 'urgent' : ''}">
       <header><strong>${i.name}</strong> → <a href="/admin/kunden/${i.client_id}">${i.client_name}</a> · <span class="badge">${INQUIRY_CATEGORIES[i.category]?.label || i.category}</span>${i.urgent ? html` <span class="badge s-gekuendigt">dringend</span>` : ''}
-        <small class="muted">${formatTimestampDE(i.created_at)} · ${i.source} · ${INQUIRY_STATUS[i.status]}</small></header>
+        <small class="muted">${formatTimestampDE(i.created_at)} · ${sourceLabel(i.source)} · ${INQUIRY_STATUS[i.status]}</small></header>
       <p>${i.message}</p><p class="small">${i.phone || ''} ${i.email || ''}</p>
       ${i.reply_draft ? html`<details><summary>Antwortentwurf</summary><pre class="draft">${i.reply_draft}</pre></details>` : ''}
       <div class="actions">${Object.entries(INQUIRY_STATUS)
         .filter(([k]) => k !== i.status)
         .map(([k, l]) => postButton(ctx, `/admin/anfragen/${i.id}`, l, { cls: 'btn small', fields: { status: k, back: ctx.req.url } }))}
-        ${postButton(ctx, `/admin/aufgaben`, '→ Aufgabe', { cls: 'btn small', fields: { client_id: i.client_id, area: 'allgemein', title: `Anfrage von ${i.name} bearbeiten`, details: i.message, back: ctx.req.url } })}</div>
+        ${postButton(ctx, `/admin/aufgaben`, '→ Aufgabe', { cls: 'btn small', fields: { client_id: i.client_id, area: 'allgemein', title: say`Anfrage von ${i.name} bearbeiten`, details: i.message, back: ctx.req.url } })}</div>
     </article>`,
       )
     : empty('Noch keine Anfragen. Sie kommen über die Kunden-Websites, das Website-Widget oder Webhooks (siehe Automationen).')}</section>`;
@@ -372,7 +373,7 @@ function tasksPage(ctx) {
         <button class="btn primary">Anlegen</button></form></section>
     <section class="card"><h2>Checklisten-Vorlagen</h2>
       <form method="post" action="/admin/aufgaben/vorlage" class="form">${csrfField(ctx)}
-        ${select('Vorlage', 'template', Object.fromEntries(Object.entries(TASK_TEMPLATES).map(([k, v]) => [k, `${v.label} (${v.items.length} Schritte)`])), 'startplan')}
+        ${select('Vorlage', 'template', Object.fromEntries(Object.entries(TASK_TEMPLATES).map(([k, v]) => [k, say`${v.label} (${v.items.length} Schritte)`])), 'startplan')}
         <div class="row">${select('Kunde', 'client_id', clientOptions(), '')}${input('Fällig am', 'due_date', addDays(t, 7), { type: 'date' })}</div>
         ${team.length ? select('Wer', 'assignee', teamOpts, '') : ''}
         <p class="muted small">„Gründung“ und „30-Tage-Startplan“ sind Agentur-Aufgaben aus dem Businessplan (Fälligkeiten werden automatisch verteilt).</p>
@@ -502,7 +503,7 @@ function automationsPage(ctx) {
   <section class="card"><h2>Ausführungen</h2>${runs.length
     ? html`<div class="table-wrap"><table class="table compact"><thead><tr><th>ID</th><th>Status</th><th>Gestartet</th><th>Workflow</th><th>Kunde</th><th>Dauer</th><th>Modus</th><th>Info</th></tr></thead><tbody>
       ${runs.map((e) => html`<tr><td>#${e.id}</td><td><span class="badge ${e.status === 'ok' ? 's-aktiv' : 's-gekuendigt'}">${e.status === 'ok' ? 'Erfolg' : 'Fehler'}</span></td><td>${formatTimestampDE(e.created_at)}</td>
-        <td>${WORKFLOWS[e.workflow]?.label || e.workflow}</td><td>${e.client_name || '–'}</td><td>${e.duration_ms < 1000 ? `${e.duration_ms} ms` : `${(e.duration_ms / 1000).toFixed(2)} s`}</td><td><small>${e.mode}</small></td><td><small>${e.detail || ''}</small></td></tr>`)}
+        <td>${WORKFLOWS[e.workflow]?.label || e.workflow}</td><td>${e.client_name || '–'}</td><td>${e.duration_ms < 1000 ? `${e.duration_ms} ms` : `${(e.duration_ms / 1000).toFixed(2)} s`}</td><td><small>${modeLabel(e.mode)}</small></td><td><small>${e.detail || ''}</small></td></tr>`)}
     </tbody></table></div>`
     : empty('Noch keine Ausführungen. Sobald Buchungen, Anfragen oder geplante Abläufe laufen, erscheinen sie hier.')}</section>`;
   sendHtml(ctx.res, page(ctx, { title: 'Automationen', active: 'automationen', body }));

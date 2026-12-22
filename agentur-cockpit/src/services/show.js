@@ -13,7 +13,7 @@ import { getSettings } from '../settings.js';
 import { BookingError, cancelBooking, insertBooking } from './bookings.js';
 import { clientMeta, createQuote, products, quoteTotals, quoteToken, setClientMeta, signQuote } from './catalog.js';
 import { createAppStart, createLogin } from './client-auth.js';
-import { DEFAULT_HOURS, SERVICE_TEMPLATES, clientServices, createClient } from './clients.js';
+import { DEFAULT_HOURS, SERVICE_TEMPLATES, clientServices, createClient, welcome } from './clients.js';
 import { CATEGORIES, geocode } from './leadfinder.js';
 import { CATEGORY_ICONS, comboPartners, heuteEnabled, isDropOff, netClients, walkMinutes } from './network.js';
 import { claimOffer } from './retter.js';
@@ -22,7 +22,7 @@ import { availableSlots, closedDateSet, osmOpeningHoursToJson, parseHoursJson, p
 export const SCENES = labels([
   { key: 'stadt', title: 'Ihre Stadt bei Nacht', steps: 2 },
   { key: 'luecken', title: 'Was leere Plätze kosten', steps: 2 },
-  { key: 'buchen', title: 'Selbst buchen', steps: 2 },
+  { key: 'buchen', title: 'Selbst buchen', steps: 3 },
   { key: 'retter', title: 'Der Lücken-Retter', steps: 3 },
   { key: 'netz', title: 'Gemeinsam voll', steps: 2 },
   { key: 'angebot', title: 'Das Angebot', steps: 2 },
@@ -124,7 +124,7 @@ export function saveShow(input, id = null) {
         greeting = ?, min_notice_hours = 0, max_days_ahead = 30, capacity = 1, slot_interval = 15, monthly_price_cents = 0, paid_until = ?, lat = ?, lon = ?, updated_at = datetime('now') WHERE id = ?`,
       data.name, data.category, data.contact_person, data.street, data.postcode, data.city, data.phone, data.email, data.website,
       /^#[0-9a-f]{6}$/i.test(input.brand_color || '') ? input.brand_color : COLORS[data.category] || '#7c3aed', JSON.stringify(input.hours),
-      `Guten Tag! Willkommen bei ${data.name}. Möchten Sie einen Termin buchen?`, addDays(today(), KEEP_DAYS + 5),
+      welcome(data.name, true), addDays(today(), KEEP_DAYS + 5),
       samePlace ? lead.lat : moved ? null : known.lat, samePlace ? lead.lon : moved ? null : known.lon, clientId,
     );
     run('DELETE FROM services WHERE client_id = ?', clientId);
@@ -388,7 +388,7 @@ function around(client) {
 
 /** Beispiel fuer einen Kombi-Termin: Wer gibt etwas ab, wer nutzt die Wartezeit? */
 function comboExample(client, main) {
-  const own = { icon: CATEGORY_ICONS[client.category] || '📍', name: client.name, service: main.name, minutes: main.duration_min, own: true };
+  const own = { icon: CATEGORY_ICONS[client.category] || '📍', name: client.name, service: tr(main.name), minutes: main.duration_min, own: true };
   if (isDropOff(client, main)) return { first: own, second: { icon: CATEGORY_ICONS.friseur, name: t('Friseur in der Nähe'), service: t('Haarschnitt'), minutes: 30 }, kind: 'abgeben' };
   if (main.duration_min <= 90) return { first: { icon: CATEGORY_ICONS.werkstatt, name: t('Werkstatt in der Nähe'), service: t('Reifenwechsel'), minutes: Math.max(90, main.duration_min + 45) }, second: own, kind: 'warten' };
   return { first: own, second: { icon: CATEGORY_ICONS.restaurant, name: t('Restaurant in der Nähe'), service: t('Tisch für zwei'), minutes: 90 }, kind: 'danach' };
@@ -419,9 +419,9 @@ export function showState(client) {
     scenes: SCENES.map((x) => ({ key: x.key, title: t(x.title), steps: x.steps })),
     shop: { id: client.id, name: client.name, icon: CATEGORY_ICONS[client.category] || '📍', color: client.brand_color, lat: client.lat, lon: client.lon, city: client.city, address: [client.street, client.city].filter(Boolean).join(', '), slug: client.slug, person: client.contact_person || '' },
     day: { date, label: date ? longDay(date) : '', weekday: date ? longDay(date).split(',')[0] : '', intervals, free: slots },
-    main: main ? { name: main.name, minutes: main.duration_min, cents: main.price_cents } : null,
-    bookings: rows.map((b) => ({ id: b.id, date: b.date, start: b.start, end: b.end, service: b.service_name, name: shortName(b.customer_name), cents: b.price_cents, kind: b.source === 'show' ? 'beispiel' : b.source === 'retter' ? 'gerettet' : 'eigen', victim: b.id === victim?.id })),
-    victim: victim && { id: victim.id, start: victim.start, end: victim.end, service: victim.service_name, name: shortName(victim.customer_name), cents: victim.price_cents, cancelled: victim.status !== 'bestaetigt' },
+    main: main ? { name: tr(main.name), minutes: main.duration_min, cents: main.price_cents } : null,
+    bookings: rows.map((b) => ({ id: b.id, date: b.date, start: b.start, end: b.end, service: tr(b.service_name), name: shortName(b.customer_name), cents: b.price_cents, kind: b.source === 'show' ? 'beispiel' : b.source === 'retter' ? 'gerettet' : 'eigen', victim: b.id === victim?.id })),
+    victim: victim && { id: victim.id, start: victim.start, end: victim.end, service: tr(victim.service_name), name: shortName(victim.customer_name), cents: victim.price_cents, cancelled: victim.status !== 'bestaetigt' },
     rescue: { cancelledAt: s.cancelledAt, rescuedAt: s.rescuedAt, simulated: s.simulated, seconds: s.cancelledAt && s.rescuedAt ? Math.max(1, Math.round((s.rescuedAt - s.cancelledAt) / 1000)) : null },
     offers: offers.slice(0, 3).map((o) => ({ name: shortName(o.name), start: o.start, status: o.status })),
     calc,
@@ -492,6 +492,7 @@ export function notesFor(state) {
     buchen: [
       [t('„Nehmen Sie bitte Ihr Handy und scannen Sie den Code. Sie buchen jetzt bei sich selbst.“'), state.public ? t('Klappt das Scannen nicht, buchst du auf dem Handy am Bildschirm.') : t('Handys erreichen diesen Computer gerade nicht. Nutze das Handy am Bildschirm oder schalte vorher den Online-Zugang ein.')],
       [t('„Der Termin steht schon im Kalender. Ganz ohne Anruf, auch am Sonntagabend.“'), t('Kurz auf die Bestätigung am Handy zeigen lassen.')],
+      [t('„Und wer lieber Türkisch oder Kroatisch spricht, bucht genauso leicht. Bei Ihnen kommt es auf Deutsch an.“'), t('Auf eine Sprache tippen, dann bleibt sie stehen. Übliche Leistungen werden übersetzt, eigene Namen bleiben, wie sie eingetragen sind.')],
     ],
     retter: [
       [t`„Ein normaler ${day.weekday}. ${who} hat um ${victim?.start || ''} Uhr einen Termin. Was machen Sie heute, wenn jemand absagt?“`, t('Antwort abwarten. Meistens lautet sie: nichts, oder herumtelefonieren.')],

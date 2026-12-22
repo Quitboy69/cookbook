@@ -92,6 +92,10 @@ export function hoursSummary(client) {
   return WEEKDAY_ORDER.map((k) => `${t(WEEKDAY_LABELS[k])}: ${hours[k] || t('geschlossen')}`).join('\n');
 }
 
+/** Begruessung im Chat, solange der Betrieb keine eigene hat. Die Buchungsseite zeigt sie in der Sprache der Kundschaft. */
+export const welcome = (name, formal = false) =>
+  formal ? labels(`Guten Tag! Willkommen bei ${name}. Möchten Sie einen Termin buchen?`) : labels(`Hallo! 👋 Willkommen bei ${name}. Möchten Sie einen Termin buchen?`);
+
 /** Neuen Kunden anlegen (startet in der Probezeit). */
 export function createClient(data, { withTemplates = true, demo = false } = {}) {
   const s = getSettings();
@@ -112,7 +116,7 @@ export function createClient(data, { withTemplates = true, demo = false } = {}) 
       notify_email: data.notify_email || data.email || '',
       timezone: tz,
       opening_hours_json: JSON.stringify(data.opening_hours || DEFAULT_HOURS),
-      greeting: data.greeting || `Hallo! 👋 Willkommen bei ${data.name}. Möchten Sie einen Termin buchen?`,
+      greeting: data.greeting || welcome(data.name),
       bot_key: randomToken(12),
       calendar_token: randomToken(24),
       plan_name: data.plan_name || s.default_plan_name || 'Starter',

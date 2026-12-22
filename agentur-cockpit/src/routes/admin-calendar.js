@@ -4,7 +4,8 @@ import { WEEKDAY_LABELS, WEEKDAY_ORDER, addDays, formatDateDE, isDateString, isT
 import { html, money } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
 import { t as say } from '../lib/i18n.js';
-import { BookingError, createBooking, isOnlineSource, sourceLabel } from '../services/bookings.js';
+import { sourceLabel } from '../lib/sources.js';
+import { BookingError, createBooking, isOnlineSource } from '../services/bookings.js';
 import { clientServices } from '../services/clients.js';
 import { parseHoursJson, parseIntervals } from '../services/slots.js';
 import { getSettings } from '../settings.js';

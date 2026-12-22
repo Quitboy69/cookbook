@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { REAL_CLIENTS, all, get, insertRow, run } from '../db.js';
 import { labels } from '../lib/i18n.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
+import { sourceLabel } from '../lib/sources.js';
 import { getSettings, saveInternalSettings } from '../settings.js';
 
 const STARTED = Date.now();
@@ -76,6 +77,10 @@ export const WORKFLOWS = labels({
     steps: ['Signatur prüfen', 'Zahlung buchen', 'Bot freischalten'],
   },
 });
+
+const MODES = labels({ manuell: 'Von Hand', test: 'Von Hand', anfrage: 'Anfrage', buchung: 'Buchung', storno: 'Storno', weiterleitung: 'Weiterleitung', zeitplan: 'Zeitplan', absage: 'Absage', leerlauf: 'Freie Zeit', 'website-check': 'Website-Check' });
+/** Wodurch ein Lauf gestartet wurde */
+export const modeLabel = (mode) => MODES[mode] || sourceLabel(mode);
 
 /** Ausfuehrung protokollieren (Dauer, Erfolg) – wie die "Execution History" in n8n. */
 export async function track(workflow, mode, fn, { clientId = null } = {}) {

@@ -5,8 +5,9 @@ import { randomToken } from '../lib/auth.js';
 import { formatDateDE, formatTimestampDE, today } from '../lib/dates.js';
 import { html, money, parseMoney } from '../lib/html.js';
 import { int, redirectMsg, sendHtml, str } from '../lib/http.js';
+import { german, t } from '../lib/i18n.js';
 import { assertPublicUrl } from '../lib/safe-fetch.js';
-import { AREAS, BILLING, addMonthlyItem, clientItems, clientMeta, createOneTimeInvoice, products, publicText, removeMonthlyItem, setClientMeta } from '../services/catalog.js';
+import { AREAS, BILLING, QUOTE_STATUS, addMonthlyItem, clientItems, clientMeta, createOneTimeInvoice, products, publicText, removeMonthlyItem, setClientMeta } from '../services/catalog.js';
 import { INQUIRY_CATEGORIES, INQUIRY_STATUS } from '../services/inquiries.js';
 import { createLogin, loginInfo, removeLogin } from '../services/client-auth.js';
 import { clientSiteData } from '../services/sites.js';
@@ -43,7 +44,6 @@ export function clientExtras(ctx, c) {
   const portalUrl = meta.portal_token ? `${config.baseUrl}/portal/${meta.portal_token}` : '';
   const app = loginInfo(c.id);
   const siteUrl = `${config.baseUrl}/w/${c.slug}`;
-  const back = `/admin/kunden/${c.id}`;
   const base = items.length ? c.monthly_price_cents - items.reduce((n, i) => n + i.price_cents, 0) : c.monthly_price_cents;
 
   return html`
@@ -60,11 +60,11 @@ export function clientExtras(ctx, c) {
         <button class="btn">Ins Abo aufnehmen</button></form>
       <form method="post" action="/admin/kunden/${c.id}/einmal-rechnung" class="form box">${csrfField(ctx)}
         <h3>Einmal-Leistung abrechnen</h3>
-        <div class="row">${select('Leistung', 'product_id', [['', '– freie Position –'], ...once.map((p) => [p.id, `${p.name} – ${money(p.price_cents)} ${BILLING[p.billing]}`])], once[0]?.id)}${input('Menge', 'qty', '1', { type: 'number' })}</div>
+        <div class="row">${select('Leistung', 'product_id', [['', '– freie Position –'], ...once.map((p) => [p.id, `${p.name} – ${money(p.price_cents)} ${t(BILLING[p.billing])}`])], once[0]?.id)}${input('Menge', 'qty', '1', { type: 'number' })}</div>
         <div class="row">${input('Bezeichnung (bei freier Position)', 'name', '')}${input('Preis (€, leer = Katalog)', 'price', '')}</div>
         ${select('Status', 'paid', { 0: 'Offen (Rechnung schicken)', 1: 'Bereits bezahlt' }, 0)}
         <button class="btn">Rechnung erstellen</button></form>
-      ${quotes.length ? html`<h3>Angebote</h3><ul>${quotes.map((q) => html`<li><a href="/admin/angebote/${q.id}">${q.number}</a> ${q.title} <small>(${q.status})</small></li>`)}</ul>` : ''}
+      ${quotes.length ? html`<h3>Angebote</h3><ul>${quotes.map((q) => html`<li><a href="/admin/angebote/${q.id}">${q.number}</a> ${q.title} <small>(${QUOTE_STATUS[q.status]})</small></li>`)}</ul>` : ''}
       <p><a class="btn small" href="/admin/angebote/neu?kunde=${c.id}">+ Angebot erstellen</a></p>
     </section>
 
@@ -182,7 +182,7 @@ function appAccess(ctx) {
   if (!c) return redirectMsg(ctx.res, '/admin/kunden', 'Kunde nicht gefunden', 'err');
   const { username, password } = createLogin(c);
   const url = `${config.baseUrl}/app`;
-  const text = `Ihr Zugang für ${c.name}\n\nAdresse: ${url}\nBenutzername: ${username}\nPasswort: ${password}\n\nDort tragen Sie Ihre freien Zeiten und Leistungen ein, sehen alle Termine und beantworten Anfragen. Bitte ändern Sie das Passwort nach der ersten Anmeldung unter „Konto“.`;
+  const text = german(`Ihr Zugang für ${c.name}\n\nAdresse: ${url}\nBenutzername: ${username}\nPasswort: ${password}\n\nDort tragen Sie Ihre freien Zeiten und Leistungen ein, sehen alle Termine und beantworten Anfragen. Bitte ändern Sie das Passwort nach der ersten Anmeldung unter „Konto“.`);
   const body = html`<section class="card print-sheet" style="max-width:640px"><h2>Zugang zur Kunden-App · ${c.name}</h2>
     <p class="muted">Das Passwort siehst du nur jetzt. Drucke das Blatt oder kopiere den Text und gib ihn dem Betrieb. Geht es verloren, erzeugst du einfach ein neues.</p>
     ${baseIsLive() ? '' : html`<div class="flash err">Diese Adresse funktioniert im Moment nur an diesem Computer. Damit sich der Betrieb anmelden kann, schalte zuerst den <a href="/admin/online">Online-Zugang</a> ein, am besten mit eigener Adresse.</div>`}

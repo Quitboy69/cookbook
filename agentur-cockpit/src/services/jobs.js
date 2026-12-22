@@ -30,7 +30,7 @@ export function startJobs() {
   const reminders = safe('erinnerungen', async () => {
     const t0 = performance.now();
     const sent = await sendReminders();
-    if (sent) logExecution('erinnerung', 'zeitplan', 'ok', performance.now() - t0, `${sent} Erinnerung(en)`);
+    if (sent) logExecution('erinnerung', 'zeitplan', 'ok', performance.now() - t0, `Verschickte Erinnerungen: ${sent}`);
   });
   const cleanup = safe('dsgvo', () =>
     track('dsgvo', 'zeitplan', () => {

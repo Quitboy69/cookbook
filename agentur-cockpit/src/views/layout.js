@@ -127,7 +127,7 @@ export function shareButton(url, title, { cls = 'btn small' } = {}) {
 export function postButton(ctx, action, label, { cls = 'btn', confirm = '', fields = {}, busy = '' } = {}) {
   return html`<form method="post" action="${action}" class="inline"${confirm ? raw(` onsubmit="return confirm(${escapeHtml(JSON.stringify(tr(confirm)))})"`) : ''}>
     ${csrfField(ctx)}${Object.entries(fields).map(([k, v]) => html`<input type="hidden" name="${k}" value="${v}">`)}
-    <button class="${cls}"${busy ? html` data-busy="${busy}"` : ''}>${label}</button></form>`;
+    <button class="${cls}"${busy ? raw(` data-busy="${escapeHtml(tr(busy))}"`) : ''}>${label}</button></form>`;
 }
 
 export function flash(ctx) {

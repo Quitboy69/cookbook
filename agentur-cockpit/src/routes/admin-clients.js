@@ -325,7 +325,7 @@ function update(ctx) {
       if (v === null) bad.push(WEEKDAY_LABELS[k]);
       hours[k] = v || '';
     }
-    if (bad.length) return redirectMsg(ctx.res, back + '#zeiten', `Öffnungszeiten unklar bei: ${bad.join(', ')}. Format z.B. 09:00-18:00`, 'err');
+    if (bad.length) return redirectMsg(ctx.res, back + '#zeiten', `Öffnungszeiten unklar bei: ${bad.map((x) => say(x)).join(', ')}. Format z.B. 09:00-18:00`, 'err');
     const closed = str(b.closed_dates, 2000).split(/[\s,;]+/).filter(isDateString).join(', ');
     const color = /^#[0-9a-f]{6}$/i.test(str(b.brand_color)) ? str(b.brand_color) : c.brand_color;
     const privacy = str(b.privacy_url, 300);

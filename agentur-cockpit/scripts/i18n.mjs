@@ -28,21 +28,21 @@ function* walk(node, parent = null) {
 
 const joined = (quasi) => clean(quasi.quasis.map((q) => q.value.cooked).reduce((s, part, i) => (i ? `${s}{${i - 1}}${part}` : part), ''));
 /** Diese Aufrufe zeigen ihre Texte selbst uebersetzt an: Funktion -> Stellen der Texte */
-const SHOWN = new Map(Object.entries({ say: [0], finding: [1, 2, 3], logEvent: [1], Error: [0], TunnelError: [0], InquiryError: [0], QuoteError: [0], redirectMsg: [2], sendErrorPage: [2, 3], sendNotFound: [1], HttpError: [1], BookingError: [0], cancelShell: [0], setupPage: [0], loginPage: [1] }));
+const SHOWN = new Map(Object.entries({ say: [0], finding: [1, 2, 3], logEvent: [1], logExecution: [4], Error: [0], TunnelError: [0], InquiryError: [0], QuoteError: [0], redirectMsg: [2], sendErrorPage: [2, 3], sendNotFound: [1], HttpError: [1], BookingError: [0], cancelShell: [0], setupPage: [0], loginPage: [1] }));
 /** Bleibt deutsch: Texte in diesen Aufrufen und Funktionen, die nur so aufgerufen werden: inGerman(() => seite(ctx)) */
 const GERMAN = new Set(['inGerman', 'german']);
 /** Bleibt als Ganzes deutsch: Website der Agentur, Websites der Betriebe, Briefkopf */
 const GERMAN_FILES = /routes\/public-site\.js$|views\/(site|letter)\.js$/;
 /** In diesen Dateien wird fast jeder Text angezeigt; dort zaehlen auch Texte ohne Markierung */
 const PAGES = /src\/(routes|views)\/|src\/server\.js$/;
-const TECHNICAL = /^[a-z][\w.:/-]*$|^(X|Content|Cache|Set|Referrer|Permissions|Accept|Retry|User)-[A-Z]|^https?:\S+$|^\/\S|\b(SELECT|UPDATE|DELETE|DESC|ASC|NOCASE|IS NULL)\b|\bIN [({]| = \?|\? AND |^[<}.#]|=>|\w=\S|;$|\bpx\b|^(?=.*[{\d])\S*[_/#:.-]\S*$|^(selected|online|Std\.|Min\.)$|\{\d+\} ms$/;
+const TECHNICAL = /^[a-z][\w.:/-]*$|^(X|Cache|Set|Referrer|Permissions|Accept|Retry|User)-[A-Z]|^Content-(Type|Disposition|Encoding|Length|Security)|^https?:\S+$|^\/\S|\b(SELECT|UPDATE|DELETE|DESC|ASC|NOCASE|IS NULL)\b|\bIN [({]| = \?|\? AND |^[<}.#]|=>|\w=\S|;$|\bpx\b|^(?=.*[{\d])\S*[_/#:.-]\S*$|^(selected|online|Std\.|Min\.|WHERE|AND|OR|POST|GET|HEAD|DENY|RIFF|WEBP|SIGTERM|SIGINT|Vary|KI-|data-busy.*)$|\{\d+\} ms$|^(btn|noindex|index|leistungen|POST|b\.date|COALESCE|var)\b(?=.*[ ,(\/])|\bLIKE \?/;
 /** In labels({...}) sind das keine Beschriftungen */
 const NO_LABEL = new Set(['key', 'icon', 'area', 'tags', 'extra', 'match', 'words', 'event', 'type', 'text', 'cond_category', 'color']);
 const isKey = (node) => node.parent?.type === 'Property' && node.parent.key === node && !node.parent.computed;
 const nameOf = (call) => call.callee?.name || call.callee?.property?.name;
 
-/** Texte einer Datei: Vorlagen (html`...`), t`...`, t('...'), count(), labels({...}) und Meldungen aus SHOWN; `loose` ist der Rest. */
-export function keysOf(file) {
+/** Texte einer Datei: Vorlagen (html`...`), t`...`, t('...'), count(), labels({...}) und Meldungen aus SHOWN; `loose` ist der Rest. `log: false` laesst das Protokoll weg. */
+export function keysOf(file, { log = true } = {}) {
   const ast = acorn.parse(readFileSync(file, 'utf8'), { ecmaVersion: 'latest', sourceType: 'module' });
   const all = [...walk(ast)];
   const calls = all.filter((n) => n.type === 'CallExpression');
@@ -50,7 +50,7 @@ export function keysOf(file) {
   const germanFns = new Set([...direct].map(nameOf).filter((name) => calls.every((n) => nameOf(n) !== name || direct.has(n))));
   const skipped = new Set(GERMAN_FILES.test(file) ? [ast] : []);
   const nodes = all.filter((n) => {
-    if (n.type === 'CallExpression' && ['labels', 'logEvent'].includes(nameOf(n))) return true;
+    if (n.type === 'CallExpression' && ['labels', 'logEvent', 'logExecution'].includes(nameOf(n))) return true;
     const skip = skipped.has(n.parent) || (n.type === 'CallExpression' && GERMAN.has(nameOf(n))) || (n.type === 'FunctionDeclaration' && germanFns.has(n.id.name) && !n.parent.type.startsWith('Export'));
     if (skip) skipped.add(n);
     return !skip;
@@ -84,7 +84,7 @@ export function keysOf(file) {
           if (without.has(x.parent) || (x.type === 'Property' && NO_LABEL.has(x.key.name))) without.add(x);
           if ((x.type === 'Literal' || x.type === 'TemplateLiteral') && !isKey(x) && x.parent.type !== 'MemberExpression') without.has(x) ? known.add(x) : take(x);
         }
-      } else for (const i of SHOWN.get(name) || []) if (args[i]) take(args[i]);
+      } else if (log || !/^log/.test(name)) for (const i of SHOWN.get(name) || []) if (args[i]) take(args[i]);
     } else if (node.type === 'Property' && node.key.name === 'error') take(node.value);
   }
   const pages = PAGES.test(file);
@@ -111,7 +111,7 @@ export function sourceFiles(...dirs) {
 }
 
 const unique = (list) => [...new Set(list)];
-const collect = (files) => unique(files.flatMap((f) => keysOf(path.join(ROOT, f)).found));
+const collect = (files, options) => unique(files.flatMap((f) => keysOf(path.join(ROOT, f), options).found));
 
 /** Alle Texte: `ui` fuer Cockpit und App, `shop` was die Kundschaft der Betriebe sieht, `browser` die der Browser-Skripte. */
 export async function allTexts() {
@@ -121,8 +121,7 @@ export async function allTexts() {
   const pages = collect(sourceFiles('public').filter((f) => f !== 'public/widget.js'));
   const shop = unique([
     ...widget,
-    ...collect(['public/heute.js', 'public/netz.js', 'src/routes/public.js', 'src/routes/public-net.js', 'src/views/langmenu.js', 'src/lib/dates.js', 'src/lib/http.js', 'src/services/bookings.js', 'src/services/retter.js', 'src/services/network.js', 'src/services/ics.js', 'src/services/clients.js']),
-    ...collect(['src/services/ai.js', 'src/services/leadfinder.js']),
+    ...collect(['public/heute.js', 'public/netz.js', 'src/routes/public.js', 'src/routes/public-net.js', 'src/views/langmenu.js', 'src/lib/dates.js', 'src/lib/http.js', 'src/services/bookings.js', 'src/services/retter.js', 'src/services/network.js', 'src/services/ics.js', 'src/services/clients.js', 'src/services/ai.js', 'src/services/leadfinder.js'], { log: false }),
   ]);
   return { ui: unique([...collect(sourceFiles()), ...swiftTexts(), ...windowsTexts()]), shop, browser: { widget, pages } };
 }

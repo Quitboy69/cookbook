@@ -160,7 +160,7 @@ function tourPage(ctx) {
 
 function stopCard(ctx, { lead, walk, arrive, open, until }, i, here) {
   const done = ['kontaktiert', 'interessiert', 'gewonnen', 'verloren'].includes(lead.status);
-  const why = [lead.website ? '' : 'keine Website', lead.has_booking === 0 ? 'keine Online-Buchung' : '', shortLabel(lead.category)].filter(Boolean).join(', ');
+  const why = [lead.website ? '' : say('keine Website'), lead.has_booking === 0 ? say('keine Online-Buchung') : '', shortLabel(lead.category)].filter(Boolean).join(', ');
   return html`<li class="${done ? 'fertig' : ''}" id="halt-${lead.id}">
     <div class="tour-nr">${i + 1}</div>
     <div><p class="tour-weg">${arrive} Uhr${walk ? t`, ${walk} Min. zu Fuß` : ''} ${open === null ? '' : open ? html`<span class="pos">offen bis ${until}</span>` : html`<span class="neg">hat dann laut Karte zu</span>`}</p>
