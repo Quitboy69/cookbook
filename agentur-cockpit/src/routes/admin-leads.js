@@ -258,7 +258,7 @@ function detail(ctx) {
     ${a ? html`<a class="btn" href="/admin/leads/${lead.id}/report" target="_blank">Website-Check drucken</a>` : ''}
     <a class="btn" href="/admin/leads/${lead.id}/demo-website" target="_blank">Demo-Website ↗</a>
     <a class="btn" href="/admin/angebote/neu?lead=${lead.id}&pakete=${recs.map((x) => x.product.id).join(',')}">Angebot erstellen</a>
-    ${lead.client_id ? html`<a class="btn primary" href="/admin/kunden/${lead.client_id}">Zum Kunden →</a>` : postButton(ctx, `/admin/leads/${lead.id}/kunde`, 'Demo/Kunde anlegen', { cls: 'btn primary' })}`;
+    ${lead.client_id ? html`<a class="btn primary" href="/admin/kunden/${lead.client_id}">Zum Kunden →</a>` : html`${postButton(ctx, `/admin/leads/${lead.id}/kunde`, 'Demo/Kunde anlegen', { cls: 'btn' })}<a class="btn primary" href="/admin/show/neu?lead=${lead.id}">Vorführen</a>`}`;
   const recCard = recs.length
     ? html`<section class="card"><h2>Paket-Empfehlung</h2><ul class="recs">${recs.map((x) => html`<li><strong>${x.product.name}</strong> – ${priceLabel(x.product)}<br><small class="muted">${x.reason}</small></li>`)}</ul>
       <p><a class="btn small primary" href="/admin/angebote/neu?lead=${lead.id}&pakete=${recs.map((x) => x.product.id).join(',')}">Angebot mit diesen Paketen</a> <a class="btn small" href="/admin/leads/${lead.id}/demo-website" target="_blank">So könnte die neue Website aussehen ↗</a></p></section>`

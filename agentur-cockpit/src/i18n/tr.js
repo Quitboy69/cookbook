@@ -2605,4 +2605,5 @@ export default {
   'Beste Posting-Zeiten (Richtwerte für lokale Betriebe)': 'En iyi paylaşım saatleri (yerel işletmeler için yaklaşık değerler)',
   '{0} Tg. {1} Std.': '{0} gün {1} sa.',
   'System läuft seit': 'Sistem çalışıyor',
+  '1 Sekunde': '1 saniye',
 };

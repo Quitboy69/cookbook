@@ -497,7 +497,7 @@ export function notesFor(state) {
     retter: [
       [t`„Ein normaler ${day.weekday}. ${who} hat um ${victim?.start || ''} Uhr einen Termin. Was machen Sie heute, wenn jemand absagt?“`, t('Antwort abwarten. Meistens lautet sie: nichts, oder herumtelefonieren.')],
       [t`„${who} sagt gerade ab. Das System schreibt schon die Warteliste an.“`, state.public ? t('Dein Gegenüber kann den Code scannen und selbst zusagen. „Weiter“ löst sonst eine Zusage aus, sie wird als simuliert gekennzeichnet.') : t('„Weiter“ löst eine Zusage aus. Sie wird auf dem Bildschirm als simuliert gekennzeichnet.')],
-      [rescue.seconds ? t`„Nach ${rescue.seconds} Sekunden ist der Platz wieder vergeben. Niemand musste telefonieren.“` : t('„Der Platz ist wieder vergeben. Niemand musste telefonieren.“'), main?.cents ? t`Der Termin ist ${money(main.cents)} wert. Zurück zu den eigenen Zahlen aus Szene 2.` : t('Zurück zu den eigenen Zahlen aus Szene 2.')],
+      [rescue.seconds > 1 ? t`„Nach ${rescue.seconds} Sekunden ist der Platz wieder vergeben. Niemand musste telefonieren.“` : t('„Der Platz ist wieder vergeben. Niemand musste telefonieren.“'), main?.cents ? t`Der Termin ist ${money(main.cents)} wert. Zurück zu den eigenen Zahlen aus Szene 2.` : t('Zurück zu den eigenen Zahlen aus Szene 2.')],
     ],
     netz: [
       [t('„Die Betriebe rundherum haben dasselbe Problem. Gemeinsam schicken sie sich Kundschaft, ohne Provision.“'), state.net.mode === 'netz' ? t('Diese Betriebe machen schon mit.') : t('Ehrlich bleiben: Die Lichter sind passende Betriebe in Gehweite, noch keine Partner. Das Netzwerk wächst mit jedem, der mitmacht.')],

@@ -1,6 +1,6 @@
 {
   "name": "agentur-cockpit",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Internes Cockpit fuer eine KI-Automatisierungs-Agentur: Leads finden, Websites analysieren, Buchungsbots fuer Kunden betreiben, Abos verwalten.",
   "type": "module",

@@ -269,6 +269,7 @@ export const BROWSER = {
   "In der Sprache Ihrer Kundschaft.",
   "Gebucht. Ganz ohne Anruf.",
   "Buchen Sie bei sich selbst.",
+  "1 Sekunde",
   "{0} Sekunden",
   "hat zugesagt",
   "{0}, {1} Uhr ist frei. Zusagen?",

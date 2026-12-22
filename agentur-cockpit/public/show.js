@@ -4,7 +4,7 @@ import { mountCity } from '/assets/city.js';
 import { klang } from '/assets/klang.js';
 import { el, konfetti } from '/assets/netz.js';
 import { unterschriftsfeld } from '/assets/unterschrift.js';
-import { LOCALE, t } from '/assets/worte.js';
+import { LOCALE, count, t } from '/assets/worte.js';
 
 const boot = JSON.parse(document.getElementById('show-daten').textContent);
 const id = document.body.dataset.id;
@@ -72,7 +72,7 @@ function letters(node, text) {
   if (still) return;
   node.querySelectorAll('i').forEach((i, n) => i.animate([{ opacity: 0, transform: 'translateY(.5em) rotate(8deg)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: n * 38, easing: EASE, fill: 'backwards' }));
 }
-function count(node, to, format, ms = 900) {
+function countUp(node, to, format, ms = 900) {
   const from = Number(node.dataset.v || 0);
   if (from === to && node.textContent) return;
   node.dataset.v = to;
@@ -202,7 +202,7 @@ const views = {
     const update = (st) => {
       const c = st.calc;
       for (const d of dials) if (document.activeElement !== d.range) d.set(c[d.name]);
-      count(sum, c.monat * 100, (v) => euro(v, 0));
+      countUp(sum, c.monat * 100, (v) => euro(v, 0));
       root.firstChild.classList.toggle('ernst', st.step === 1);
       year.textContent = st.step === 1 && c.jahr ? t`Das sind ${euro(c.jahr * 100, 0)} im Jahr.` : '';
       formula.textContent = c.monat ? t`${c.absagen} Absagen × ${euro(c.preis * 100, 0)} × 52 Wochen ÷ 12 Monate. Ihre Zahlen, keine Schätzung von uns.` : t('Stellen Sie Ihre eigenen Zahlen ein.');
@@ -299,7 +299,7 @@ const views = {
     let since = null;
     let ticking = 0;
     let shown = '';
-    const seconds = () => { timer.textContent = t`${Math.max(0, Math.round((performance.now() - since) / 1000))} Sekunden`; };
+    const seconds = () => { timer.textContent = count(Math.max(0, Math.round((performance.now() - since) / 1000)), 'Sekunde', 'Sekunden'); };
     const people = (st) => el('ul', { class: 'nachrichten' }, st.offers.map((o, i) => el('li', { class: o.status, style: { '--i': i } }, el('b', {}, o.name), el('span', {}, o.status === 'angenommen' ? t('hat zugesagt') : o.status === 'offen' ? t`${st.victim.service}, ${o.start} Uhr ist frei. Zusagen?` : t('war einen Moment zu spät')))));
     const update = (st, old = st) => {
       const v = st.victim;
@@ -322,7 +322,7 @@ const views = {
       } else {
         headline.textContent = t('Der Platz ist wieder voll.');
         sub.textContent = [v.cents ? t`${euro(v.cents)} gerettet, ohne einen einzigen Anruf.` : t('Ohne einen einzigen Anruf.'), st.rescue.simulated ? t('(Zusage für die Vorführung simuliert)') : ''].filter(Boolean).join(' ');
-        timer.textContent = st.rescue.seconds ? t`${st.rescue.seconds} Sekunden` : '';
+        timer.textContent = st.rescue.seconds ? count(st.rescue.seconds, 'Sekunde', 'Sekunden') : '';
       }
       const mark = `${phase}${st.offers.map((o) => o.status)}${st.links.zusage || ''}`;
       if (mark !== shown) {

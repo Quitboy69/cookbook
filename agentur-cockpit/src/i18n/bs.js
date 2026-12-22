@@ -2379,7 +2379,7 @@ export default {
   'In der Sprache Ihrer Kundschaft.': 'Na jeziku Vaših kupaca.',
   'Gebucht. Ganz ohne Anruf.': 'Rezervisano. Bez ijednog poziva.',
   'Buchen Sie bei sich selbst.': 'Rezervišite kod sebe.',
-  '{0} Sekunden': '{0} sekundi',
+  '{0} Sekunden': '{0} sekunda¦{0} sekunde¦{0} sekundi',
   'hat zugesagt': 'potvrdio/la',
   '{0}, {1} Uhr ist frei. Zusagen?': '{0}, {1} je slobodno. Potvrditi?',
   'war einen Moment zu spät': 'zakasnio/la za trenutak',
@@ -2605,4 +2605,5 @@ export default {
   'Beste Posting-Zeiten (Richtwerte für lokale Betriebe)': 'Najbolja vremena za objave (orijentacione vrijednosti za lokalne firme)',
   '{0} Tg. {1} Std.': '{0} d {1} h',
   'System läuft seit': 'Sistem radi',
+  '1 Sekunde': '1 sekunda',
 };

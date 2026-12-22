@@ -2605,4 +2605,5 @@ export default {
   'Beste Posting-Zeiten (Richtwerte für lokale Betriebe)': 'Best posting times (guide values for local businesses)',
   '{0} Tg. {1} Std.': '{0} d {1} h',
   'System läuft seit': 'System running for',
+  '1 Sekunde': '1 second',
 };
