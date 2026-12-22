@@ -3,7 +3,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>false</SelfContained>
     <AssemblyName>Agentur-Cockpit</AssemblyName>
     <RootNamespace>Cockpit</RootNamespace>
     <LangVersion>12</LangVersion>
@@ -19,6 +21,8 @@
     <Optimize>true</Optimize>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>MSB3277;NU1701;MSB3245</NoWarn>
+    <!-- Gleiche Paketliste unter Windows und Linux, sonst passt packages.lock.json nicht -->
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
