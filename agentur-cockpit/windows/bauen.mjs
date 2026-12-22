@@ -23,7 +23,9 @@ export const windowsTexts = () => programTexts(SOURCES);
 /** Hat Microsoft diese Datei unterschrieben? */
 function signedByMicrosoft(file) {
   const ask = `$s = Get-AuthenticodeSignature -LiteralPath '${file.replace(/'/g, "''")}'; "$($s.Status) $($s.SignerCertificate.Subject)"`;
-  const answer = execFileSync('powershell', ['-NoProfile', '-Command', ask], { encoding: 'utf8' }).trim();
+  // Aus der neuen PowerShell heraus gestartet, faende die alte sonst ihre eigenen Module nicht
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toLowerCase() !== 'psmodulepath'));
+  const answer = execFileSync('powershell', ['-NoProfile', '-Command', ask], { encoding: 'utf8', env }).trim();
   if (!/^Valid .*O=Microsoft Corporation/.test(answer)) throw new Error(`Unterschrift falsch: ${file}: ${answer}`);
 }
 
