@@ -2,6 +2,8 @@ name: Agentur-Cockpit Mac-Programm
 
 # Baut das Mac-Programm auf einem echten Mac, startet es und prueft es mit Testdaten.
 # Die Installationsdatei (.dmg) liegt danach als Download beim Lauf.
+# Ausgeliefert wird die Fassung fuer Apple-Chips. Der Lauf auf dem Intel-Mac prueft dieselben Quellen,
+# weil die Rechner mit Apple-Chip oft lange belegt sind.
 on:
   push:
     paths:
@@ -21,7 +23,14 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rechner: macos-26, name: Apple-Chip }
+          - { rechner: macos-26-intel, name: Intel }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.rechner }}
     timeout-minutes: 30
     defaults:
       run:
@@ -44,13 +53,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Pruefung
+          name: Pruefung-${{ matrix.name }}
           path: agentur-cockpit/dist/pruefung
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
-          name: Agentur-Cockpit-Mac
+          name: Agentur-Cockpit-Mac-${{ matrix.name }}
           path: agentur-cockpit/dist/Agentur-Cockpit-Mac.dmg
           retention-days: 30
       - name: Tests

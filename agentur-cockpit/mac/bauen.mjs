@@ -17,6 +17,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WORK = path.join(DIST, 'mac');
 const APP = path.join(DIST, 'Agentur-Cockpit.app');
 const NAME = 'Agentur-Cockpit';
+/** Gebaut wird fuer den Prozessor dieses Macs: arm64 (Apple Silicon) oder x64 (Intel) */
+const CHIP = `darwin-${process.arch}`;
 const has = (arg) => process.argv.includes(arg);
 
 /** Texte, mit denen macOS um Erlaubnis fragt, und der Eintrag im Dienste-Menue */
@@ -32,8 +34,7 @@ const run = (cmd, args, options = {}) => execFileSync(cmd, args, { stdio: ['igno
 
 // ---------------------------------------------------------------- Swift
 const SOURCES = fs.readdirSync(path.join(HERE, 'Sources')).filter((f) => f.endsWith('.swift')).sort().map((f) => path.join(HERE, 'Sources', f));
-const ARCH = process.arch === 'arm64' ? 'arm64' : 'x86_64';
-const FLAGS = ['-swift-version', '5', '-default-isolation', 'MainActor', '-module-name', 'AgenturCockpit', '-target', `${ARCH}-apple-macos14.0`];
+const FLAGS = ['-swift-version', '5', '-default-isolation', 'MainActor', '-module-name', 'AgenturCockpit', '-target', `${process.arch === 'arm64' ? 'arm64' : 'x86_64'}-apple-macos14.0`];
 
 function check() {
   step(`Swift pruefen (${SOURCES.length} Dateien)`);
@@ -53,13 +54,13 @@ function compile() {
 
 // ---------------------------------------------------------------- Node.js und cloudflared
 async function node() {
-  const inside = `node-${NODE}-darwin-arm64`;
+  const inside = `node-${NODE}-${CHIP}`;
   run('tar', ['-xzf', await nodeFile(`${inside}.tar.gz`), '-C', WORK, `${inside}/bin/node`, `${inside}/LICENSE`]);
   return { program: path.join(WORK, inside, 'bin/node'), license: path.join(WORK, inside, 'LICENSE') };
 }
 
 async function cloudflared() {
-  const { file: name, sha256 } = TOOL_FILES['darwin-arm64'];
+  const { file: name, sha256 } = TOOL_FILES[CHIP];
   const file = await load(RELEASE + name, `${TOOL_VERSION}-${name}`);
   run('tar', ['-xzf', file, '-C', WORK, 'cloudflared']);
   const program = path.join(WORK, 'cloudflared');
