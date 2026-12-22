@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Willkommen
+Name[en]=Welcome
+Comment=Softwareprofile von Vela Linux verwalten
+Exec=/usr/bin/vela-willkommen --immer
+Icon=vela-logo
+Terminal=false
+Categories=System;Settings;
+Keywords=Profil;Spiele;Büro;Werkzeuge;

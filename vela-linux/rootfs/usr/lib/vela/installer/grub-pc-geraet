@@ -1,0 +1,20 @@
+#!/bin/sh
+# Vom Installer (BIOS) im Zielsystem aufgerufen: trägt die Systemplatte für grub-pc
+# in debconf ein, damit spätere GRUB-Updates den Bootsektor automatisch mitziehen.
+set -u
+src=$(findmnt -no SOURCE /boot 2>/dev/null || true)
+[ -n "$src" ] || src=$(findmnt -no SOURCE /)
+disk=$(lsblk -nrso NAME,TYPE "$src" 2>/dev/null | awk '$2=="disk"{print $1; exit}')
+if [ -z "$disk" ]; then
+	echo "grub-pc grub-pc/install_devices_empty boolean true" | debconf-set-selections
+	exit 0
+fi
+dev=/dev/$disk
+# Stabiler Name (by-id) statt /dev/sdX, falls vorhanden
+for l in /dev/disk/by-id/*; do
+	[ -L "$l" ] || continue
+	case $l in *-part[0-9]*) continue ;; esac
+	if [ "$(readlink -f "$l")" = "/dev/$disk" ]; then dev=$l; break; fi
+done
+echo "grub-pc grub-pc/install_devices multiselect $dev" | debconf-set-selections
+echo "grub-pc: Installationsziel $dev"

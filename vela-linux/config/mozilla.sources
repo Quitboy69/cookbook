@@ -1,0 +1,6 @@
+# Mozilla-Paketquelle: aktueller Firefox als deb-Paket (Debian selbst liefert nur Firefox ESR)
+Types: deb
+URIs: https://packages.mozilla.org/apt
+Suites: mozilla
+Components: main
+Signed-By: /usr/share/keyrings/mozilla-archive-keyring.gpg

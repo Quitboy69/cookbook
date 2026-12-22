@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Werkzeug-Konsole
+Name[en]=Tool Console
+Comment=Terminal mit Übersicht der Netzwerk- und Analysewerkzeuge
+Exec=gnome-terminal --title=Werkzeuge -- /usr/lib/vela/werkzeuge
+Icon=utilities-terminal
+Terminal=false
+Categories=System;Security;
+Keywords=nmap;wireshark;netzwerk;analyse;sicherheit;

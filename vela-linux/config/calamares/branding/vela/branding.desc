@@ -1,0 +1,36 @@
+---
+componentName: vela
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,640px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "Vela Linux"
+    shortProductName:    "Vela"
+    version:             "27.04 LTS"
+    shortVersion:        "27.04"
+    versionedName:       "Vela Linux 27.04 LTS"
+    shortVersionedName:  "Vela 27.04"
+    bootloaderEntryName: "Vela"
+    productUrl:          ""
+    supportUrl:          ""
+    knownIssuesUrl:      ""
+    releaseNotesUrl:     ""
+
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+
+slideshow:               "show.qml"
+slideshowAPI:            2
+
+style:
+    SidebarBackground:        "#0B0F22"
+    SidebarText:              "#E8ECF8"
+    SidebarTextCurrent:       "#FFFFFF"
+    SidebarBackgroundCurrent: "#7B61FF"

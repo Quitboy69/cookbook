@@ -1,0 +1,18 @@
+#!/bin/sh
+# Vela Linux: schlankeres Initramfs. Der Treiber nouveau (NVIDIA-Karten ohne den NVIDIA-Treiber) bringt rund
+# 150 MB Firmware mit und verdoppelt damit die Größe. Er lädt stattdessen nach dem Start aus dem System, wo die
+# Firmware liegt; das Startbild zeigt bis dahin der einfache Grafikmodus der Firmware (simpledrm).
+# Intel- und AMD-Grafik bleiben im Initramfs.
+PREREQ=""
+prereqs() { echo "$PREREQ"; }
+case "$1" in
+	prereqs) prereqs; exit 0 ;;
+esac
+# Module werden gesammelt und erst nach allen Hooks kopiert (samt Firmware): nouveau aus der Warteschlange
+# nehmen (eingereiht vom Plymouth-Hook, der bei MODULES=most alle Grafiktreiber mitnimmt)
+if [ -n "${__MODULES_TO_ADD:-}" ] && [ -f "${__MODULES_TO_ADD}" ]; then
+	sed -i '/^nouveau$/d' "${__MODULES_TO_ADD}"
+fi
+rm -f "${DESTDIR}"/usr/lib/modules/*/kernel/drivers/gpu/drm/nouveau/nouveau.ko*
+rm -rf "${DESTDIR}/usr/lib/firmware/nvidia"
+exit 0

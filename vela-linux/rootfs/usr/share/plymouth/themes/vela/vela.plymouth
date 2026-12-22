@@ -1,0 +1,65 @@
+[Plymouth Theme]
+Name=Vela
+Description=Startbild von Vela Linux (Nordwind)
+ModuleName=two-step
+
+[two-step]
+Font=Sans 11
+TitleFont=Sans Light 28
+ImageDir=/usr/share/plymouth/themes/vela
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.382
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.382
+HorizontalAlignment=.5
+VerticalAlignment=.70
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.44
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x0B0F22
+BackgroundEndColor=0x04060D
+ProgressBarBackgroundColor=0x1A2140
+ProgressBarForegroundColor=0x7B61FF
+DialogClearsFirmwareBackground=true
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[shutdown]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[reboot]
+UseEndAnimation=false
+UseFirmwareBackground=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Updates werden installiert …
+SubTitle=Bitte den Rechner nicht ausschalten.
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=System wird aktualisiert …
+SubTitle=Bitte den Rechner nicht ausschalten.
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Firmware wird aktualisiert …
+SubTitle=Bitte den Rechner nicht ausschalten.
+
+[system-reset]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=System wird zurückgesetzt …
+SubTitle=Bitte den Rechner nicht ausschalten.

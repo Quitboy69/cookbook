@@ -1,0 +1,5 @@
+inter-14.pf2 Inter /usr/share/fonts/opentype/inter/Inter-Regular.otf 14
+inter-16.pf2 Inter /usr/share/fonts/opentype/inter/Inter-Regular.otf 16
+inter-medium-20.pf2 Inter_Medium /usr/share/fonts/opentype/inter/Inter-Medium.otf 20
+inter-semibold-20.pf2 Inter_SemiBold /usr/share/fonts/opentype/inter/Inter-SemiBold.otf 20
+mono-16.pf2 JetBrains_Mono /usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Regular.ttf 16

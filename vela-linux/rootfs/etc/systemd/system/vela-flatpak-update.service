@@ -1,0 +1,8 @@
+[Unit]
+Description=Vela Linux: Flatpak-Programme aktualisieren
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flatpak update -y --noninteractive
+Nice=15
+IOSchedulingClass=idle

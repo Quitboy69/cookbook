@@ -1,0 +1,9 @@
+# Firefox kommt aktuell von Mozilla (packages.mozilla.org), nicht als Firefox ESR aus Debian.
+# Nur Firefox: Thunderbird gibt es in Mozillas Quelle nicht, es kommt weiter aus Debian.
+Package: firefox*
+Pin: origin packages.mozilla.org
+Pin-Priority: 1000
+
+Package: firefox*
+Pin: release o=Debian
+Pin-Priority: -1

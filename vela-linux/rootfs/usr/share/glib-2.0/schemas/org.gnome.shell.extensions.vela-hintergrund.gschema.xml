@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.vela-hintergrund" path="/org/gnome/shell/extensions/vela-hintergrund/">
+    <key name="bilder-pro-sekunde" type="i">
+      <range min="1" max="60"/>
+      <default>30</default>
+      <summary>Bilder pro Sekunde am Netzteil</summary>
+    </key>
+    <key name="bilder-pro-sekunde-akku" type="i">
+      <range min="0" max="60"/>
+      <default>15</default>
+      <summary>Bilder pro Sekunde im Akkubetrieb (0 = Standbild)</summary>
+    </key>
+    <key name="sperrbildschirm" type="b">
+      <default>true</default>
+      <summary>Auch auf dem Sperrbildschirm animieren</summary>
+    </key>
+    <key name="pause-bei-vollbild" type="b">
+      <default>true</default>
+      <summary>Anhalten, solange ein maximiertes Fenster oder Vollbild den Bildschirm füllt</summary>
+    </key>
+    <key name="pause-bei-spielen" type="b">
+      <default>true</default>
+      <summary>Anhalten, solange ein Spiel GameMode benutzt</summary>
+    </key>
+    <key name="ohne-gpu-animieren" type="b">
+      <default>false</default>
+      <summary>Auch ohne Grafikbeschleunigung animieren (kostet viel CPU, z. B. in virtuellen Maschinen)</summary>
+    </key>
+    <key name="helligkeit" type="d">
+      <range min="0.2" max="1.5"/>
+      <default>1.0</default>
+      <summary>Helligkeit auf dem Desktop</summary>
+    </key>
+    <key name="helligkeit-sperrbildschirm" type="d">
+      <range min="0.2" max="1.5"/>
+      <default>0.7</default>
+      <summary>Helligkeit auf dem Sperrbildschirm (Faktor, damit Uhr und Anmeldefeld gut lesbar bleiben)</summary>
+    </key>
+  </schema>
+</schemalist>

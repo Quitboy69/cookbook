@@ -1,0 +1,68 @@
+# Vela Linux – Bootmenü „Nordwind“ (erzeugt von tools/marke.py, bitte dort ändern)
+# Schriften (build.sh erzeugt sie mit grub-mkfont aus Inter und JetBrains Mono):
+#   inter-14.pf2           Inter Regular 14
+#   inter-16.pf2           Inter Regular 16
+#   inter-medium-20.pf2    Inter Medium Regular 20
+#   inter-semibold-20.pf2  Inter SemiBold Regular 20
+#   mono-16.pf2            JetBrains Mono Regular 16
+title-text: ""
+desktop-image: "hintergrund.jpg"
+desktop-image-scale-method: "crop"
+desktop-color: "#04060D"
+terminal-font: "JetBrains Mono Regular 16"
+terminal-box: "konsole_*.png"
+terminal-left: "10%"
+terminal-top: "12%"
+terminal-width: "80%"
+terminal-height: "76%"
+terminal-border: "18"
+
++ image {
+    left = 50%-79
+    top = 12%
+    file = "logo.png"
+}
+
++ boot_menu {
+    left = 50%-310
+    top = 30%
+    width = 620
+    height = 50%
+    item_font = "Inter Medium Regular 20"
+    item_color = "#AEB6D3"
+    selected_item_font = "Inter SemiBold Regular 20"
+    selected_item_color = "#FFFFFF"
+    selected_item_pixmap_style = "auswahl_*.png"
+    item_height = 30
+    item_padding = 14
+    item_spacing = 18
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 0
+    scrollbar = true
+    scrollbar_width = 6
+    scrollbar_thumb = "balken_*.png"
+}
+
++ label {
+    id = "__timeout__"
+    left = 0
+    top = 84%
+    width = 100%
+    height = 24
+    align = "center"
+    font = "Inter Regular 16"
+    color = "#9AA3C0"
+    text = "Automatischer Start in %d s"
+}
+
++ label {
+    left = 0
+    top = 100%-44
+    width = 100%
+    height = 20
+    align = "center"
+    font = "Inter Regular 14"
+    color = "#6F7898"
+    text = "↑ ↓  auswählen      Enter  starten      E  bearbeiten      C  Befehlszeile"
+}

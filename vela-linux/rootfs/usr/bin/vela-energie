@@ -1,0 +1,149 @@
+#!/bin/bash
+# vela-energie – volle Leistung am Netzteil, Ausdauer im Akkubetrieb
+#   vela-energie                    Stromquelle, Energieprofil, CPU-Leistungsgrenzen, Temperatur
+#   vela-energie auto               passend zur Stromquelle einstellen (läuft beim Ein-/Ausstecken von selbst)
+#   vela-energie automatik an|aus   automatisches Umschalten ein- oder ausschalten
+#
+# Am Netzteil: Energieprofil »Leistung« und – falls das Hardwareprofil es vorsieht – eine höhere
+# Dauerleistungsgrenze der CPU (RAPL PL1, nur innerhalb der Herstellerangabe). Im Akkubetrieb:
+# »Ausgewogen« und die ursprüngliche Grenze der Firmware.
+set -u
+CONF=${VELA_CONF:-/etc/vela/system.conf}
+HW=${VELA_HW:-/usr/share/vela/hardware}
+HWSTAND=${VELA_HWSTAND:-/var/lib/vela/hardware-profil}
+MERK=${VELA_MERK:-/run/vela/rapl}                       # ursprüngliche Grenzen dieses Starts
+SYS=${VELA_SYS:-/sys}                     # für Tests umlenkbar
+ENERGIE_AUTOMATIK=ja
+[ -r "$CONF" ] && . "$CONF"
+fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; aus=$'\e[0m'; [ -t 1 ] || { fett=; gruen=; gelb=; aus=; }
+zeile() { printf '  %s%-18s%s %s\n' "$fett" "$1" "$aus" "$2"; }
+log() { [ -t 1 ] && echo "$*"; logger -t vela-energie -- "$*" 2>/dev/null || true; }
+
+am_netz() {   # 0 = Netzteil (oder Rechner ohne Akku), 1 = Akku
+	local s t akku=0
+	for s in $SYS/class/power_supply/*; do
+		[ -e "$s/type" ] || continue
+		t=$(cat "$s/type")
+		case $t in
+			Mains|USB) [ "$(cat "$s/online" 2>/dev/null)" = 1 ] && return 0 ;;
+			Battery) [ "$(cat "$s/scope" 2>/dev/null)" = Device ] || akku=1 ;;
+		esac
+	done
+	[ $akku = 0 ]
+}
+
+pl1_profil() {   # Dauerleistung am Netzteil laut Hardwareprofil (Watt), leer = nicht ändern
+	local f; f=$HW/$(cat "$HWSTAND" 2>/dev/null)
+	[ -f "$f" ] || return 0
+	( PL1_NETZ=; . "$f"; echo "${PL1_NETZ:-}" )
+}
+
+rapl_zonen() {   # Paket-Zonen über MSR und MMIO (die niedrigere Grenze gilt)
+	local z
+	for z in $SYS/class/powercap/intel-rapl:0 $SYS/class/powercap/intel-rapl-mmio:0; do
+		[ -r "$z/name" ] && [ "$(cat "$z/name")" = package-0 ] && echo "$z"
+	done
+}
+langzeit() {     # Datei der Dauerleistungsgrenze (long_term) einer Zone
+	local c
+	for c in "$1"/constraint_*_name; do
+		[ "$(cat "$c" 2>/dev/null)" = long_term ] && { echo "${c%_name}_power_limit_uw"; return; }
+	done
+}
+kurzzeit() {
+	local c
+	for c in "$1"/constraint_*_name; do
+		[ "$(cat "$c" 2>/dev/null)" = short_term ] && { echo "${c%_name}_power_limit_uw"; return; }
+	done
+}
+watt() { awk -v u="$1" 'BEGIN{printf "%.0f W", u/1e6}'; }
+
+pl1_setzen() {   # pl1_setzen WATT | pl1_setzen zurueck
+	local z f orig ziel name
+	mkdir -p "$MERK"
+	for z in $(rapl_zonen); do
+		f=$(langzeit "$z"); [ -n "$f" ] && [ -w "$f" ] || continue
+		name=$(basename "$z")
+		[ -f "$MERK/$name" ] || cat "$f" > "$MERK/$name"
+		orig=$(cat "$MERK/$name")
+		if [ "$1" = zurueck ]; then ziel=$orig
+		else
+			ziel=$(( $1 * 1000000 ))
+			[ "$ziel" -lt "$orig" ] && ziel=$orig      # nie unter die Vorgabe der Firmware
+		fi
+		[ "$(cat "$f")" = "$ziel" ] && continue
+		if echo "$ziel" > "$f" 2>/dev/null && [ "$(cat "$f")" = "$ziel" ]; then
+			log "CPU-Dauerleistung ($name): $(watt "$ziel")"
+		else
+			log "CPU-Dauerleistung ($name) lässt sich nicht ändern (von der Firmware gesperrt)"
+		fi
+	done
+}
+
+profil() {   # Energieprofil von power-profiles-daemon setzen, falls vorhanden
+	command -v powerprofilesctl >/dev/null || return 0
+	powerprofilesctl list 2>/dev/null | grep -q "$1:" || return 0
+	[ "$(powerprofilesctl get 2>/dev/null)" = "$1" ] && return 0
+	powerprofilesctl set "$1" 2>/dev/null && log "Energieprofil: $1"
+}
+
+auto() {
+	[ "$(id -u)" = 0 ] || exec sudo "$0" auto
+	case $ENERGIE_AUTOMATIK in ja|an|1|yes) ;; *) return 0 ;; esac
+	local w; w=$(pl1_profil)
+	if am_netz; then
+		profil performance
+		[ -n "$w" ] && pl1_setzen "$w"
+	else
+		profil balanced
+		[ -d "$MERK" ] && pl1_setzen zurueck
+	fi
+	return 0
+}
+
+automatik() {
+	[ "$(id -u)" = 0 ] || exec sudo "$0" automatik "$@"
+	local wert
+	case ${1:-} in an|ein|ja) wert=ja ;; aus|nein) wert=nein ;; *) echo "vela-energie automatik an|aus"; exit 1 ;; esac
+	mkdir -p "$(dirname "$CONF")"
+	if grep -q '^ENERGIE_AUTOMATIK=' "$CONF" 2>/dev/null; then
+		sed -i "s/^ENERGIE_AUTOMATIK=.*/ENERGIE_AUTOMATIK=\"$wert\"/" "$CONF"
+	else
+		printf '\n# Energieprofil beim Ein-/Ausstecken automatisch umschalten (vela-energie)\nENERGIE_AUTOMATIK="%s"\n' "$wert" >> "$CONF"
+	fi
+	if [ $wert = ja ]; then ENERGIE_AUTOMATIK=ja; auto; echo "Automatik ist an."
+	else
+		[ -d "$MERK" ] && pl1_setzen zurueck
+		echo "Automatik ist aus. Das Energieprofil wählst du jetzt selbst (Einstellungen → Energie)."
+	fi
+}
+
+info() {
+	local z f k t epp
+	echo "${fett}Energie${aus}"; echo
+	if am_netz; then zeile "Stromquelle" "Netzteil"; else zeile "Stromquelle" "Akku"; fi
+	case $ENERGIE_AUTOMATIK in ja|an|1|yes) zeile "Automatik" "${gruen}an${aus} (Netzteil → Leistung, Akku → Ausgewogen)" ;;
+		*) zeile "Automatik" "${gelb}aus${aus} → vela-energie automatik an" ;; esac
+	command -v powerprofilesctl >/dev/null && zeile "Energieprofil" "$(powerprofilesctl get 2>/dev/null)"
+	epp=$SYS/devices/system/cpu/cpu0/cpufreq/energy_performance_preference
+	[ -r "$epp" ] && zeile "CPU-Vorgabe (EPP)" "$(cat "$epp")"
+	[ -r $SYS/devices/system/cpu/intel_pstate/no_turbo ] && \
+		zeile "Turbo Boost" "$([ "$(cat $SYS/devices/system/cpu/intel_pstate/no_turbo)" = 0 ] && echo an || echo "${gelb}aus${aus}")"
+	for z in $(rapl_zonen); do
+		f=$(langzeit "$z"); k=$(kurzzeit "$z")
+		[ -n "$f" ] && zeile "CPU-Grenze $(case $z in *mmio*) echo MMIO;; *) echo MSR;; esac)" "dauerhaft $(watt "$(cat "$f")")${k:+ · kurzzeitig $(watt "$(cat "$k")")}"
+	done
+	[ -n "$(pl1_profil)" ] && zeile "Am Netzteil" "bis $(pl1_profil) W dauerhaft (Hardwareprofil)"
+	for t in $SYS/class/thermal/thermal_zone*; do
+		[ "$(cat "$t/type" 2>/dev/null)" = x86_pkg_temp ] && \
+			zeile "CPU-Temperatur" "$(awk '{printf "%.0f °C", $1/1000}' "$t/temp")"
+	done
+	return 0
+}
+
+case ${1:-info} in
+	info) info ;;
+	auto) auto ;;
+	automatik) shift; automatik "$@" ;;
+	*) sed -n '2,5s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

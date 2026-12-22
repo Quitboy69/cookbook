@@ -1,0 +1,89 @@
+#!/bin/bash
+# vela-treiber – Treiber-Check: jedes Gerät mit seinem Treiber, fehlende Firmware, Fremdtreiber
+#
+#   vela-treiber                 alle Geräte prüfen und passende Fremdtreiber (z. B. NVIDIA) anzeigen
+#   vela-treiber installieren    empfohlene Fremdtreiber installieren
+set -uo pipefail
+SYS=${VELA_SYS:-/sys}
+fett=$'\e[1m'; gruen=$'\e[32m'; gelb=$'\e[33m'; grau=$'\e[90m'; aus=$'\e[0m'; [ -t 1 ] || { fett=; gruen=; gelb=; grau=; aus=; }
+
+geraete() {
+	local d slot klasse name drv fehlt=0
+	echo "${fett}Geräte (PCI) und ihre Treiber${aus}"
+	for d in "$SYS"/bus/pci/devices/*; do
+		[ -e "$d/class" ] || continue
+		slot=${d##*/}; klasse=$(cut -c3-6 "$d/class")
+		case $klasse in 06*) continue ;; esac                       # Brücken und Chipsatz-Verbindungen
+		name=$(lspci -s "$slot" 2>/dev/null | cut -d' ' -f2- | sed 's/^[^:]*: //')
+		[ -n "$name" ] || name="Gerät $(sed 's/0x//' "$d/vendor"):$(sed 's/0x//' "$d/device") (Klasse $klasse)"
+		drv=$(basename "$(readlink "$d/driver" 2>/dev/null)" 2>/dev/null)
+		if [ -n "$drv" ] && [ "$drv" != . ]; then
+			printf '  %s✓%s %-58.58s %s%s%s\n' "$gruen" "$aus" "$name" "$grau" "$drv" "$aus"
+		else
+			case $klasse in 01*|02*|03*|04*|0c03|0d*)                  # Speicher, Netz, Grafik, Ton, USB, Funk
+				printf '  %s!%s %-58.58s %skein Treiber%s\n' "$gelb" "$aus" "$name" "$gelb" "$aus"; fehlt=1 ;;
+			*)  printf '  %s·%s %-58.58s %sohne Treiber (unkritisch)%s\n' "$grau" "$aus" "$name" "$grau" "$aus" ;;
+			esac
+		fi
+	done
+	return $fehlt
+}
+
+firmware() {
+	command -v journalctl >/dev/null || return 0
+	local f
+	f=$(journalctl -k -b -q --no-pager 2>/dev/null | grep -Ei 'firmware: failed to load|Direct firmware load for .* failed' \
+		| grep -oE '(load|for) [^ ]+' | awk '{print $2}' | sort -u)
+	echo; echo "${fett}Firmware${aus}"
+	if [ -n "$f" ]; then
+		echo "  ${gelb}Beim Start nicht gefunden:${aus}"; echo "$f" | sed 's/^/    /'
+		echo "  Passende Firmware-Pakete suchen und installieren (manche Geräte fragen nur optionale Dateien ab):"
+		echo "    sudo apt install isenkram-cli && sudo isenkram-autoinstall-firmware"
+	else
+		echo "  ${gruen}✓${aus} alle angeforderten Firmware-Dateien geladen"
+	fi
+}
+
+# Fremdtreiber, die Debian für diese Geräte empfiehlt (Paketnamen, einer pro Zeile)
+empfehlungen() {
+	local d
+	# NVIDIA: nvidia-detect nennt das passende Treiberpaket (z. B. nvidia-driver)
+	if command -v nvidia-detect >/dev/null; then
+		nvidia-detect 2>/dev/null | awk '/recommended to install the/ { getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit }'
+	fi
+	# Broadcom-WLAN, für das kein freier Treiber geladen ist (BCM4311 bis BCM4360): broadcom-sta-dkms
+	for d in "$SYS"/bus/pci/devices/*; do
+		[ "$(cat "$d/vendor" 2>/dev/null)" = 0x14e4 ] || continue
+		[ "$(cut -c3-6 "$d/class" 2>/dev/null)" = 0280 ] || continue
+		[ -e "$d/driver" ] && continue
+		echo broadcom-sta-dkms; break
+	done
+}
+
+fremd() {
+	echo; echo "${fett}Fremdtreiber (nicht quelloffen)${aus}"
+	local l; l=$(empfehlungen)
+	if [ -n "$l" ]; then
+		echo "$l" | sed 's/^/  empfohlen: /'; echo; echo "  Installieren:  vela-treiber installieren"
+	else
+		echo "  ${gruen}✓${aus} keine nötig – alle Geräte laufen mit den freien Treibern im Kernel"
+	fi
+}
+
+case ${1:-check} in
+	check|liste|list) geraete; firmware; fremd ;;
+	installieren|install)
+		[ "$(id -u)" -eq 0 ] || exec sudo "$0" "$@"
+		mapfile -t pakete < <(empfehlungen)
+		[ ${#pakete[@]} -gt 0 ] || { echo "Keine Fremdtreiber nötig."; exit 0; }
+		apt-get update && apt-get install -y "${pakete[@]}" || exit 1
+		# Secure Boot: DKMS signiert die Module mit einem eigenen Schlüssel, der einmal eingetragen werden muss
+		if mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled' && [ -f /var/lib/dkms/mok.pub ] \
+			&& ! mokutil --test-key /var/lib/dkms/mok.pub 2>/dev/null | grep -q 'already enrolled'; then
+			echo; echo "Secure Boot ist an: Bitte den DKMS-Schlüssel eintragen (Einmal-Passwort vergeben):"
+			echo "  sudo mokutil --import /var/lib/dkms/mok.pub"
+			echo "Beim Neustart erscheint »MOK management«: Enroll MOK → Continue → Yes → Passwort → Reboot"
+		fi
+		echo "Fertig – bitte neu starten." ;;
+	*) sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

@@ -1,0 +1,21 @@
+ VELA DESKTOP – Tastenkürzel  (Super = Windows-Taste)
+ ─────────────────────────────────────────────────────
+ Programme
+   Super + Enter        Terminal            Super + D     Startmenü (tippen und Enter)
+   Super + E            Dateien             Super + B     Browser (Firefox)
+   Super + V            Zwischenablage      Super + F1    diese Hilfe
+ Fenster
+   Super + Q            Fenster schließen   Super + F     maximieren
+   Super + Maus links   Fenster verschieben Super + Maus rechts   Größe ändern
+   Super + ←/→/↑/↓      Fenster an den Rand/Viertel kacheln
+   Super + T            Kachelmodus ein/aus (Fenster ordnen sich selbst an)
+   Alt + Tab            Fenster wechseln    Super + W     alle Fenster nebeneinander
+   Super + M            minimieren          Super + A     immer im Vordergrund
+ Arbeitsflächen (4 Stück)
+   Super + 1…4          Arbeitsfläche       Super + Umschalt + 1…4   Fenster dorthin schicken
+   Super + Tab          Übersicht aller Arbeitsflächen
+ System
+   Super + L            Sperren             Super + Umschalt + E   Abmelden
+   Druck                Bildschirmfoto (Bereich)    Umschalt + Druck   ganzer Bildschirm
+   Super + X            Unschärfe-Effekt ein/aus
+ Eigene Einstellungen:  vela-desktop anpassen

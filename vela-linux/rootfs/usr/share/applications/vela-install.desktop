@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Vela Linux installieren
+Name[en]=Install Vela Linux
+Comment=Vela Linux dauerhaft auf diesem Rechner installieren
+Comment[en]=Install Vela Linux on this computer
+Exec=vela-install
+Icon=vela-logo
+Terminal=false
+Categories=System;
+Keywords=Installer;Installation;Calamares;installieren;

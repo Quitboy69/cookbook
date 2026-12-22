@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>Vela Nordwind (animiert)</name>
+    <filename>/usr/share/backgrounds/vela/nordwind.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/nordwind.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#0B0F22</pcolor>
+    <scolor>#04060D</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Glut (animiert)</name>
+    <filename>/usr/share/backgrounds/vela/glut.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/glut.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#160917</pcolor>
+    <scolor>#08040B</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Polar (animiert)</name>
+    <filename>/usr/share/backgrounds/vela/polar.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/polar.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#061217</pcolor>
+    <scolor>#020709</scolor>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>Vela Neon-Stadt (animiert)</name>
+    <filename>/usr/share/backgrounds/vela/neon-stadt.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/vela/neon-stadt.jpg</filename-dark>
+    <options>zoom</options>
+    <shade_type>solid</shade_type>
+    <pcolor>#07061a</pcolor>
+    <scolor>#3a0d4a</scolor>
+  </wallpaper>
+</wallpapers>

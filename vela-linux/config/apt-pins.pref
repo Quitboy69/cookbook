@@ -1,0 +1,7 @@
+# Vela Linux: Diese Pakete werden nie installiert
+#  - Snap und Nutzungsstatistik
+#  - Debian-Design (desktop-base): Vela bringt mit vela-desktop-base ein eigenes Erscheinungsbild mit
+#  - Firefox ESR: Firefox kommt aktuell direkt von Mozilla (siehe mozilla.pref)
+Package: snapd popularity-contest apport whoopsie desktop-base gnome-initial-setup network-manager-config-connectivity-debian
+Pin: release *
+Pin-Priority: -10

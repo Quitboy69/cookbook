@@ -1,0 +1,19 @@
+#!/bin/bash
+# vela-update – alles aktualisieren: Schnappschuss, Systempakete, Flatpak-Programme
+#   vela-update               aktualisieren
+#   vela-update --aufraeumen  zusätzlich alte Pakete, Protokolle und Flatpak-Reste entfernen
+set -u
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+fett=$'\e[1m'; aus=$'\e[0m'; schritt() { echo; echo "${fett}==> $*${aus}"; }
+schritt "Schnappschuss"; vela-snapshot erstellen "vor vela-update" || true
+touch /var/lib/vela/snapshot-auto 2>/dev/null
+schritt "Systempakete"; apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y full-upgrade
+if command -v flatpak >/dev/null; then schritt "Flatpak-Programme"; flatpak update -y --noninteractive; fi
+if [ "${1:-}" = "--aufraeumen" ]; then
+	schritt "Aufräumen"
+	apt-get -y autoremove --purge; apt-get clean
+	journalctl --vacuum-time=14d >/dev/null 2>&1
+	command -v flatpak >/dev/null && flatpak uninstall --unused -y --noninteractive
+fi
+[ -e /var/run/reboot-required ] && { echo; echo "Bitte neu starten, damit alle Updates wirken."; }
+echo; echo "Firmware: fwupdmgr refresh && fwupdmgr update"

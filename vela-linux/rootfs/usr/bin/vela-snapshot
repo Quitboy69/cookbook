@@ -1,0 +1,129 @@
+#!/bin/bash
+# vela-snapshot – Schnappschüsse des Systems (Btrfs, über Timeshift)
+#   vela-snapshot                 Schnappschüsse anzeigen
+#   vela-snapshot erstellen TEXT  Schnappschuss anlegen
+#   vela-snapshot zurueck         System auf einen Schnappschuss zurücksetzen (mit Auswahl und Rückfrage)
+#   vela-snapshot auto TEXT       wie erstellen, höchstens einmal pro Stunde; behält die 5 neuesten
+# Jeder Schnappschuss steht auch im Startmenü unter „Vela Schnappschüsse“, damit man ihn selbst dann starten
+# kann, wenn das aktuelle System nach einem Update nicht mehr hochkommt.
+set -u
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+MARKE=/var/lib/vela/snapshot-auto
+moeglich() {
+	command -v timeshift >/dev/null || { echo "Timeshift ist nicht installiert."; return 1; }
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || { echo "Schnappschüsse brauchen Btrfs als Dateisystem (Standard bei der Installation)."; return 1; }
+	case $(findmnt -no OPTIONS /) in
+		*subvol=/@,*|*subvol=/@) ;;
+		*subvol=/timeshift-btrfs/*) echo "Das laufende System liegt in einem Schnappschuss – hier entstehen keine neuen."
+			echo "Bei diesem Stand bleiben: sudo vela-snapshot zurueck"; return 1 ;;
+		*) echo "Die Systempartition nutzt nicht die Aufteilung @/@home."; return 1 ;;
+	esac
+}
+einrichten() {   # Timeshift beim ersten Mal auf die Systempartition im Btrfs-Modus festlegen
+	local c=/etc/timeshift/timeshift.json
+	[ -s "$c" ] && grep -q '"btrfs_mode" *: *"true"' "$c" && return 0
+	mkdir -p /etc/timeshift
+	printf '{\n  "backup_device_uuid" : "%s",\n  "do_first_run" : "false",\n  "btrfs_mode" : "true",\n  "include_btrfs_home_for_backup" : "false",\n  "stop_cron_emails" : "true",\n  "schedule_monthly" : "false",\n  "schedule_weekly" : "false",\n  "schedule_daily" : "false",\n  "schedule_hourly" : "false",\n  "schedule_boot" : "false",\n  "exclude" : [],\n  "exclude-apps" : []\n}\n' \
+		"$(findmnt -no UUID /)" > "$c"
+}
+ts() { einrichten; timeshift --scripted "$@" </dev/null 2>&1; }
+grub_aktualisieren() {   # Startmenü neu schreiben, damit die Schnappschüsse dort stehen
+	command -v update-grub >/dev/null && update-grub >/dev/null 2>&1
+	return 0
+}
+# Die folgenden Helfer binden die Btrfs-Partition in einem eigenen Mount-Namensraum ein: Die Einbindungen
+# verschwinden mit dem Befehl von selbst und berühren das laufende System nicht.
+kernel_passt() {   # $1 Gerät, $2 Schnappschuss: Gibt es in /boot einen Kernel samt initrd, zu dem er Module hat?
+	mountpoint -q /boot || return 0          # /boot im Btrfs-System: der Kernel steckt im Schnappschuss selbst
+	local w rc; w=$(mktemp -d /tmp/vela-pruef.XXXXXX) || return 0
+	unshare -m --propagation private sh -c 'mount -o subvolid=5,noatime "$1" "$2" 2>/dev/null || exit 0
+		for m in "$2/timeshift-btrfs/snapshots/$3/@/usr/lib/modules"/*; do
+			k=${m##*/}; [ -f "/boot/vmlinuz-$k" ] && [ -f "/boot/initrd.img-$k" ] && exit 0
+		done
+		exit 1' sh "$1" "$w" "$2"
+	rc=$?; rmdir "$w" 2>/dev/null; return $rc
+}
+grub_neu_aus() {   # $1 Gerät: Startmenü aus dem zurückgesetzten System (@) heraus schreiben. /boot wird nicht mit
+	# zurückgesetzt; Kernelwahl und Schnappschussliste müssen zum neuen Stand passen. Das laufende System liegt
+	# jetzt selbst unter timeshift-btrfs/ und lässt das Startmenü in Ruhe (/etc/default/grub.d/95-vela-schnappschuss.cfg).
+	local w rc; w=$(mktemp -d /tmp/vela-grub.XXXXXX) || return 1
+	unshare -m --propagation private sh -c 'set -e; w=$2
+		mount -o subvol=@,noatime "$1" "$w"
+		mount --rbind /dev "$w/dev"; mount -t proc proc "$w/proc"; mount --rbind /sys "$w/sys"
+		mount --bind /run "$w/run"; mount --rbind /boot "$w/boot"
+		chroot "$w" update-grub' sh "$1" "$w" >/dev/null 2>&1
+	rc=$?; rmdir "$w" 2>/dev/null; return $rc
+}
+erstellen() { ts --create --comments "${1:-manuell}" | grep -Ei 'saved successfully|^E:|error|fehler' || echo "Schnappschuss konnte nicht angelegt werden."; }
+aufraeumen() {   # automatische Schnappschüsse bis auf die 5 neuesten löschen
+	ts --list | awk '$3 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_/ && /vela-auto/ {print $3}' | sort -r | tail -n +6 |
+		while read -r n; do ts --delete --snapshot "$n" >/dev/null 2>&1; done
+}
+deutsch() {   # Timeshifts eigene Beschreibung des Sicherungs-Schnappschusses beim Zurücksetzen
+	sed -e "s/Before restoring '\(....\)-\(..\)-\(..\) \(..:..\):..'/vor Zurücksetzen auf \3.\2.\1 \4/"
+}
+liste_roh() {   # Zeilen „NAME<Tab>Beschreibung“, älteste zuerst
+	ts --list | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]_[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/) {
+		d = ""; for (j = i + 2; j <= NF; j++) d = d " " $j; print $i "\t" substr(d, 2); next } }' | sort | deutsch
+}
+zuruecksetzen() {
+	command -v timeshift >/dev/null || { echo "Timeshift ist nicht installiert."; return 1; }
+	[ "$(findmnt -no FSTYPE /)" = btrfs ] || { echo "Zurücksetzen braucht Btrfs als Dateisystem (Standard bei der Installation)."; return 1; }
+	local quelle; quelle=$(findmnt -no OPTIONS / | grep -o 'subvol=/[^,]*' | head -n1)
+	case $quelle in
+		subvol=/@) ;;
+		subvol=/timeshift-btrfs/snapshots/*/@) echo "Du hast gerade einen Schnappschuss aus dem Startmenü gestartet." ;;
+		*) echo "Die Systempartition nutzt nicht die Aufteilung @/@home."; return 1 ;;
+	esac
+	local dev; dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+	einrichten
+	local namen=() texte=() n t
+	while IFS=$'\t' read -r n t; do namen+=("$n"); texte+=("$t"); done < <(liste_roh)
+	[ ${#namen[@]} -gt 0 ] || { echo "Es gibt noch keine Schnappschüsse."; return 1; }
+	echo "Schnappschüsse (unten der neueste):"
+	for n in "${!namen[@]}"; do
+		printf '  %2d)  %s  %s\n' $((n + 1)) "$(sed 's/^\(....\)-\(..\)-\(..\)_\(..\)-\(..\)-.*/\3.\2.\1 \4:\5/' <<<"${namen[$n]}")" "${texte[$n]}"
+	done
+	local nr; read -r -p "Nummer zum Zurücksetzen (Enter = abbrechen): " nr
+	[[ $nr =~ ^[0-9]+$ ]] && [ "$nr" -ge 1 ] && [ "$nr" -le ${#namen[@]} ] || { echo "Abgebrochen."; return 1; }
+	local name=${namen[$((nr - 1))]}
+	if ! kernel_passt "$dev" "$name"; then
+		echo "Zu diesem Stand gibt es in /boot keinen passenden Kernel mehr, er würde nicht starten."
+		echo "Wähle einen neueren Schnappschuss."; return 1
+	fi
+	echo
+	echo "Das System wird auf den Stand von $(sed 's/^\(....\)-\(..\)-\(..\)_\(..\)-\(..\)-.*/\3.\2.\1 \4:\5/' <<<"$name") zurückgesetzt."
+	echo "Deine Dateien in /home bleiben unverändert. Vorher legt Timeshift selbst einen Sicherungs-Schnappschuss"
+	echo "des jetzigen Stands an – so lässt sich das Zurücksetzen später wieder rückgängig machen."
+	local ok; read -r -p "Fortfahren? [j/N] " ok
+	case $ok in j|J|y|Y) ;; *) echo "Abgebrochen."; return 1 ;; esac
+	local aus; aus=$(timeshift --restore --snapshot "$name" --target-device "$dev" --skip-grub --yes --scripted </dev/null 2>&1)
+	if grep -q 'Restore completed' <<<"$aus"; then
+		grub_neu_aus "$dev" || echo "Hinweis: Das Startmenü ließ sich nicht neu schreiben, es startet trotzdem den alten Stand."
+		echo "Fertig. Der alte Stand ist nach dem nächsten Start aktiv."
+		local nn; read -r -p "Jetzt neu starten? [J/n] " nn
+		case $nn in n|N) ;; *) systemctl reboot ;; esac
+	else
+		echo "Das Zurücksetzen ist fehlgeschlagen:"; tail -n 8 <<<"$aus"; return 1
+	fi
+}
+case ${1:-liste} in
+	liste)   # auch im gestarteten Schnappschuss
+		moeglich || case $(findmnt -no OPTIONS /) in *subvol=/timeshift-btrfs/*) echo ;; *) exit 1 ;; esac
+		ts --list | sed -n '/snapshots, /,$p' | deutsch ;;
+	erstellen)
+		moeglich || exit 1; shift
+		aus=$(erstellen "$*"); echo "$aus"
+		grep -q 'saved successfully' <<<"$aus" && grub_aktualisieren ;;
+	zurueck) zuruecksetzen; exit $? ;;
+	auto)
+		moeglich >/dev/null 2>&1 || exit 0
+		grep -qw boot=live /proc/cmdline && exit 0
+		[ -e "$MARKE" ] && [ -n "$(find "$MARKE" -mmin -60 2>/dev/null)" ] && exit 0
+		shift
+		# Zeitstempel nur setzen, wenn der Schnappschuss wirklich angelegt wurde
+		if erstellen "vela-auto: ${*:-vor Paketänderung}" | grep -q 'saved successfully'; then
+			mkdir -p "$(dirname "$MARKE")"; touch "$MARKE"; aufraeumen; grub_aktualisieren
+		fi ;;
+	*) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac

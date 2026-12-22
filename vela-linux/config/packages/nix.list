@@ -1,0 +1,2 @@
+#@ Nix | Nix-Paketmanager für reproduzierbare Entwicklungsumgebungen | nix
+nix-bin nix-setup-systemd

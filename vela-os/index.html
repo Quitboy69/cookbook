@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Vela Linux</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="os.css">
+</head>
+<body>
+<div id="screen">
+  <div id="grub" class="scr" tabindex="-1"></div>
+  <div id="bootlog" class="scr" hidden></div>
+  <div id="splash" class="scr" hidden>
+    <div class="splash-in"><span class="logo" id="splash-logo"></span><b class="brand">Vela Linux</b><span class="spin" aria-label="Wird gestartet"></span></div>
+  </div>
+  <div id="login" class="scr" hidden></div>
+  <div id="desktop" class="scr" hidden>
+    <div class="v-wall"></div>
+    <header id="topbar">
+      <button id="act-btn" aria-label="Aktivitäten"><span class="pill"></span><span>Aktivitäten</span></button>
+      <button id="clock" aria-label="Uhr und Kalender"></button>
+      <button id="tray" aria-label="Systemmenü"></button>
+    </header>
+    <div id="icons"></div>
+    <div id="wins"></div>
+    <div id="dock-wrap"><nav id="dock" aria-label="Dock"></nav></div>
+    <div id="overview" hidden></div>
+    <div id="toasts" aria-live="polite"></div>
+    <div id="night" hidden></div>
+  </div>
+  <div id="wnative" class="scr" hidden></div>
+  <div id="off" class="scr" hidden><div><button aria-label="Einschalten">⏻</button><p>Einschalten</p></div></div>
+  <div id="modal"></div>
+  <div id="menus"></div>
+</div>
+<script src="fs.js"></script>
+<script src="wm.js"></script>
+<script src="shell.js"></script>
+<script src="apps.js"></script>
+<script src="windows.js"></script>
+<script src="main.js"></script>
+</body>
+</html>

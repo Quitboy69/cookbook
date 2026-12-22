@@ -1,0 +1,147 @@
+# Vela Linux – Desktop-Vorgaben (wie der Web-Desktop). Eigene Änderungen der Nutzer haben Vorrang.
+# Erscheinungsbild „Nordwind“: Standbild des animierten Hintergrunds (Erweiterung vela-hintergrund) –
+# sichtbar in der Übersicht und überall dort, wo die Animation aus ist. Wer in den Einstellungen einen
+# anderen Vela-Hintergrund wählt (Glut, Polar, Neon-Stadt), bekommt dessen Animation.
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/vela/nordwind.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/vela/nordwind.jpg'
+picture-options='zoom'
+primary-color='#0B0F22'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/vela/nordwind.jpg'
+picture-options='zoom'
+
+[org/gnome/desktop/interface]
+# Dunkles Adwaita mit Akzentfarbe Violett in Leiste, Menüs und Programmen (GNOME-eigene Akzentfarben,
+# änderbar unter Einstellungen → Darstellung). Adwaita-dark nur für ältere GTK-3-Programme.
+color-scheme='prefer-dark'
+accent-color='purple'
+gtk-theme='Adwaita-dark'
+icon-theme='Adwaita'
+cursor-theme='Adwaita'
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 11'
+clock-show-weekday=true
+show-battery-percentage=true
+
+[org/gnome/desktop/wm/preferences]
+button-layout='appmenu:minimize,maximize,close'
+titlebar-font='Inter Bold 11'
+
+[org/gnome/desktop/input-sources]
+sources=[('xkb', 'de')]
+
+[org/gnome/desktop/peripherals/touchpad]
+tap-to-click=true
+
+[org/gnome/mutter]
+center-new-windows=true
+dynamic-workspaces=true
+
+[org/gnome/shell]
+enabled-extensions=['dash-to-dock@micxgx.gmail.com', 'ding@rastersoft.com', 'appindicatorsupport@rgcjonas.gmail.com', 'vela-hintergrund@vela-linux']
+favorite-apps=['org.gnome.Nautilus.desktop', 'firefox.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.TextEditor.desktop', 'org.gnome.Software.desktop', 'org.gnome.Boxes.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Settings.desktop']
+welcome-dialog-last-shown-version='999'
+
+[org/gnome/shell/extensions/dash-to-dock]
+disable-overview-on-startup=true
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=true
+intellihide=false
+autohide=false
+dash-max-icon-size=48
+height-fraction=0.9
+transparency-mode='FIXED'
+background-opacity=0.62
+custom-background-color=true
+background-color='#0B0F22'
+running-indicator-style='DOTS'
+custom-theme-customize-running-dots=true
+custom-theme-running-dots-color='#9C8CFF'
+custom-theme-running-dots-border-color='#9C8CFF'
+custom-theme-running-dots-border-width=0
+show-apps-at-top=false
+show-trash=false
+show-mounts=false
+custom-theme-shrink=true
+apply-custom-theme=false
+click-action='minimize-or-previews'
+
+[org/gnome/shell/extensions/ding]
+show-home=true
+show-trash=false
+show-volumes=false
+start-corner='top-left'
+
+[org/gnome/desktop/app-folders]
+folder-children=['Spiele', 'Buero', 'Werkzeuge', 'System', 'Zubehoer']
+
+[org/gnome/desktop/app-folders/folders/Spiele]
+name='Spiele'
+categories=['Game']
+
+[org/gnome/desktop/app-folders/folders/Buero]
+name='Büro'
+categories=['Office']
+
+[org/gnome/desktop/app-folders/folders/Werkzeuge]
+name='Werkzeuge'
+categories=['Security']
+apps=['org.wireshark.Wireshark.desktop', 'vela-werkzeuge.desktop']
+
+[org/gnome/desktop/app-folders/folders/System]
+name='System'
+categories=['System', 'Settings', 'Monitor']
+excluded-apps=['org.gnome.Settings.desktop', 'org.gnome.SystemMonitor.desktop', 'org.gnome.Terminal.desktop', 'org.gnome.Software.desktop', 'vela-install.desktop']
+
+[org/gnome/desktop/app-folders/folders/Zubehoer]
+name='Zubehör'
+categories=['Utility', 'Accessories']
+excluded-apps=['org.gnome.TextEditor.desktop', 'org.gnome.Nautilus.desktop']
+
+[org/gnome/nautilus/preferences]
+default-folder-viewer='icon-view'
+
+[org/gnome/terminal/legacy]
+theme-variant='dark'
+
+[org/gnome/terminal/legacy/profiles:]
+default='b1dcc9dd-5262-4d8d-a863-c897e6d979b9'
+list=['b1dcc9dd-5262-4d8d-a863-c897e6d979b9']
+
+[org/gnome/terminal/legacy/profiles:/:b1dcc9dd-5262-4d8d-a863-c897e6d979b9]
+visible-name='Vela'
+use-theme-colors=false
+background-color='#0A0E1D'
+foreground-color='#DCE2F5'
+bold-is-bright=true
+use-system-font=true
+cursor-shape='ibeam'
+cursor-colors-set=true
+cursor-background-color='#78E0FF'
+cursor-foreground-color='#0A0E1D'
+highlight-colors-set=true
+highlight-background-color='#3A2F7A'
+highlight-foreground-color='#FFFFFF'
+palette=['#1B2238', '#FF5C7A', '#5BE7A9', '#FFD479', '#6CA8FF', '#B58CFF', '#6FE3FF', '#C8D0E8', '#4A5578', '#FF8DA1', '#8DF2C5', '#FFE3A3', '#9CC4FF', '#CCAEFF', '#9EEFFF', '#FFFFFF']
+
+# Weniger Hintergrundlast: Updates nicht automatisch laden, Dateiindex gedrosselt und nicht im Akkubetrieb
+[org/gnome/software]
+download-updates=false
+download-updates-notify=false
+
+[org/freedesktop/tracker/miner/files]
+index-on-battery=false
+index-on-battery-first-time=false
+throttle=15
+
+# Privatsphäre: keine Fehler- und Nutzungsberichte, kein Standortdienst
+[org/gnome/desktop/privacy]
+report-technical-problems=false
+send-software-usage-stats=false
+
+[org/gnome/system/location]
+enabled=false
