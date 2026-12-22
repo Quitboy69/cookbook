@@ -1,6 +1,6 @@
 // Sprechen statt tippen. Der Ton wird nur auf diesem Mac verarbeitet, nie auf Servern von Apple.
 // Ab macOS 26 mit der neuen Spracherkennung (laedt die Sprache beim ersten Mal nach), davor mit der bisherigen.
-import AVFoundation
+@preconcurrency import AVFoundation
 import Speech
 
 final class Dictation {

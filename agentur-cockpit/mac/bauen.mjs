@@ -7,21 +7,15 @@
 // Im Paket liegen das Programm (Swift), der Server aus src/ und public/, das offizielle Node.js und cloudflared.
 // Beides wird geladen und gegen die veroeffentlichten Pruefsummen geprueft.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DIST, NODE, ROOT, copyServer, load, nodeFile, pkg, programTexts, sha, size, step, translations } from '../scripts/packen.mjs';
 import { RELEASE, TOOL_FILES, TOOL_VERSION } from '../src/lib/cloudflared.js';
-import { WORDS } from '../src/i18n/index.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(HERE, '..');
-const DIST = path.join(ROOT, 'dist');
-const NODE = 'v22.24.0';
-const CACHE = path.join(DIST, 'cache');
 const WORK = path.join(DIST, 'mac');
 const APP = path.join(DIST, 'Agentur-Cockpit.app');
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const NAME = 'Agentur-Cockpit';
 const has = (arg) => process.argv.includes(arg);
 
@@ -34,10 +28,7 @@ const ASK = {
 };
 const SERVICE = 'Im Agentur-Cockpit als Lead anlegen';
 
-const step = (text) => console.log(`\n▸ ${text}`);
 const run = (cmd, args, options = {}) => execFileSync(cmd, args, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', maxBuffer: 1 << 26, ...options });
-const sha = (data) => createHash('sha256').update(data).digest('hex');
-const size = (file) => `${(fs.statSync(file).size / 1048576).toFixed(1)} MB`;
 
 // ---------------------------------------------------------------- Swift
 const SOURCES = fs.readdirSync(path.join(HERE, 'Sources')).filter((f) => f.endsWith('.swift')).sort().map((f) => path.join(HERE, 'Sources', f));
@@ -61,28 +52,9 @@ function compile() {
 }
 
 // ---------------------------------------------------------------- Node.js und cloudflared
-async function load(url, name) {
-  const file = path.join(CACHE, name);
-  if (fs.existsSync(file)) return file;
-  console.log(`  lade ${url}`);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  fs.mkdirSync(CACHE, { recursive: true });
-  fs.writeFileSync(`${file}.part`, Buffer.from(await res.arrayBuffer()));
-  fs.renameSync(`${file}.part`, file);
-  return file;
-}
-
 async function node() {
-  const name = `node-${NODE}-darwin-arm64.tar.gz`;
-  const base = `https://nodejs.org/dist/${NODE}/`;
-  const file = await load(base + name, name);
-  const sums = fs.readFileSync(await load(`${base}SHASUMS256.txt`, `SHASUMS256-${NODE}.txt`), 'utf8');
-  const expected = sums.split('\n').find((l) => l.endsWith(`  ${name}`))?.split(/\s+/)[0];
-  if (!expected || sha(fs.readFileSync(file)) !== expected) { fs.rmSync(file); throw new Error(`Pruefsumme falsch: ${name}`); }
   const inside = `node-${NODE}-darwin-arm64`;
-  run('tar', ['-xzf', file, '-C', WORK, `${inside}/bin/node`, `${inside}/LICENSE`]);
-  console.log(`  ✔ Node.js ${NODE}, Pruefsumme stimmt`);
+  run('tar', ['-xzf', await nodeFile(`${inside}.tar.gz`), '-C', WORK, `${inside}/bin/node`, `${inside}/LICENSE`]);
   return { program: path.join(WORK, inside, 'bin/node'), license: path.join(WORK, inside, 'LICENSE') };
 }
 
@@ -98,14 +70,8 @@ async function cloudflared() {
 }
 
 // ---------------------------------------------------------------- Texte und Info.plist
-/** Deutsche Texte aus den Swift-Quellen: T("…") */
-export function swiftTexts() {
-  const found = new Set([...Object.values(ASK), SERVICE]);
-  for (const file of SOURCES) {
-    for (const [, text] of fs.readFileSync(file, 'utf8').matchAll(/\bT\("((?:[^"\\]|\\.)*)"/g)) found.add(JSON.parse(`"${text}"`));
-  }
-  return [...found];
-}
+/** Alle deutschen Texte des Mac-Programms */
+export const swiftTexts = () => [...new Set([...Object.values(ASK), SERVICE, ...programTexts(SOURCES)])];
 
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const plist = (v) => (v === true ? '<true/>' : v === false ? '<false/>' : Array.isArray(v) ? `<array>${v.map(plist).join('')}</array>`
@@ -142,8 +108,7 @@ function info(extra) {
 
 /** Uebersetzungen fuer das Programm und fuer die Fragen von macOS */
 function languages(resources) {
-  const texts = swiftTexts();
-  const out = Object.fromEntries(Object.entries(WORDS).filter(([code]) => ['en', 'tr', 'bs'].includes(code)).map(([code, words]) => [code, Object.fromEntries(texts.filter((t) => words[t]).map((t) => [t, words[t]]))]));
+  const out = translations(swiftTexts());
   fs.writeFileSync(path.join(resources, 'texte.json'), JSON.stringify(out));
   for (const [folder, code] of [['de', 'de'], ['en', 'en'], ['tr', 'tr'], ['hr', 'bs']]) {
     const dir = path.join(resources, `${folder}.lproj`);
@@ -169,8 +134,7 @@ async function bundle() {
     fs.chmodSync(inside('Helpers', name), 0o755);
     fs.copyFileSync(part.license, inside('Resources/Lizenzen', `${name}.txt`));
   }
-  for (const part of ['src', 'public', 'package.json']) fs.cpSync(path.join(ROOT, part), inside('Resources/server', part), { recursive: true });
-  fs.cpSync(path.join(ROOT, 'node_modules/nodemailer'), inside('Resources/server/node_modules/nodemailer'), { recursive: true });
+  copyServer(inside('Resources/server'));
   languages(inside('Resources'));
 
   run(program, ['--zeichnen', WORK]);

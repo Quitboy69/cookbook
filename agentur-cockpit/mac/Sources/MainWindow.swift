@@ -31,8 +31,8 @@ final class MainWindow: NSObject, NSWindowDelegate {
         glass.material = .hudWindow
         glass.blendingMode = .behindWindow
         glass.appearance = NSAppearance(named: .darkAqua)
-        // Die Seite laesst nur ihre Leiste durchscheinen (html[data-geraet=mac] in admin.css)
-        if web.view.responds(to: NSSelectorFromString("_setDrawsBackground:")) { web.view.setValue(false, forKey: "drawsBackground") }
+        // Die Seite laesst nur ihre Leiste durchscheinen (html[data-glas] in admin.css)
+        if Web.glass { web.view.setValue(false, forKey: "drawsBackground") }
         web.view.underPageBackgroundColor = .clear
         let zoom = UserDefaults.standard.double(forKey: "groesse")
         if zoom >= 0.6, zoom <= 2 { web.view.pageZoom = zoom }

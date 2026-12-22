@@ -1,11 +1,11 @@
 // Daten fuer den Selbsttest auf GitHub: die Beispiel-Daten, dazu ein Passwort und Termine von heute.
-//   DATA_DIR=<Ordner> node mac/testdaten.mjs
+//   DATA_DIR=<Ordner> node scripts/testdaten.mjs
 import { get, insertRow } from '../src/db.js';
 import { setAdminPassword } from '../src/lib/auth.js';
 import { nowInTz } from '../src/lib/dates.js';
 
 setAdminPassword(process.env.TESTPASSWORT || 'nur-fuer-den-test');
-await import('../scripts/demo-data.js');
+await import('./demo-data.js');
 const client = get("SELECT * FROM clients WHERE name = 'Beispiel Salon Schnittpunkt'");
 const service = get('SELECT * FROM services WHERE client_id = ? ORDER BY sort LIMIT 1', client.id);
 const { date } = nowInTz(client.timezone);

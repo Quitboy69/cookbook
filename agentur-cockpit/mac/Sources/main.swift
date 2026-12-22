@@ -6,9 +6,11 @@ if let folder = Drawing.folder {
     do { try Drawing.run(folder) } catch { print(error.localizedDescription); exit(1) }
     exit(0)
 }
-let application = NSApplication.shared
-let delegate = AppDelegate()
-application.delegate = delegate
-application.setActivationPolicy(.regular)
-if let folder = SelfTest.folder { SelfTest.start(delegate, folder: folder) }
-application.run()
+let delegate = MainActor.assumeIsolated {
+    let delegate = AppDelegate()
+    NSApplication.shared.delegate = delegate
+    NSApplication.shared.setActivationPolicy(.regular)
+    if let folder = SelfTest.folder { SelfTest.start(delegate, folder: folder) }
+    return delegate
+}
+NSApplication.shared.run()

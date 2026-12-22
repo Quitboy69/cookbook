@@ -1,0 +1,66 @@
+name: Agentur-Cockpit Windows-Programm
+
+# Baut das Windows-Programm samt Installationsdatei auf einem echten Windows-Rechner, installiert es,
+# prueft es mit Testdaten, spielt ein Update ein und entfernt es wieder.
+# Die Installationsdatei liegt danach als Download beim Lauf.
+on:
+  push:
+    paths:
+      - 'agentur-cockpit/**'
+      - '!agentur-cockpit/mac/**'
+      - '.github/workflows/agentur-cockpit-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  programm:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: agentur-cockpit
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - name: Abhaengigkeiten
+        run: |
+          npm ci --no-audit --no-fund
+          if (-not (Test-Path 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe')) { choco install innosetup --no-progress -y }
+      - name: Bauen
+        run: node windows/bauen.mjs
+      - name: Installieren, starten, pruefen
+        run: windows/selbsttest.ps1 dist/pruefung
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Pruefung-Windows
+          path: agentur-cockpit/dist/pruefung
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agentur-Cockpit-Windows
+          path: agentur-cockpit/dist/Agentur-Cockpit-Windows-Setup.exe
+          retention-days: 30
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: agentur-cockpit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - run: npm ci --no-audit --no-fund
+      - run: npm test

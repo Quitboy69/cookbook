@@ -39,6 +39,9 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         view.underPageBackgroundColor = Palette.night
     }
 
+    /// Laesst sich der Hintergrund der Seite abschalten, damit das Fenster durchschimmert?
+    static let glass = WKWebView.instancesRespond(to: NSSelectorFromString("_setDrawsBackground:"))
+
     /// Legt window.cockpitGeraet an, bevor die Seite laedt, und meldet Design und Diskret-Modus an das Programm.
     private static func bridge(_ role: Role) -> String {
         let able = role == .main || role == .side ? ["teilen", "buehne", "touchid", "diktat", "iphone"] : []
@@ -47,7 +50,7 @@ final class Web: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegat
         (() => {
           if (!/^(localhost|127\\.0\\.0\\.1)$/.test(location.hostname)) return;
           const call = (typ, data = {}) => webkit.messageHandlers.cockpit.postMessage({ typ, ...data });
-          window.cockpitGeraet = { name: 'mac', kann: [\(list)], rolle: '\(role)' };
+          window.cockpitGeraet = { name: 'mac', kann: [\(list)], randlos: \(role == .main), glas: \(role == .main && glass) };
           window.print = () => { call('drucken'); };
           const html = document.documentElement;
           const look = () => call('aussehen', { dunkel: html.dataset.theme !== 'light', diskret: html.dataset.diskret === '1' }).catch(() => {});

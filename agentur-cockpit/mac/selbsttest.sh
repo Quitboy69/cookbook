@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 aus="${1:?Ordner fehlt}"; mkdir -p "$aus"; aus="$(cd "$aus" && pwd)"
 app="$PWD/dist/Agentur-Cockpit.app/Contents"
 daten="$(mktemp -d)"
-DATA_DIR="$daten" "$app/Helpers/node" --disable-warning=ExperimentalWarning mac/testdaten.mjs || exit 1
+DATA_DIR="$daten" "$app/Helpers/node" --disable-warning=ExperimentalWarning scripts/testdaten.mjs || exit 1
 stimme="$(say -v '?' | awk '/de_DE/ {print $1; exit}')"
 [ -n "$stimme" ] && say -v "$stimme" -o "$aus/stimme.aiff" "Interesse an der Online-Buchung. Bitte am Dienstag noch einmal anrufen."
 DATA_DIR="$daten" PORT=34400 COCKPIT_LAUT=1 "$app/MacOS/Agentur-Cockpit" --selbsttest "$aus" 2> "$aus/protokoll.txt" &
