@@ -1,6 +1,6 @@
 // Regressionstests aus dem Komplett-Check (Browser-Durchlauf aller Seiten und Buttons).
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -68,6 +68,38 @@ test('Buchungsquelle wird verstaendlich angezeigt', () => {
   assert.equal(sourceLabel('betrieb'), 'vom Betrieb (Kunden-App)');
   assert.equal(sourceLabel('seite'), 'Online (Buchungsseite)');
   assert.equal(sourceLabel('unbekannt'), 'unbekannt');
+});
+
+test('Leere Felder erscheinen nie als Text „null“ (Buchung ohne Vorschlag in der Nähe)', async () => {
+  const dir = new URL('../public/', import.meta.url);
+  const read = (name) => readFileSync(new URL(name, dir), 'utf8');
+  const { inhalt } = await import(`data:text/javascript,${encodeURIComponent(read('netz.js').replace(/^import .*$/m, 'const count = String, t = String;'))}`);
+  assert.deepEqual(inhalt(['Text', null, [undefined, false, '', ['Zahl', 0]]]), ['Text', 'Zahl', 0]);
+  assert.match(read('heute.js'), /sheet\.replaceChildren\(.*\.\.\.inhalt\(content\)\);/);
+
+  // Der Browser schreibt null als Wort auf die Seite. Deshalb darf kein direkt eingesetzter Teil leer sein.
+  const parts = (code, from) => {
+    const list = [];
+    let [depth, quote, start] = [0, '', from];
+    for (let i = from; i < code.length; i++) {
+      const c = code[i];
+      if (quote) {
+        if (c === '\\') i++;
+        else if (c === quote) quote = '';
+      } else if ('\'"`'.includes(c)) quote = c;
+      else if ('([{'.includes(c)) depth++;
+      else if (')]}'.includes(c) && !depth--) return [...list, code.slice(start, i).trim()];
+      else if (c === ',' && !depth) { list.push(code.slice(start, i).trim()); start = i + 1; }
+    }
+    return list;
+  };
+  for (const name of readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const code = read(name);
+    for (const m of code.matchAll(/\.(?:replaceChildren|append|prepend|after|before|replaceWith)\(/g)) {
+      const empty = parts(code, m.index + m[0].length).filter((p) => /(?:^|[:?|&]\s*)(?:null|undefined|false)$/.test(p));
+      assert.deepEqual(empty, [], `${name}, Zeile ${code.slice(0, m.index).split('\n').length}`);
+    }
+  }
 });
 
 test('Langsame Aktionen zeigen eine Ladeanzeige, Buttons werden gegen Doppelklick gesperrt', async () => {

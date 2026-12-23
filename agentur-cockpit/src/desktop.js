@@ -13,7 +13,7 @@ import { startServer } from './server.js';
 import { connectShell } from './services/shell.js';
 import { getSettings } from './settings.js';
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const HOST = '127.0.0.1';
 // Schalter in den Einstellungen: "Cockpit am Handy öffnen (selbes WLAN)"
 let listenHost = HOST;

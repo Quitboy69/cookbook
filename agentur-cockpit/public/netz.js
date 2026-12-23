@@ -1,6 +1,9 @@
 // Kleine Helfer fuer die Kundenseiten: Element bauen, Preis, Konfetti, Angebot im Blick behalten.
 import { count, t } from '/assets/worte.js';
 
+/** Nur was wirklich da ist: Der Browser wuerde ein leeres Feld sonst als Text „null“ auf die Seite schreiben. */
+export const inhalt = (list) => list.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== '');
+
 export function el(tag, attrs = {}, ...kids) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -9,7 +12,7 @@ export function el(tag, attrs = {}, ...kids) {
     else if (k === 'style') for (const [name, value] of Object.entries(v)) node.style.setProperty(name, value);
     else node.setAttribute(k, v === true ? '' : v);
   }
-  node.append(...kids.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== ''));
+  node.append(...inhalt(kids));
   return node;
 }
 

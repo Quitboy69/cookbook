@@ -1,5 +1,5 @@
 // "Heute frei": freie Zeiten in der Stadt ansehen, direkt buchen, mehrere Erledigungen verbinden.
-import { dauer, el, konfetti, price, restZeit } from '/assets/netz.js';
+import { dauer, el, inhalt, konfetti, price, restZeit } from '/assets/netz.js';
 import { count, t } from '/assets/worte.js';
 
 const boot = JSON.parse(document.getElementById('daten').textContent);
@@ -121,7 +121,7 @@ const sheet = $('blatt');
 sheet.addEventListener('click', (e) => { if (e.target === sheet) sheet.close(); });
 
 function openSheet(title, ...content) {
-  sheet.replaceChildren(el('div', { class: 'blatt-kopf' }, el('h2', {}, title), el('button', { type: 'button', 'aria-label': t('Schließen'), on: { click: () => sheet.close() } }, '×')), ...content);
+  sheet.replaceChildren(el('div', { class: 'blatt-kopf' }, el('h2', {}, title), el('button', { type: 'button', 'aria-label': t('Schließen'), on: { click: () => sheet.close() } }, '×')), ...inhalt(content));
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
 }

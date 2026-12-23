@@ -41,7 +41,7 @@
 .nz-text b { color: var(--text); }
 .nz-klein { color: var(--soft); font-size: 14px; margin: 14px 0 0; }
 .nz-knoepfe { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-.nz-knoepfe .kn { flex: 1 1 150px; }
+.nz-knoepfe .kn { flex: 1 1 150px; text-align: center; line-height: 1.2; }
 .nz-fehler { margin: 14px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(255, 90, 90, .16); color: #ffd3cd; font-weight: 600; }
 .nz-vorschau { margin: 0; padding: 10px 16px; background: var(--gold); color: #3a2500; text-align: center; font-weight: 650; font-size: 14px; position: relative; z-index: 5; }
 .nz-vorschau a { color: inherit; }
