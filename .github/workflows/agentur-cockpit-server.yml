@@ -29,6 +29,8 @@ jobs:
           sed -i 's/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=ci-test-passwort-123/' .env
           # Im Test gibt es keine echte Domain: Caddy nimmt hier einfach Port 80
           printf ':80 {\n\treverse_proxy cockpit:3000\n}\n' > Caddyfile
+          # Port 443 belegt GitHub auf seinen Testrechnern selbst. Geprueft wird ohnehin ueber Port 80.
+          printf 'services:\n  caddy:\n    ports: !override ["80:80"]\n' > docker-compose.override.yml
           docker compose up -d --build
       - name: Pruefen (durch Caddy hindurch)
         run: |
