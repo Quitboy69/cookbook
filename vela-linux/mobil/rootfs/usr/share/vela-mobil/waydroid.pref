@@ -1,0 +1,4 @@
+# Diese Quelle liefert nur, was Debian selbst nicht hat; vorhandene Debian-Pakete ersetzt sie nie.
+Package: *
+Pin: origin repo.waydro.id
+Pin-Priority: 100

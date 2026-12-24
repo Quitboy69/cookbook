@@ -1,0 +1,2 @@
+// Nach Updates die Oberfläche neu aufbauen, damit sie zur installierten Phosh-Version passt
+DPkg::Post-Invoke { "[ ! -x /usr/lib/vela-mobil/oberflaeche ] || /usr/lib/vela-mobil/oberflaeche || true"; };

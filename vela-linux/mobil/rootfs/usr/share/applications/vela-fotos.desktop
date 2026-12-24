@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+Name[de]=Fotos
+Comment=Pictures and videos on this phone
+Comment[de]=Bilder und Videos auf diesem Handy
+Icon=vela-fotos
+Exec=vela-fotos
+Categories=Graphics;Photography;
+Keywords=Photos;Pictures;Gallery;Fotos;Bilder;Galerie;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=true

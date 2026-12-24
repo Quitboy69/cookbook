@@ -1,0 +1,6 @@
+# Der App-Laden läuft nicht im Hintergrund mit: Das spart auf dem Handy rund 240 MB Speicher und Akku.
+# Öffnen lässt er sich ganz normal.
+[Desktop Entry]
+Type=Application
+Name=GNOME Software
+Hidden=true

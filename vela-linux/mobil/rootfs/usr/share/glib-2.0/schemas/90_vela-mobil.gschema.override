@@ -1,0 +1,50 @@
+# Voreinstellungen von Vela Mobile. Alles lässt sich in den Einstellungen ändern.
+# Abschnitte mit »:Phosh« sind nötig, wo Phosh selbst etwas vorgibt: Nur sie überstimmen dessen Vorgaben.
+
+[org.gnome.desktop.interface]
+icon-theme='Vela-Mobil'
+font-name='Inter 11'
+document-font-name='Inter 11'
+monospace-font-name='JetBrains Mono 11'
+show-battery-percentage=true
+
+[org.gnome.desktop.interface:Phosh]
+color-scheme='prefer-dark'
+accent-color='blue'
+clock-show-date=true
+
+[org.gnome.desktop.background:Phosh]
+picture-uri='file:///usr/share/backgrounds/vela/nordwind-mobil.png'
+picture-uri-dark='file:///usr/share/backgrounds/vela/nordwind-mobil.png'
+picture-options='zoom'
+primary-color='#10276e'
+
+# Der Sperrbildschirm hat eine eigene Einstellung für sein Bild
+[org.gnome.desktop.screensaver:Phosh]
+picture-uri='file:///usr/share/backgrounds/vela/nordwind-mobil.png'
+picture-options='zoom'
+primary-color='#10276e'
+
+# Akku: Bildschirm nach einer Minute aus, vorher abdunkeln
+[org.gnome.desktop.session:Phosh]
+idle-delay=60
+
+[org.gnome.settings-daemon.plugins.power]
+idle-dim=true
+power-saver-profile-on-low-battery=true
+
+[org.gnome.desktop.a11y.applications:Phosh]
+screen-keyboard-enabled=true
+
+# Updates holt das System selbst (nachts am Ladegerät), der Laden muss dafür nicht mitlaufen
+[org.gnome.software]
+download-updates=false
+
+# Startbildschirm: Dock mit vier Apps, alle Apps anzeigen
+[sm.puri.phosh]
+favorites=['org.gnome.Calls.desktop', 'sm.puri.Chatty.desktop', 'firefox-esr.desktop', 'org.gnome.Snapshot.desktop']
+app-filter-mode=[]
+
+[sm.puri.phosh.plugins]
+quick-settings=['dark-mode-quick-setting', 'night-light-quick-setting', 'mobile-data-quick-setting', 'wifi-hotspot-quick-setting', 'caffeine-quick-setting']
+lock-screen=['calendar', 'upcoming-events', 'emergency-info']

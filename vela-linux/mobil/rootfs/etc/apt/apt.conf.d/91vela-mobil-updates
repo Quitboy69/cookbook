@@ -1,0 +1,7 @@
+// Sicherheitsupdates von allein: einmal am Tag, nur am Ladegerät und nicht über das mobile Netz
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+Unattended-Upgrade::OnlyOnACPower "true";
+Unattended-Upgrade::Skip-Updates-On-Metered-Connections "true";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";

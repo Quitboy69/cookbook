@@ -1,0 +1,5 @@
+# Fragt beim ersten Start nach einer eigenen PIN. Danach löscht vela-pin diese Datei.
+[Desktop Entry]
+Type=Application
+Name=Willkommen
+Exec=vela-pin --erster-start

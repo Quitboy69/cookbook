@@ -1,0 +1,6 @@
+// Der Tipp auf »Einrichten« soll ohne PIN gehen. Erlaubt sind nur diese beiden Dienste, und die tun immer dasselbe.
+polkit.addRule(function (action, subject) {
+	if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("verb") == "start" &&
+	    /^vela-einrichten@(android|pc)\.service$/.test(action.lookup("unit")) && subject.isInGroup("sudo"))
+		return polkit.Result.YES;
+});

@@ -1,0 +1,44 @@
+# Vela Mobile – Pakete für jedes Gerät (Debian 13 „trixie“).
+# Empfohlene Pakete werden nicht automatisch mitinstalliert: So bleibt das System klein.
+
+# Grundsystem
+systemd-sysv dbus dbus-user-session libpam-systemd libnss-systemd libnss-myhostname udev kmod
+sudo polkitd locales tzdata ca-certificates curl less nano bash-completion procps psmisc rtkit
+systemd-resolved systemd-timesyncd systemd-repart systemd-zram-generator
+initramfs-tools zstd kbd linux-sysctl-defaults unattended-upgrades dconf-cli dconf-gsettings-backend libglib2.0-bin xdg-user-dirs
+
+# Netz: WLAN, Bluetooth, Mobilfunk
+network-manager wpasupplicant wireless-regdb iw rfkill iproute2 iputils-ping dnsmasq-base
+modemmanager libqmi-utils libmbim-utils mobile-broadband-provider-info usb-modeswitch bluez gnome-bluetooth-sendto
+
+# Ton, Kamera, Sensoren, Vibration
+pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf alsa-utils
+libspa-0.2-bluetooth libspa-0.2-libcamera libcamera-ipa
+gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-pipewire
+iio-sensor-proxy geoclue-2.0 feedbackd feedbackd-device-themes
+sound-theme-freedesktop sound-theme-phosh      # Klingel- und Hinweistöne
+
+# Strom sparen
+upower power-profiles-daemon
+
+# Grafik
+libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers
+
+# Oberfläche: Phosh mit Bildschirmtastatur, Einstellungen und Meldungen
+phosh phoc phosh-plugins phosh-mobile-settings phosh-mobile-tweaks phosh-osk-stub hunspell-de-de
+gnome-session-bin gnome-session-common gnome-settings-daemon gnome-control-center gnome-keyring libpam-gnome-keyring
+at-spi2-core xdg-desktop-portal xdg-desktop-portal-gtk xdg-desktop-portal-wlr xwayland
+libgdk-pixbuf2.0-bin librsvg2-common libcanberra-gtk3-module adwaita-icon-theme
+fonts-inter fonts-noto-core fonts-noto-color-emoji fonts-jetbrains-mono
+
+# Für die eigenen Vela-Apps (vela-apps)
+python3-gi gir1.2-gtk-4.0 gir1.2-adw-1
+
+# Telefon: Anrufe, Nachrichten (SMS, MMS, Matrix, XMPP), Kontakte
+gnome-calls chatty purple-xmpp-carbons purple-xmpp-http-upload mmsd-tng callaudiod gnome-contacts evolution-data-server
+
+# Mitgelieferte Apps
+gnome-snapshot loupe firefox-esr firefox-esr-l10n-de firefox-esr-mobile-config
+gnome-clocks gnome-calculator gnome-calendar gnome-weather gnome-maps geary
+nautilus gvfs-backends gnome-text-editor gnome-console amberol
+gnome-software gnome-software-plugin-flatpak gnome-software-plugin-deb flatpak

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Fotos: öffnet den Bilderordner. Ein Tipp auf ein Bild zeigt es im Bildbetrachter, dort lässt sich weiterwischen.
+exec nautilus --new-window "$(xdg-user-dir PICTURES)"

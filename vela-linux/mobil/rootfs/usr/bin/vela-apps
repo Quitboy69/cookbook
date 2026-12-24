@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+"""Vela Mobile: Android- und PC-Apps.     Aufruf: vela-apps android | pc
+
+Beim ersten Mal richtet ein Tipp alles ein. Das erledigt vela-einrichten@….service als root und läuft weiter, auch wenn
+dieses Fenster zugeht. Danach öffnet »Android« direkt die Android-Oberfläche, »PC-Apps« startet Windows-Programme.
+"""
+import os
+import shutil
+import sys
+
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+
+ARTEN = {
+    'android': {
+        'titel': 'Android-Apps', 'symbol': 'waydroid',
+        'text': 'Android läuft hier in einem eigenen, abgeschotteten Bereich.\n'
+                'Dafür wird einmalig etwa 1 GB geladen, am besten im WLAN.',
+        'da': lambda: shutil.which('waydroid') and os.path.isfile('/var/lib/waydroid/waydroid.cfg'),
+    },
+    'pc': {
+        'titel': 'PC-Apps', 'symbol': 'vela-pc-apps',
+        'text': 'Windows-Programme laufen hier ohne Windows, mit Wine.\nNicht jedes Programm funktioniert.',
+        'da': lambda: shutil.which('wine'),
+    },
+}
+
+
+class Fenster(Adw.ApplicationWindow):
+    def __init__(self, app, art):
+        super().__init__(application=app, title=ARTEN[art]['titel'], default_width=360, default_height=640)
+        self.art, self.takt = art, 0
+        self.log = f'/run/vela-einrichten-{art}.log'
+        self.dienst = f'vela-einrichten@{art}.service'
+
+        self.seite = Adw.StatusPage(icon_name=ARTEN[art]['symbol'], title=ARTEN[art]['titel'], vexpand=True)
+        self.knopf = Gtk.Button(halign=Gtk.Align.CENTER, css_classes=['pill', 'suggested-action'])
+        self.knopf.connect('clicked', self.getippt)
+        self.balken = Gtk.ProgressBar(visible=False, margin_start=24, margin_end=24)
+        kasten = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        kasten.append(self.balken)
+        kasten.append(self.knopf)
+        self.seite.set_child(kasten)
+
+        ansicht = Adw.ToolbarView(content=self.seite)
+        ansicht.add_top_bar(Adw.HeaderBar(show_title=False))
+        self.set_content(ansicht)
+        self.ruhe()
+        self.frage_dienst()      # läuft schon eine Einrichtung von vorhin?
+
+    # --- Anzeige ---
+    def ruhe(self, hinweis=None):
+        self.balken.set_visible(False)
+        self.knopf.set_visible(True)
+        self.seite.set_description(hinweis or ARTEN[self.art]['text'])
+        if ARTEN[self.art]['da']():
+            self.knopf.set_label('Android öffnen' if self.art == 'android' else 'Programm auswählen')
+        else:
+            self.knopf.set_label('Einrichten')
+
+    def laeuft(self):
+        if self.takt:
+            return
+        self.knopf.set_visible(False)
+        self.balken.set_visible(True)
+        self.seite.set_description('Wird vorbereitet …')
+        self.takt = GLib.timeout_add(400, self.fortschritt)
+
+    def fortschritt(self):
+        self.balken.pulse()
+        try:
+            with open(self.log, encoding='utf-8', errors='replace') as f:
+                schritte = [z[4:].strip() for z in f if z.startswith('### ')]
+            if schritte:
+                self.seite.set_description(schritte[-1] + ' …')
+        except OSError:
+            pass
+        return True
+
+    def fertig(self, ok, grund=''):
+        if self.takt:
+            GLib.source_remove(self.takt)
+            self.takt = 0
+        if ok:
+            self.ruhe('Fertig eingerichtet.')
+        else:
+            self.ruhe('Das hat nicht geklappt. ' + (grund or 'Bitte prüfe die Internetverbindung und versuche es noch einmal.'))
+
+    # --- Dienst ---
+    def frage_dienst(self):
+        p = Gio.Subprocess.new(['systemctl', 'show', '-P', 'ActiveState', self.dienst], Gio.SubprocessFlags.STDOUT_PIPE)
+
+        def antwort(p, r):
+            if p.communicate_utf8_finish(r)[1].strip() == 'activating':
+                self.starte_dienst()      # hängt sich an die laufende Einrichtung an
+        p.communicate_utf8_async(None, None, antwort)
+
+    def starte_dienst(self):
+        self.laeuft()
+        starter = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDERR_PIPE)
+        starter.setenv('LC_ALL', 'C', True)                  # die Fehlermeldung wird unten ausgewertet
+        starter.setenv('SYSTEMD_BUS_TIMEOUT', '600', True)   # falls doch eine PIN-Frage kommt: Zeit zum Tippen lassen
+        p = starter.spawnv(['systemctl', 'start', self.dienst])
+
+        def antwort(p, r):
+            fehler = p.communicate_utf8_finish(r)[2] or ''
+            abgelehnt = 'uthenti' in fehler or 'Access denied' in fehler
+            self.fertig(p.get_successful(), 'Ohne deine PIN kann ich nichts installieren.' if abgelehnt else '')
+        p.communicate_utf8_async(None, None, antwort)
+
+    def getippt(self, _knopf):
+        if not ARTEN[self.art]['da']():
+            self.starte_dienst()
+        elif self.art == 'android':
+            oeffne_android()
+            self.close()
+        else:
+            self.waehle_programm()
+
+    # --- Windows-Programme ---
+    def waehle_programm(self):
+        filter_ = Gtk.FileFilter(name='Windows-Programme')
+        for endung in ('exe', 'msi'):
+            filter_.add_suffix(endung)
+        auswahl = Gtk.FileDialog(title='Programm auswählen', default_filter=filter_)
+
+        def gewaehlt(d, r):
+            try:
+                datei = d.open_finish(r)
+            except GLib.Error:
+                return      # abgebrochen
+            Gio.Subprocess.new(['wine', 'start', '/unix', datei.get_path()], Gio.SubprocessFlags.NONE)
+        auswahl.open(self, None, gewaehlt)
+
+
+def oeffne_android():
+    Gio.Subprocess.new(['waydroid', 'show-full-ui'], Gio.SubprocessFlags.NONE)
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] not in ARTEN:
+        sys.exit(__doc__)
+    art = sys.argv[1]
+    if art == 'android' and ARTEN[art]['da']():
+        os.execvp('waydroid', ['waydroid', 'show-full-ui'])
+    app = Adw.Application(application_id={'android': 'org.velalinux.Android', 'pc': 'org.velalinux.PcApps'}[art])
+    app.connect('activate', lambda a: (a.get_active_window() or Fenster(a, art)).present())
+    return app.run([])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

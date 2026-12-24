@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Android
+Comment=Run Android apps
+Comment[de]=Android-Apps benutzen
+Icon=waydroid
+Exec=vela-apps android
+Categories=System;
+Keywords=Android;Apps;Waydroid;APK;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=true

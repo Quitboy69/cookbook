@@ -384,6 +384,7 @@ config/apt-backports.pref   Kernel, Firmware, Mesa und NVIDIA aus trixie-backpor
 config/mozilla.*            Mozillas APT-Quelle und Pin für Firefox
 config/calamares/           Installer: Ablauf, Module, Branding und Diashow
 kernel/                     Vela-Kernel: Abweichungen (vela.config) und Bauskript (build-kernel.sh)
+mobil/                      Vela Mobile: das Handy-System mit eigenem Bauskript (siehe mobil/README.md)
 pakete/vela-desktop-base/   Vela-Paket für Logos und Debians Design-Alternativen
 rootfs/                     Dateien, die ins System kopiert werden (dconf-Voreinstellungen,
                             Hintergründe, Logo, Plymouth-Design, Vela-Werkzeuge, GRUB-Vorgaben)

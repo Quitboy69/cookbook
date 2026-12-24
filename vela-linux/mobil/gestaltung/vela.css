@@ -1,0 +1,77 @@
+/* Vela Mobile – Aussehen der Handy-Oberfläche (GTK 3, wird an das CSS von Phosh angehängt).
+ *
+ * Flüssig und sparsam: durchscheinende Farbflächen statt Weichzeichner, keine Dauer-Animationen. */
+
+@define-color vela_glas alpha(#dfe8ff, .18);
+@define-color phosh_bg_color #070b1d;
+@define-color phosh_borders_color alpha(@phosh_fg_color, .12);
+@define-color phosh_notification_bg_color alpha(#26325e, .88);
+@define-color phosh_action_bg_color alpha(#dfe8ff, .10);
+@define-color phosh_button_bg_color #1c2547;
+
+/* Statusleiste */
+phosh-top-panel { font-size: 14px; }
+phosh-top-panel .phosh-topbar-clock { font-size: 15px; font-weight: 700; }
+
+/* Startbildschirm */
+.phosh-search-bar-box { margin: 8px 16px 2px; }
+.phosh-search-bar { min-height: 38px; border-radius: 14px; background-color: @vela_glas; }
+
+phosh-app-grid-button button,
+phosh-app-grid-folder-button button { font-size: 12px; font-weight: 500; border-radius: 20px; }
+phosh-app-grid-folder-button button { background: @vela_glas; }
+phosh-app-grid-button button:active,
+phosh-app-grid-button button:hover:active,
+phosh-app-grid-button button:focus { background: none; box-shadow: none; }
+phosh-app-grid-button button:active image { opacity: .55; }
+
+/* Dock: 360 px Bildschirm minus 2 × 8 px Rand = 344 px für vier Symbole zu 84 px */
+.vela-dock { margin: 6px 8px 8px; border-radius: 30px; background-color: @vela_glas; }
+
+/* App-Umschalter */
+phosh-activity > widget > button { border-radius: 22px; }
+
+/* Sperrbildschirm */
+#phosh-lockscreen-date { font-size: 20px; font-weight: 600; margin: 0; }
+#phosh-lockscreen-clock { font-size: 92px; font-weight: 700; margin: 0; padding-top: 0; }
+.p-small #phosh-lockscreen-date { font-size: 17px; }
+.p-small #phosh-lockscreen-clock { font-size: 72px; }
+
+.phosh-lockscreen-pin,
+.phosh-lockscreen-pin:disabled,
+.phosh-lockscreen-pin:focus { font-size: 26px; background: none; }
+
+phosh-keypad button { min-width: 74px; min-height: 74px; padding: 0; background-color: alpha(#ffffff, .16); }
+phosh-keypad button:hover { background-color: alpha(#ffffff, .16); }
+phosh-keypad button:active,
+phosh-keypad button:hover:active { background-color: alpha(#ffffff, .46); }
+phosh-keypad label.digit { font-size: 32px; font-weight: 400; }
+
+/* Kontrollzentrum */
+widget.phosh-settings-menu > scrolledwindow { border-radius: 30px; }
+phosh-quick-setting { border-radius: 20px; font-size: 14px; font-weight: 600; background-color: alpha(#dfe8ff, .13); }
+phosh-quick-setting button { padding: 13px 14px; }
+phosh-quick-setting button:first-child { border-radius: 20px 0 0 20px; }
+phosh-quick-setting button:last-child:not(:only-child) { border-radius: 0 20px 20px 0; }
+phosh-quick-setting button:only-child { border-radius: 20px; }
+
+.phosh-settings-menu scale trough { min-height: 30px; padding: 0; border-radius: 12px; background-color: alpha(#ffffff, .15); }
+.phosh-settings-menu scale trough > highlight { min-height: 30px; padding: 0; border-radius: 12px; background-color: #ffffff; }
+.phosh-settings-menu scale trough > slider,
+.phosh-settings-menu scale trough > slider:hover,
+.phosh-settings-menu scale trough > slider:active { min-width: 14px; min-height: 30px; margin: 0; background: none; border: none; box-shadow: none; }
+.phosh-status-page, .phosh-settings-list-box { border-radius: 22px; }
+
+/* Mitteilungen, Anrufe, Medien */
+phosh-notification-frame .notification-container,
+phosh-call-notification,
+phosh-media-player { border-radius: 22px; }
+phosh-notification-content .actions-area button:first-child { border-bottom-left-radius: 21px; }
+phosh-notification-content .actions-area button:last-child { border-bottom-right-radius: 21px; }
+phosh-notification-content .actions-area button:only-child { border-bottom-left-radius: 21px; border-bottom-right-radius: 21px; }
+
+/* Abfragen */
+.phosh-system-modal-dialog { border-radius: 26px; }
+.phosh-system-modal-dialog-buttons button:first-child { border-bottom-left-radius: 25px; }
+.phosh-system-modal-dialog-buttons button:last-child { border-bottom-right-radius: 25px; }
+.phosh-system-modal-dialog-buttons button:only-child { border-bottom-left-radius: 25px; border-bottom-right-radius: 25px; }

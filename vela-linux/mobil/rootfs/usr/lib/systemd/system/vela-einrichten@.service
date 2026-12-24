@@ -1,0 +1,10 @@
+[Unit]
+Description=Vela Mobile: Apps für %i einrichten
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/vela-mobil/einrichten %i
+StandardOutput=truncate:/run/vela-einrichten-%i.log
+StandardError=inherit

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vela Mobile Vorschau</title>
+<meta name="claude:search" content="Klickbare Vorschau von Vela Mobile, einem eigenen Handy-System auf Linux-Basis. Man entsperrt ein Handy, wischt durch den Startbildschirm, öffnet Apps wie Telefon, Nachrichten, Kamera, Rechner, Uhr und Notizen und zieht oben rechts die Schalter herunter. Nachthimmel mit Polarlicht und Segelboot, weiche Symbole mit einer spitzen Ecke. Auch bekannt als Handy-Oberfläche, Phone OS, Launcher oder Mockup eines Smartphones.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<main id="daneben">
+  <h1>Vela Mobile</h1>
+  <p>So sieht dein eigenes Handy-System aus. Das Handy hier ist echt bedienbar: Tippe, wische und probier es aus.</p>
+  <ul>
+    <li>Nach oben wischen entsperrt</li>
+    <li>Zur Seite wischen zeigt weitere Apps</li>
+    <li>Am Strich unten hochwischen schließt eine App</li>
+    <li>Dabei kurz halten zeigt alle offenen Apps</li>
+    <li>Oben rechts herunterziehen öffnet die Schalter</li>
+  </ul>
+  <p class="klein">Vorschau im Browser. Das richtige System baut auf Debian 13 auf, mehr dazu unter Einstellungen, „Über Vela Mobile“.</p>
+</main>
+
+<div id="halter"><div id="geraet"><div id="schirm">
+
+  <div class="tapete"></div>
+
+  <div id="start">
+    <div id="seiten"></div>
+    <button id="suche" type="button" aria-label="Apps suchen"></button>
+    <nav id="dock" aria-label="Dock"></nav>
+  </div>
+
+  <div id="fenster"></div>
+  <div id="wechsler" hidden><p id="w-name" role="status"></p><div id="w-bahn" role="group" aria-label="Offene Apps"></div><button id="w-alle" type="button">Alle schließen</button></div>
+
+  <section id="finder" aria-label="Suche" hidden>
+    <div class="f-zeile"><input id="f-feld" type="search" placeholder="Apps suchen" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"><button id="f-zu" type="button">Fertig</button></div>
+    <div id="f-treffer" class="raster"></div>
+  </section>
+
+  <section id="sperre" aria-label="Sperrbildschirm">
+    <div class="tapete"></div>
+    <p id="s-datum"></p>
+    <p id="s-uhr"></p>
+    <div id="s-meldungen"></div>
+    <div id="s-fuss">
+      <button type="button" class="rund" id="s-lampe" aria-label="Taschenlampe" aria-pressed="false"></button>
+      <button type="button" id="s-auf">Zum Entsperren hochwischen</button>
+      <button type="button" class="rund" id="s-kamera" aria-label="Kamera"></button>
+    </div>
+  </section>
+
+  <div id="schleier" hidden></div>
+  <section id="mitteilungen" class="blatt" aria-label="Mitteilungen" hidden></section>
+  <section id="zentrale" class="blatt" aria-label="Schalter" hidden></section>
+
+  <div id="leiste">
+    <button type="button" id="l-zeit" aria-label="Mitteilungen öffnen"></button>
+    <button type="button" id="l-rechts" aria-label="Schalter öffnen"></button>
+  </div>
+
+  <button type="button" id="strich" aria-label="Zum Startbildschirm"><i></i></button>
+  <div id="waerme"></div>
+  <div id="abdunkeln"></div>
+  <p id="hinweis" role="status"></p>
+</div></div></div>
+
+<p id="quer">Bitte halte dein Handy hochkant.</p>
+
+<script src="symbole.js"></script>
+<script src="vorschau.js"></script>
+<script src="apps.js"></script>
+</body>
+</html>

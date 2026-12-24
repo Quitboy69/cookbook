@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Change PIN
+Name[de]=PIN ändern
+Comment=Choose a new PIN for this phone
+Comment[de]=Eine neue PIN für dieses Handy wählen
+Icon=vela-pin
+Exec=vela-pin
+Categories=Settings;
+Keywords=PIN;Passwort;Password;Sperre;Lock;Code;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=true

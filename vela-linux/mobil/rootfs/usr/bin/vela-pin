@@ -1,0 +1,141 @@
+#!/usr/bin/python3
+"""Vela Mobile: PIN ändern.     Aufruf: vela-pin [--erster-start]
+
+Die Arbeit macht das Systemprogramm passwd. Dadurch ändert sich das Passwort des Schlüsselbunds gleich mit.
+Beim ersten Start gilt noch die Start-PIN; dann fragt das Fenster nur nach der neuen.
+"""
+import os
+import pty
+import re
+import select
+import sys
+import threading
+
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
+
+START_PIN = '1234'
+ERSTER_START = os.path.expanduser('~/.config/autostart/vela-willkommen.desktop')
+FALSCH = 'Die bisherige PIN stimmt nicht.'
+
+
+def pruefe(neu, nochmal, alt):
+    """Meldung, falls die neue PIN nicht taugt, sonst leer."""
+    if not (neu.isascii() and neu.isdigit() and len(neu) >= 4):
+        return 'Nimm mindestens 4 Ziffern.'
+    if neu == START_PIN or len(set(neu)) == 1:
+        return 'Diese PIN errät jeder. Nimm bitte eine andere.'
+    if neu == alt:
+        return 'Das ist deine bisherige PIN.'
+    if neu != nochmal:
+        return 'Die beiden Eingaben sind verschieden.'
+    return ''
+
+
+def aendere(alt, neu):
+    """Ändert die PIN mit passwd. Liefert eine Meldung, falls es nicht geklappt hat, sonst leer."""
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.environ.update(LC_ALL='C', LANGUAGE='C')
+        os.execvp('passwd', ['passwd'])
+    antworten, text = [alt, neu, neu], ''
+    while select.select([fd], [], [], 25)[0]:
+        try:
+            stueck = os.read(fd, 1024)
+        except OSError:
+            break      # passwd ist fertig
+        if not stueck:
+            break
+        text += stueck.decode('utf-8', 'replace')
+        if antworten and re.search(r'password: ?$', text):
+            os.write(fd, (antworten.pop(0) + '\n').encode())
+            text = ''
+    os.close(fd)
+    if os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0:
+        return ''
+    return FALSCH if len(antworten) == 2 else 'Das hat nicht geklappt. Bitte versuche es mit einer anderen PIN.'
+
+
+class Fenster(Adw.ApplicationWindow):
+    def __init__(self, app, erster_start):
+        super().__init__(application=app, title='PIN ändern', default_width=360, default_height=640)
+        self.erster_start = erster_start
+        self.seite = Adw.StatusPage(icon_name='vela-pin', vexpand=True)
+        if erster_start:
+            self.seite.set_title('Willkommen')
+            self.seite.set_description('Wähle eine eigene PIN für dein Handy.\nBis jetzt gilt noch die Start-PIN.')
+        else:
+            self.seite.set_title('PIN ändern')
+            self.seite.set_description('Mit der PIN entsperrst du dein Handy.')
+
+        gruppe = Adw.PreferencesGroup()
+        self.felder = []
+        for titel in ('Bisherige PIN', 'Neue PIN', 'Neue PIN noch einmal'):
+            feld = Adw.PasswordEntryRow(title=titel, input_purpose=Gtk.InputPurpose.PIN)
+            feld.connect('entry-activated', self.speichern)
+            gruppe.add(feld)
+            self.felder.append(feld)
+        self.felder[0].set_visible(not erster_start)
+
+        self.meldung = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, visible=False, css_classes=['error'])
+        self.knopf = Gtk.Button(label='PIN speichern', halign=Gtk.Align.CENTER, css_classes=['pill', 'suggested-action'])
+        self.knopf.connect('clicked', self.speichern)
+        self.kasten = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        for teil in (gruppe, self.meldung, self.knopf):
+            self.kasten.append(teil)
+        if erster_start:
+            spaeter = Gtk.Button(label='Später', halign=Gtk.Align.CENTER, css_classes=['pill', 'flat'])
+            spaeter.connect('clicked', lambda _k: self.close())
+            self.kasten.append(spaeter)
+        self.seite.set_child(self.kasten)
+        ansicht = Adw.ToolbarView(content=self.seite)
+        ansicht.add_top_bar(Adw.HeaderBar(show_title=False))
+        self.set_content(ansicht)
+
+    def melde(self, text):
+        self.meldung.set_label(text)
+        self.meldung.set_visible(bool(text))
+
+    def speichern(self, _teil):
+        if not self.knopf.get_sensitive():
+            return
+        alt, neu, nochmal = (f.get_text() for f in self.felder)
+        if not self.felder[0].get_visible():
+            alt = START_PIN
+        fehler = pruefe(neu, nochmal, alt)
+        self.melde(fehler)
+        if fehler:
+            return
+        self.knopf.set_sensitive(False)
+        self.knopf.set_label('Einen Moment …')
+        threading.Thread(target=lambda: GLib.idle_add(self.fertig, aendere(alt, neu)), daemon=True).start()
+
+    def fertig(self, fehler):
+        self.knopf.set_sensitive(True)
+        self.knopf.set_label('PIN speichern')
+        if fehler == FALSCH:
+            self.felder[0].set_visible(True)      # die Start-PIN gilt nicht mehr
+        self.melde(fehler)
+        if fehler:
+            return
+        if os.path.exists(ERSTER_START):
+            os.unlink(ERSTER_START)
+        self.seite.set_title('Fertig')
+        self.seite.set_description('Ab jetzt gilt deine neue PIN.')
+        zu = Gtk.Button(label='Schließen', halign=Gtk.Align.CENTER, css_classes=['pill', 'suggested-action'])
+        zu.connect('clicked', lambda _k: self.close())
+        self.seite.set_child(zu)
+
+
+def main():
+    if sys.argv[1:] not in ([], ['--erster-start']):
+        sys.exit(__doc__)
+    app = Adw.Application(application_id='org.velalinux.Pin')
+    app.connect('activate', lambda a: (a.get_active_window() or Fenster(a, len(sys.argv) > 1)).present())
+    return app.run([])
+
+
+if __name__ == '__main__':
+    sys.exit(main())

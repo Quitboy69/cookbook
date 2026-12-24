@@ -1,0 +1,34 @@
+#!/bin/bash
+# Richtet Android- oder PC-Apps ein. Läuft als root über vela-einrichten@android.service bzw. vela-einrichten@pc.service.
+# Zeilen mit »### « zeigt die App als aktuellen Schritt an.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8 HOME=/root
+schritt() { echo "### $*"; }
+paket() { apt-get -q -y -o DPkg::Lock::Timeout=300 -o Acquire::Retries=3 "$@"; }
+
+case ${1:-} in
+android)
+	schritt "Paketquelle prüfen"
+	install -m644 /usr/share/vela-mobil/waydroid.sources /etc/apt/sources.list.d/waydroid.sources
+	install -m644 /usr/share/vela-mobil/waydroid.pref /etc/apt/preferences.d/waydroid
+	paket update
+	schritt "Android-Bereich installieren"
+	paket install --no-install-recommends waydroid
+	schritt "Android laden (etwa 1 GB)"
+	waydroid init
+	systemctl enable --now waydroid-container.service
+	;;
+pc)
+	[ "$(dpkg --print-architecture)" = amd64 ] || { schritt "Auf diesem Gerät gibt es PC-Apps noch nicht"; exit 1; }
+	schritt "Paketquelle prüfen"
+	dpkg --add-architecture i386      # viele Windows-Programme und Installer sind noch 32-Bit
+	paket update
+	schritt "Windows-Umgebung installieren"
+	paket install --no-install-recommends wine wine64 wine32:i386
+	;;
+*)
+	echo "Aufruf: einrichten android|pc" >&2
+	exit 2
+	;;
+esac
+schritt "Fertig"

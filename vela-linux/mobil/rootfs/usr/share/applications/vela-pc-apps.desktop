@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=PC Apps
+Name[de]=PC-Apps
+Comment=Run Windows programs
+Comment[de]=Windows-Programme benutzen
+Icon=vela-pc-apps
+Exec=vela-apps pc
+Categories=System;
+Keywords=Windows;Wine;exe;PC;
+X-Purism-FormFactor=Workstation;Mobile;
+StartupNotify=true
