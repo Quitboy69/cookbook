@@ -1,0 +1,24 @@
+# Echte Probe des Online-Zugangs mit dem Werkzeug von Cloudflare (eine voruebergehende Adresse, wird gleich wieder abgeschaltet).
+name: Agentur-Cockpit Online-Zugang
+on:
+  push:
+    paths:
+      - 'agentur-cockpit/src/services/tunnel.js'
+      - 'agentur-cockpit/scripts/online-check.mjs'
+      - '.github/workflows/agentur-cockpit-online.yml'
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    defaults:
+      run:
+        working-directory: agentur-cockpit
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.24.0'
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - run: node scripts/online-check.mjs

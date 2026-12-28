@@ -1,0 +1,6 @@
+# vollgebucht – HTTPS kommt automatisch (Let's Encrypt).
+# Jede Adresse braucht einen DNS-A-Record auf die IP des Servers.
+app.vollgebucht.com, vollgebucht.com, www.vollgebucht.com {
+	encode zstd gzip
+	reverse_proxy cockpit:3000
+}

@@ -1,0 +1,50 @@
+#!/usr/bin/env node
+// Ersatz fuer das Werkzeug von Cloudflare: verhaelt sich nach aussen gleich (Texte und Rueckgabewerte vom echten
+// Programm uebernommen), baut aber keine Verbindung auf. Gesteuert ueber stub.json im Arbeitsordner.
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+
+const args = process.argv.slice(2);
+const opts = existsSync('stub.json') ? JSON.parse(readFileSync('stub.json', 'utf8')) : {};
+const say = (text) => process.stderr.write(`2026-12-21T12:00:00Z INF ${text}\n`);
+const option = (name) => args[args.indexOf(name) + 1];
+const cert = path.join(process.env.HOME, '.cloudflared', 'cert.pem');
+appendFileSync('aufrufe.log', `${args.join(' ')}\n`);
+
+if (args[1] === 'login') {
+  say('Please open the following URL and log in with your Cloudflare account:\n\nhttps://dash.cloudflare.com/argotunnel?aud=&callback=https%3A%2F%2Flogin.cloudflareaccess.org%2Ftest\n');
+  setTimeout(() => {
+    if (opts.login === 'abbruch') process.exit(1);
+    mkdirSync(path.dirname(cert), { recursive: true });
+    writeFileSync(cert, 'zertifikat');
+    say('You have successfully logged in.');
+  }, 150);
+} else if (args[1] === 'create') {
+  if (!existsSync(cert)) { say('ERR Cannot determine default origin certificate path.'); process.exit(1); }
+  const id = '11111111-2222-3333-4444-555555555555';
+  writeFileSync(option('--credentials-file'), JSON.stringify({ AccountTag: 'a', TunnelSecret: 's', TunnelID: id }));
+  say(`Created tunnel ${args.at(-1)} with id ${id}`);
+} else if (args[1] === 'route') {
+  const host = args.at(-1);
+  if (opts.belegt && !args.includes('--overwrite-dns')) { say(`Failed to add route: code: 1003, reason: Failed to create record ${host} with err An A, AAAA, or CNAME record with that host already exists. most likely you already have a conflicting record there`); process.exit(1); }
+  say(`Added CNAME ${host}${opts.zone ? `.${opts.zone}` : ''} which will route to this tunnel tunnelID=${args.at(-2)}`);
+} else if (args[1] === 'delete') {
+  say('Deleted tunnel');
+} else {
+  if (opts.fehler) { say(opts.fehler); process.exit(1); }
+  if (args.includes('--url')) {
+    say('Requesting new quick Tunnel on trycloudflare.com...');
+    say('Unable to reach https://api.trycloudflare.com/tunnel, retrying');
+    say('|  https://probe-adresse-im-test.trycloudflare.com  |');
+  }
+  const [host, port] = option('--metrics').split(':');
+  const since = Date.now();
+  http.createServer((req, res) => {
+    const gone = existsSync('weg');
+    const ready = !gone && Date.now() - since > 120;
+    res.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ status: ready ? 200 : 503, readyConnections: ready ? 4 : 0 }));
+  }).listen(Number(port), host, () => say('Registered tunnel connection connIndex=0'));
+  setInterval(() => existsSync('sterben') && process.exit(1), 40);
+}
